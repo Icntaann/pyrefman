@@ -6,7 +6,11 @@ Records are CSL-JSON serialised as YAML, the index is derived and disposable, an
 that talks to the outside world — importers, resolvers, enrichers, layouts, repositories,
 renderers — is a plugin.
 
-**Status:** the v1 ticket set is implemented. What works today:
+**Status: alpha.** The v1 ticket set is implemented, but the API can still change between
+alpha releases and nothing is promised about data migration. Use it, expect to re-read the
+release notes.
+
+**What works today:**
 
 - create references and find them again; records land on disk as `refman.csl.yaml`
 - import and export BibTeX, folding duplicates instead of adding them twice
