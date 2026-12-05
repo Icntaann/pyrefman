@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from bibtexparser.entrypoint import parse_file, write_string
+from bibtexparser.entrypoint import parse_string, write_string
 from bibtexparser.library import Library
 from bibtexparser.model import Entry, Field
 
@@ -35,6 +35,22 @@ CSL_TO_BIBTEX_FIELD = {
 }
 
 
+def _read_text(path: Path) -> str:
+    """Read a .bib file whose encoding depends on the tool that wrote it.
+
+    BibTeX predates UTF-8: libraries exported by older tools are Latin-1, and some editors
+    write UTF-16. Refusing those would lose precisely the long-lived collections a
+    reference manager is for.
+    """
+    raw = path.read_bytes()
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw.decode("utf-16")
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", errors="replace")
+
+
 class BibTeXImporter:
     """Reads a ``.bib`` file and hands the core CSL-shaped entries."""
 
@@ -42,8 +58,8 @@ class BibTeXImporter:
     extensions: tuple[str, ...] = (".bib",)
 
     def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]:
-        library = parse_file(str(path))
-        warnings = [str(failure) for failure in library.failed_blocks]
+        library = parse_string(_read_text(path))
+        warnings = [f"line {block.start_line}: {block.error}" for block in library.failed_blocks]
 
         entries = []
         for entry in library.entries:

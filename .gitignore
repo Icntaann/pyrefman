@@ -11,3 +11,6 @@ proto/.demo-library-custom/
 .site/
 dist/
 *.egg-info/
+
+# Scratch space
+.tmp/
