@@ -16,6 +16,26 @@ Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
   `.githooks/` and the root documents. If a file genuinely belongs somewhere else, widen the
   pattern in `.githooks/pre-commit` rather than skipping the hook.
 
+## Publishing
+
+`$HOME/.pypirc` holds a PyPI token. Never print it; hand it to a tool instead. `twine` reads
+the file directly:
+
+```sh
+.venv/bin/twine upload dist/*              # --skip-existing re-checks without uploading
+```
+
+`uv publish` does not read `.pypirc`, so it takes the token through the environment:
+
+```sh
+export UV_PUBLISH_TOKEN="$(python3 -c "import configparser,pathlib;c=configparser.ConfigParser();c.read(pathlib.Path.home()/'.pypirc');print(c['pypi']['password'])")"
+uv publish
+```
+
+To cut a release: bump `version` in both `pyproject.toml` files, add a `CHANGELOG.md` entry,
+run `uv build` in each directory, then upload `dist/` and `pyrefman-crossref/dist/`. A
+published version is immutable — fix forward with a new version.
+
 ## Agent skills
 
 ### Issue tracker

@@ -1,0 +1,42 @@
+# Changelog
+
+All notable changes to `pyrefman` and `pyrefman-crossref`. Both ship together, so one entry
+covers both.
+
+## 0.1.0a1 — 2026-12-05
+
+First alpha. The API may still change between alpha releases; no migration path is promised.
+
+**Added — `pyrefman`**
+
+- `ReferenceManager` with eleven methods: `add`, `import_from`, `export_to`, `find`, `merge`,
+  `cite`, `attach`, `rename`, `organize`, `reconcile`, and `add(identifier=…)`.
+- Records as CSL-JSON serialised to YAML (`refman.csl.yaml`), with attachments and
+  per-field provenance under `custom.refman`.
+- Identity as a UUID inside the record, citation keys as changeable aliases, and unique keys
+  across both.
+- Duplicate detection by identifier (DOI, ISBN, arXiv) and by normalised title; merging with
+  per-field precedence — manual beats identifier beats BibTeX beats PDF.
+- BibTeX import and export through `bibtexparser`, with type mapping and a report of what was
+  skipped.
+- File layouts as a replaceable plugin; `organize()` moves a library onto a new one.
+- `reconcile()` reporting `missing`, `changed`, `adopted` and `orphaned` records without
+  deleting anything.
+- Plugin discovery through six entry-point groups, with explicit registration for tests and a
+  reported reason whenever a plugin fails to load.
+- Author-year and numeric citations.
+- A SQLite repository as an opt-in alternative to files (see ADR-0004 for what it costs).
+
+**Added — `pyrefman-crossref`**
+
+- A Crossref resolver: `manager.add(identifier="10.1038/nphys1170")` fills a reference from
+  the DOI, registering itself through `pyrefman.resolvers`.
+
+**Known limits**
+
+- The index is rebuilt from disk at startup, so a record deleted between two runs reads as
+  the new truth rather than as `missing`.
+- Layouts govern where records live, not where attachments live.
+- Crossref mapping covers the fields a citation needs; relations, licences, funders and JATS
+  abstracts are not mapped.
+- No CLI and no sync between machines — both are out of scope by design.
