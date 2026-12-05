@@ -2,14 +2,28 @@
 
 from __future__ import annotations
 
+import re
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 
 #: Names a caller may not smuggle in through ``fields``: they carry meaning the
 #: model owns, and a record written with forged values would not reload truthfully.
 RESERVED = frozenset({"id", "type", "citation-key", "custom"})
+
+#: A citation key becomes a directory name, so it must not carry separators or
+#: traversal. Kept narrow on purpose: BibTeX keys are letters, digits and ``:.-_``.
+KEY_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
+
+
+def validate_key(key: str) -> str:
+    """Reject a citation key that could escape the library as a path."""
+    if not KEY_PATTERN.match(key):
+        raise ValueError(
+            f"invalid citation key {key!r}: letters, digits, '.', ':', '-' and '_' only"
+        )
+    return key
 
 
 def _now() -> str:
@@ -50,18 +64,20 @@ class Reference:
         """The current citation key followed by every alias."""
         return [self.citation_key, *self.aliases]
 
-    def rename(self, new_key: str) -> None:
-        """Give the reference a new citation key, keeping the old one as an alias.
+    def with_key(self, new_key: str) -> Reference:
+        """A copy carrying ``new_key``, with the previous key kept as an alias.
 
-        Identity is untouched: only the human-readable name changes.
+        Returns a new object rather than mutating: the caller can write the record
+        before the index learns about it, so a failed write leaves the index stale
+        instead of the data.
         """
+        validate_key(new_key)
         if new_key == self.citation_key:
-            return
-        if new_key in self.aliases:
-            self.aliases.remove(new_key)
+            return replace(self, aliases=list(self.aliases))
+        aliases = [alias for alias in self.aliases if alias != new_key]
         if self.citation_key:
-            self.aliases.append(self.citation_key)
-        self.citation_key = new_key
+            aliases.append(self.citation_key)
+        return replace(self, citation_key=new_key, aliases=aliases)
 
     # --- CSL serialisation ---------------------------------------------------
     def to_csl(self) -> dict[str, Any]:

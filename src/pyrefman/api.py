@@ -78,6 +78,7 @@ class ReferenceManager:
         if new_key in taken:
             raise ValueError(f"citation key {new_key!r} is already taken")
 
-        reference.rename(new_key)
-        self.repository.save(reference)
-        return reference
+        # Record first, index second: a failed write must not leave the index ahead.
+        renamed = reference.with_key(new_key)
+        self.repository.save(renamed)
+        return renamed

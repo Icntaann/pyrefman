@@ -144,9 +144,17 @@ change; the previous key moves into `aliases` on rename. Every key of a referenc
 one and aliases alike — is globally unique.
 
 **Key function.** Signature `key_fn(reference, taken) -> str`, `taken` as a read-only view.
-The default builds `family` + `year`, lowercased and stripped of special characters. The
+The default builds `family` + `year`, transliterated to ASCII, lowercased and stripped. The
 core enforces uniqueness as a safety net (suffix `a`, `b`, … plus a report), switchable off
 via `unique_keys=False`.
+
+Two deliberate asymmetries: `add()` suffixes a colliding key because it may be generating it,
+while `rename()` refuses one, because renaming is an explicit instruction and silently
+changing it would hide that it could not be honoured. And `unique_keys=False` means the
+caller owns the consequence — two references with the same key share a record path.
+
+A citation key becomes a directory name, so it is validated: letters, digits and `.:-_`
+only. A key containing a separator or `..` is rejected rather than written outside the library.
 
 **Merge rule.** Precedence per field, not per reference: `manual` (0) before `doi`/`arxiv`
 (1) before `bibtex` (2) before `pdf` (3). On a tie the existing value wins. Identity stays

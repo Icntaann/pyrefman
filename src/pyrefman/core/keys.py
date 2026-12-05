@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Callable, Iterable
 
 from .model import Reference
@@ -10,9 +11,14 @@ KeyFn = Callable[[Reference, frozenset[str]], str]
 
 
 def default_key(reference: Reference, taken: frozenset[str]) -> str:
-    """Family name plus year, lowercased and stripped of anything not alphanumeric."""
+    """Family name plus year, lowercased and stripped to ASCII letters and digits.
+
+    Transliterates first, so ``Müller`` becomes ``muller`` rather than ``müller``:
+    a citation key ends up in filenames and shell commands.
+    """
     family = (reference.authors()[0] if reference.authors() else "anon").lower()
-    family = "".join(character for character in family if character.isalnum())
+    ascii_family = unicodedata.normalize("NFKD", family).encode("ascii", "ignore").decode()
+    family = "".join(character for character in ascii_family if character.isalnum())
     return f"{family}{reference.year}"
 
 
