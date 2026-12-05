@@ -16,7 +16,9 @@ jobs:
           python-version: "3.12"
 
       - name: Install
-        run: uv sync
+        run: |
+          uv sync
+          uv pip install -e ./pyrefman-crossref
 
       - name: Lint
         run: uv run ruff check .
@@ -29,3 +31,6 @@ jobs:
 
       - name: Tests
         run: uv run pytest -q
+
+      - name: Plugin tests
+        run: uv run pytest -q pyrefman-crossref/tests

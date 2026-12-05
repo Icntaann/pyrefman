@@ -27,7 +27,7 @@ testpaths = ["tests"]
 
 [tool.mypy]
 strict = true
-files = ["src"]
+files = ["src", "pyrefman-crossref/src"]
 
 [tool.ruff]
 line-length = 100
