@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Protocol
 
 from .core.model import Reference
@@ -19,3 +20,16 @@ class Repository(Protocol):
     def find_by_key(self, key: str) -> Reference | None: ...
 
     def keys(self) -> set[str]: ...
+
+
+class Layout(Protocol):
+    """Where a record sits and what its files are called.
+
+    A layout is a plugin: swapping it must not require touching the core.
+    """
+
+    root: Path
+
+    def directory_for(self, reference: Reference) -> Path: ...
+
+    def record_for(self, reference: Reference) -> Path: ...

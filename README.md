@@ -6,7 +6,8 @@ Records are CSL-JSON serialised as YAML, the index is derived and disposable, an
 that talks to the outside world — importers, resolvers, enrichers, layouts, repositories,
 renderers — is a plugin.
 
-**Status:** design stage. `main` carries the specification, not code.
+**Status:** early implementation. The first tracer bullet is in place — a package skeleton that
+writes a CSL record to disk and reads it back. The remaining work is tracked as issues.
 
 ## Where to look
 

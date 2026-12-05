@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 
 from .core.model import Reference
+from .ports import Layout
 
 RECORD_NAME = "refman.csl.yaml"
 
@@ -29,7 +30,7 @@ class DefaultLayout:
 class DirectoryRepository:
     """Records on disk, an index in memory. The index is rebuilt by scanning."""
 
-    def __init__(self, layout: DefaultLayout) -> None:
+    def __init__(self, layout: Layout) -> None:
         self.layout = layout
         self._items: dict[str, Reference] = {}
         self._paths: dict[str, Path] = {}

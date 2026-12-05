@@ -16,12 +16,7 @@ WIDGETS = {
 
 
 def records(root: Path) -> list[Path]:
-    return sorted(root.rglob("refman.csl.yaml"))
-
-
-def test_public_api_exposes_the_entry_points() -> None:
-    assert ReferenceManager.__name__ == "ReferenceManager"
-    assert Reference.__name__ == "Reference"
+    return sorted(root.rglob("*.csl.yaml"))
 
 
 def test_add_returns_a_reference_with_identity_type_and_key(tmp_path: Path) -> None:
@@ -71,3 +66,30 @@ def test_add_derives_a_key_when_none_is_given(tmp_path: Path) -> None:
     reference = ReferenceManager(tmp_path).add(WIDGETS, type="article-journal")
 
     assert reference.citation_key == "smith2020"
+
+
+def test_two_works_by_the_same_author_and_year_both_survive(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+    first = manager.add(WIDGETS, type="article-journal")
+    second = manager.add(WIDGETS | {"title": "Widgets Revisited"}, type="article-journal")
+
+    assert first.citation_key != second.citation_key
+    assert len(records(tmp_path)) == 2
+    assert {reference.id for reference in ReferenceManager(tmp_path).find("widgets")} == {
+        first.id,
+        second.id,
+    }
+
+
+def test_fields_cannot_forge_identity_type_or_key(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+    reference = manager.add(
+        WIDGETS | {"id": "forged", "type": "book", "citation-key": "forged"},
+        type="article-journal",
+        key="smith2020",
+    )
+
+    document = yaml.safe_load(records(tmp_path)[0].read_text(encoding="utf-8"))
+    assert document["id"] == reference.id != "forged"
+    assert document["type"] == "article-journal"
+    assert document["citation-key"] == "smith2020"

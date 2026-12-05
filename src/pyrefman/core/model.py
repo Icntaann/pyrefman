@@ -4,7 +4,16 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
+
+#: Names a caller may not smuggle in through ``fields``: they carry meaning the
+#: model owns, and a record written with forged values would not reload truthfully.
+RESERVED = frozenset({"id", "type", "citation-key", "custom"})
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 @dataclass
@@ -27,21 +36,19 @@ class Reference:
     def create(
         cls, *, type: str, citation_key: str, fields: dict[str, Any], source: str = "manual"
     ) -> Reference:
-        reference = cls(
-            id=str(uuid.uuid4()), type=type, citation_key=citation_key, fields=dict(fields)
-        )
-        for name in fields:
-            reference.provenance[name] = {"source": source}
+        accepted = {name: value for name, value in fields.items() if name not in RESERVED}
+        reference = cls(id=str(uuid.uuid4()), type=type, citation_key=citation_key, fields=accepted)
+        for name in accepted:
+            reference.provenance[name] = {"source": source, "at": _now()}
         return reference
 
     # --- CSL serialisation ---------------------------------------------------
     def to_csl(self) -> dict[str, Any]:
-        document: dict[str, Any] = {
-            "id": self.id,
-            "type": self.type,
-            "citation-key": self.citation_key,
-        }
-        document.update(self.fields)
+        document: dict[str, Any] = dict(self.fields)
+        # Written last, so a field of the same name can never shadow the identity.
+        document["id"] = self.id
+        document["type"] = self.type
+        document["citation-key"] = self.citation_key
         document["custom"] = {
             "refman": {
                 "aliases": self.aliases,
@@ -54,12 +61,11 @@ class Reference:
     @classmethod
     def from_csl(cls, document: dict[str, Any]) -> Reference:
         custom = (document.get("custom") or {}).get("refman", {})
-        skip = {"id", "type", "citation-key", "custom"}
         return cls(
             id=str(document["id"]),
             type=str(document["type"]),
             citation_key=str(document.get("citation-key", "")),
-            fields={name: value for name, value in document.items() if name not in skip},
+            fields={name: value for name, value in document.items() if name not in RESERVED},
             aliases=list(custom.get("aliases", [])),
             attachments=list(custom.get("attachments", [])),
             provenance=dict(custom.get("provenance", {})),
