@@ -25,10 +25,13 @@ class FakeResolver:
     fields: dict[str, Any] | None = None
     error: str | None = None
     seen: list[str] | None = None
+    raises: Exception | None = None
 
     def resolve(self, identifier: str) -> tuple[dict[str, Any] | None, str | None]:
         if self.seen is not None:
             self.seen.append(identifier)
+        if self.raises is not None:
+            raise self.raises
         return (self.fields, None) if self.error is None else (None, self.error)
 
 
@@ -55,6 +58,28 @@ def test_the_resolver_name_becomes_the_source(tmp_path: Path) -> None:
 
     assert reference is not None
     assert reference.provenance["title"]["source"] == "crossref"
+
+
+def test_a_resolved_value_outranks_bibtex_whatever_the_resolver_is_called(tmp_path: Path) -> None:
+    manager = manager_with(tmp_path, FakeResolver(name="crossref", fields=FIELDS))
+    manager.add(identifier="10.1234/widgets", type="article-journal")
+
+    manager.add(
+        {"DOI": "10.1234/widgets", "title": "On Widgets (from a .bib)"},
+        type="article-journal",
+        source="bibtex",
+    )
+
+    assert manager.find("widgets")[0].title == "On Widgets", "an identifier outranks BibTeX"
+
+
+def test_a_resolved_type_is_used(tmp_path: Path) -> None:
+    manager = manager_with(tmp_path, FakeResolver(fields=FIELDS | {"type": "book"}))
+
+    reference = manager.add(identifier="10.1234/widgets", type="article-journal")
+
+    assert reference is not None
+    assert reference.type == "book"
 
 
 def test_a_prefixed_identifier_is_accepted(tmp_path: Path) -> None:
@@ -87,14 +112,24 @@ def test_an_unresolvable_identifier_is_reported_not_raised(tmp_path: Path) -> No
     assert manager.find("widgets") == []
 
 
-def test_an_unknown_scheme_says_so(tmp_path: Path) -> None:
+def test_a_resolver_that_raises_does_not_take_the_call_down(tmp_path: Path) -> None:
+    manager = manager_with(tmp_path, FakeResolver(raises=RuntimeError("network down")))
+
+    reference = manager.add(identifier="10.1234/widgets")
+
+    assert reference is None
+    assert manager.last_resolution is not None
+    assert "network down" in (manager.last_resolution.error or "")
+
+
+def test_a_scheme_nobody_claims_is_reported(tmp_path: Path) -> None:
     manager = manager_with(tmp_path, FakeResolver(fields=FIELDS))
 
     reference = manager.add(identifier="isbn:978-3-16-148410-0", type="book")
 
     assert reference is None
     assert manager.last_resolution is not None
-    assert "scheme" in (manager.last_resolution.error or "")
+    assert "isbn" in (manager.last_resolution.error or "")
 
 
 def test_adding_the_same_identifier_twice_folds(tmp_path: Path) -> None:
@@ -117,7 +152,11 @@ def test_a_resolved_field_loses_against_a_manual_edit(tmp_path: Path) -> None:
 
 
 def test_the_fake_resolver_satisfies_the_protocol() -> None:
-    assert isinstance(FakeResolver(), Resolver)
+    resolver = FakeResolver(fields=FIELDS)
+
+    assert isinstance(resolver, Resolver)
+    fields, error = resolver.resolve("10.1234/widgets")
+    assert isinstance(fields, dict) and error is None
 
 
 def test_an_identifier_without_any_resolver_is_reported(tmp_path: Path) -> None:

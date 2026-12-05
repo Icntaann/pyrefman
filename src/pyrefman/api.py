@@ -85,13 +85,18 @@ class ReferenceManager:
         self.last_merge = None
         self.last_resolution = None
 
+        scheme: str | None = None
         if identifier is not None:
             resolution = self._resolve(identifier)
             self.last_resolution = resolution
             if not resolution.ok:
                 return None
-            fields = resolution.fields
+            fields = dict(resolution.fields)
+            resolved_type = fields.pop("type", None)
+            if isinstance(resolved_type, str):
+                type = resolved_type
             source = resolution.source or source
+            scheme = resolution.scheme
         if fields is None:
             raise ValueError("add() needs fields or an identifier")
 
@@ -99,6 +104,10 @@ class ReferenceManager:
             validate_key(key)
 
         incoming = Reference.create(type=type, citation_key=key or "", fields=fields, source=source)
+        if scheme is not None:
+            # The scheme outranks the resolver's own name when fields compete.
+            for name in incoming.provenance:
+                incoming.provenance[name]["scheme"] = scheme
         duplicate = self._duplicate_of(incoming)
         if duplicate is not None:
             merged, report = self._fold(duplicate, incoming)
@@ -124,16 +133,17 @@ class ReferenceManager:
         scheme, value = classify(identifier)
         report = ResolutionReport(identifier=identifier, scheme=scheme)
 
-        resolvers = list(self.registry.of("resolvers").values())
-        candidates = [r for r in resolvers if scheme in r.schemes] or (
-            resolvers if scheme == "unknown" else []
-        )
+        candidates = [r for r in self.registry.of("resolvers").values() if scheme in r.schemes]
         if not candidates:
-            report.error = f"no resolver knows the scheme {scheme!r}"
+            report.error = f"no resolver claims the scheme {scheme!r}"
             return report
 
         for resolver in candidates:
-            fields, error = resolver.resolve(value)
+            try:
+                fields, error = resolver.resolve(value)
+            except Exception as failure:  # noqa: BLE001 - a plugin must not break add()
+                report.error = f"{resolver.name} raised {failure}"
+                continue
             if error is not None:
                 report.error = error
                 continue

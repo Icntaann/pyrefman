@@ -49,7 +49,6 @@ class ResolutionReport:
     identifier: str
     scheme: str
     source: str | None = None
-    reference_id: str | None = None
     fields: dict[str, Any] = field(default_factory=dict)
     error: str | None = None
 

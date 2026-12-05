@@ -181,7 +181,7 @@ requires a persisted index, which is ticket #10.
 **API contract.** Ten methods on `ReferenceManager`, all returning domain objects or
 reports, never raw data:
 
-`add(fields, *, type, key, source)` · `import_from(path)` · `export_to(path, fmt)` ·
+`add(fields=None, *, type, key, source, identifier)` · `import_from(path)` · `export_to(path, fmt)` ·
 `find(query)` · `merge(keep_key, other_key)` · `cite(key, style)` · `attach(key, path)` ·
 `rename(current_key, new_key)` · `organize()` · `reconcile()`
 
