@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -112,25 +113,56 @@ def test_a_reference_survives_a_new_repository_instance(tmp_path: Path) -> None:
         assert [reference.citation_key for reference in reopened.find("widgets")] == ["smith2020"]
 
 
-def test_the_schema_holds_aliases_attachments_and_provenance(tmp_path: Path) -> None:
+def test_aliases_get_their_own_table_so_lookups_do_not_read_every_row(tmp_path: Path) -> None:
     path = tmp_path / "library.sqlite"
     with SqliteRepository(path) as repository:
         manager = ReferenceManager(tmp_path / "library", repository=repository, registry=Registry())
         manager.add(WIDGETS, type="article-journal", key="smith2020")
         manager.rename("smith2020", "smith-widgets-2020")
+
+    connection = sqlite3.connect(str(path))
+    rows = connection.execute(
+        "SELECT key, is_alias FROM bib_reference_keys ORDER BY key"
+    ).fetchall()
+    connection.close()
+
+    assert rows == [("smith-widgets-2020", 0), ("smith2020", 1)]
+
+
+def test_the_document_keeps_attachments_and_provenance(tmp_path: Path) -> None:
+    path = tmp_path / "library.sqlite"
+    with SqliteRepository(path) as repository:
+        manager = ReferenceManager(tmp_path / "library", repository=repository, registry=Registry())
+        manager.add(WIDGETS, type="article-journal", key="smith2020")
         paper = tmp_path / "widgets.pdf"
         paper.write_bytes(b"%PDF")
-        manager.attach("smith-widgets-2020", paper, source="download")
+        manager.attach("smith2020", paper, source="download")
 
     connection = sqlite3.connect(str(path))
     (document,) = connection.execute("SELECT document FROM bib_references").fetchone()
     connection.close()
 
-    rebuilt = __import__("json").loads(document)
-    custom = rebuilt["custom"]["refman"]
-    assert custom["aliases"] == ["smith2020"]
+    custom = json.loads(document)["custom"]["refman"]
     assert custom["attachments"][0]["source"] == "download"
     assert custom["provenance"]["title"]["source"] == "manual"
+
+
+def test_an_unreadable_row_is_reported_instead_of_crashing(tmp_path: Path) -> None:
+    path = tmp_path / "library.sqlite"
+    with SqliteRepository(path) as repository:
+        manager = ReferenceManager(tmp_path / "library", repository=repository, registry=Registry())
+        manager.add(WIDGETS, type="article-journal", key="smith2020")
+
+    connection = sqlite3.connect(str(path))
+    connection.execute("UPDATE bib_references SET document = ?", ("{not json",))
+    connection.commit()
+    connection.close()
+
+    with SqliteRepository(path) as repository:
+        manager = ReferenceManager(tmp_path / "library", repository=repository, registry=Registry())
+
+        assert manager.find("widgets") == [], "a broken row is skipped, not fatal"
+        assert len(manager.reconcile().orphaned) == 1
 
 
 def test_a_sqlite_library_has_nothing_to_organise(tmp_path: Path) -> None:
@@ -140,7 +172,7 @@ def test_a_sqlite_library_has_nothing_to_organise(tmp_path: Path) -> None:
         manager.organize()
 
 
-def test_layout_is_not_used_by_the_sqlite_repository(tmp_path: Path) -> None:
+def test_the_sqlite_repository_ignores_the_layout(tmp_path: Path) -> None:
     manager = ReferenceManager(
         tmp_path / "library",
         layout=DefaultLayout(tmp_path / "library", pattern="{key}"),

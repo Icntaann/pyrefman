@@ -43,7 +43,9 @@ class ReferenceManager:
         self.registry = registry if registry is not None else default_registry()
         #: An explicit list wins over discovery — the seam tests need that.
         self._importers: list[Importer] | None = importers
-        self.repository: Repository = repository or DirectoryRepository(self.layout)
+        self.repository: Repository = (
+            repository if repository is not None else DirectoryRepository(self.layout)
+        )
         #: ``(requested, used)`` when the last ``add()`` had to change a key.
         self.last_collision: tuple[str, str] | None = None
         #: The account of the last merge, whether triggered by ``add()`` or ``merge()``.
