@@ -174,10 +174,10 @@ is removed, not left behind.
 modified outside the tool), `adopted` (file with valid metadata unknown to the index),
 `orphaned` (file without readable metadata). Nothing is deleted; the call returns a report.
 
-The index is persisted next to the records (\, paths relative to the
+The index is persisted next to the records (`.refman-index.json`, paths relative to the
 library root), so a record deleted or edited while the tool was closed is a difference
-too — \ or \, reported on the next run. The cache is a memo, not a second
-truth: deleting it costs one round of \ reports and nothing else, and a library
+too — `missing` or `changed`, reported on the next run. The cache is a memo, not a second
+truth: deleting it costs one round of `adopted` reports and nothing else, and a library
 copied without it reports its records once rather than losing them.
 
 **API contract.** Ten methods on `ReferenceManager`, all returning domain objects or
