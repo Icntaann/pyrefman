@@ -14,6 +14,7 @@ from .core.merge import MergeReport
 from .core.merge import merge as merge_references
 from .core.model import KEY_PATTERN, Attachment, Reference, now
 from .core.organize import Move, OrganizeReport
+from .core.reconcile import ReconcileReport
 from .ports import Layout, Organizer
 
 
@@ -194,3 +195,7 @@ class ReferenceManager:
             if move is not None:
                 report.moves.append(Move(old=move[0], new=move[1]))
         return report
+
+    def reconcile(self) -> ReconcileReport:
+        """Report where records and index disagree. Nothing is deleted or rewritten."""
+        return self.repository.reconcile()

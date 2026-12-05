@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 from .core.model import Reference
+from .core.reconcile import ReconcileReport
 
 
 class Repository(Protocol):
@@ -22,6 +23,8 @@ class Repository(Protocol):
     def find_by_key(self, key: str) -> Reference | None: ...
 
     def keys(self) -> set[str]: ...
+
+    def reconcile(self) -> ReconcileReport: ...
 
 
 @runtime_checkable

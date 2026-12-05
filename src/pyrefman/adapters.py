@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 from pathlib import Path
@@ -9,9 +10,14 @@ from pathlib import Path
 import yaml
 
 from .core.model import Reference
+from .core.reconcile import Finding, ReconcileReport
 from .ports import Layout
 
 RECORD_NAME = "refman.csl.yaml"
+
+
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 class DefaultLayout:
@@ -36,6 +42,8 @@ class DirectoryRepository:
         self._items: dict[str, Reference] = {}
         #: Where each record currently sits, so a key change can drop the old file.
         self._paths: dict[str, Path] = {}
+        #: What each record looked like when we last read or wrote it.
+        self._digests: dict[str, str] = {}
         self.load()
 
     def load(self) -> None:
@@ -48,6 +56,7 @@ class DirectoryRepository:
                 continue
             self._items.setdefault(reference.id, reference)
             self._paths.setdefault(reference.id, path)
+            self._digests.setdefault(reference.id, _digest(path))
 
     def save(self, reference: Reference) -> None:
         path = self.layout.record_for(reference)
@@ -67,6 +76,7 @@ class DirectoryRepository:
                 pass
         self._items[reference.id] = reference
         self._paths[reference.id] = path
+        self._digests[reference.id] = _digest(path)
 
     def all(self) -> list[Reference]:
         return list(self._items.values())
@@ -92,12 +102,62 @@ class DirectoryRepository:
         except OSError:
             pass  # attachments still live there; the directory stays
         self._paths[reference.id] = target
+        self._digests[reference.id] = _digest(target)
         return current, target
+
+    def reconcile(self) -> ReconcileReport:
+        """Compare the records on disk with what the index believes.
+
+        Reports, never repairs by guessing: a missing record leaves its reference in
+        place, and an unreadable file is left untouched.
+        """
+        report = ReconcileReport()
+
+        for reference_id, path in list(self._paths.items()):
+            if not path.exists():
+                report.missing.append(Finding(path=path, reference_id=reference_id))
+                continue
+            digest = _digest(path)
+            if digest == self._digests.get(reference_id):
+                continue
+            reference = self._read(path)
+            if reference is None:
+                report.orphaned.append(Finding(path=path, reference_id=reference_id))
+                continue
+            self._items[reference.id] = reference
+            self._digests[reference.id] = digest
+            report.changed.append(Finding(path=path, reference_id=reference.id))
+
+        known_paths = set(self._paths.values())
+        for path in sorted(self.layout.root.rglob(RECORD_NAME)):
+            if path in known_paths:
+                continue
+            reference = self._read(path)
+            if reference is None:
+                report.orphaned.append(Finding(path=path))
+                continue
+            if reference.id in self._items:
+                report.changed.append(Finding(path=path, reference_id=reference.id))
+                continue
+            self._items[reference.id] = reference
+            self._paths[reference.id] = path
+            self._digests[reference.id] = _digest(path)
+            report.adopted.append(Finding(path=path, reference_id=reference.id))
+
+        return report
+
+    def _read(self, path: Path) -> Reference | None:
+        """A record, or ``None`` when the file carries no readable metadata."""
+        try:
+            return Reference.from_csl(yaml.safe_load(path.read_text(encoding="utf-8")))
+        except (OSError, yaml.YAMLError, KeyError, TypeError, AttributeError):
+            return None
 
     def delete(self, reference: Reference) -> None:
         """Forget a reference and remove its record."""
         path = self._paths.pop(reference.id, None)
         self._items.pop(reference.id, None)
+        self._digests.pop(reference.id, None)
         if path is not None and path.exists():
             path.unlink()
             try:
