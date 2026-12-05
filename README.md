@@ -6,8 +6,19 @@ Records are CSL-JSON serialised as YAML, the index is derived and disposable, an
 that talks to the outside world — importers, resolvers, enrichers, layouts, repositories,
 renderers — is a plugin.
 
-**Status:** early implementation. The first tracer bullet is in place — a package skeleton that
-writes a CSL record to disk and reads it back. The remaining work is tracked as issues.
+**Status:** the v1 ticket set is implemented. What works today:
+
+- create references and find them again; records land on disk as `refman.csl.yaml`
+- import and export BibTeX, folding duplicates instead of adding them twice
+- merge two references with per-field precedence and a report of every disagreement
+- attach files, change the filing layout, move the library onto it
+- report drift between records and index without deleting anything
+- create a reference from a DOI or arXiv identifier through a resolver plugin
+- render author-year and numeric citations
+- discover plugins through entry points, or register them directly
+- swap the file store for SQLite when the properties of files are not wanted
+
+`docs/specs/pyrefman-v1.md` records what was built and where it deliberately stops.
 
 ## Where to look
 
