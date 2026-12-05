@@ -1,0 +1,31 @@
+"""What an import produces."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+
+@dataclass(frozen=True)
+class ImportedEntry:
+    """One entry an importer read, already shaped for the core."""
+
+    key: str
+    type: str
+    fields: dict[str, Any]
+    warnings: tuple[str, ...] = ()
+
+
+@dataclass
+class ImportReport:
+    """The account of an import: what came in, what folded, what was skipped."""
+
+    source: Path
+    added: list[str] = field(default_factory=list)
+    merged: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+    @property
+    def total(self) -> int:
+        return len(self.added) + len(self.merged)

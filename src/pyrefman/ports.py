@@ -5,8 +5,18 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
+from .core.importing import ImportedEntry
 from .core.model import Reference
 from .core.reconcile import ReconcileReport
+
+
+class Importer(Protocol):
+    """Reads one file format into entries the core can take."""
+
+    name: str
+    extensions: tuple[str, ...]
+
+    def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]: ...
 
 
 class Repository(Protocol):

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .adapters import DefaultLayout, DirectoryRepository
+from .core.importing import ImportReport
 from .core.keys import KeyFn, default_key, ensure_unique
 from .core.matching import identifiers_of, normalise_title
 from .core.merge import MergeReport
@@ -15,7 +16,8 @@ from .core.merge import merge as merge_references
 from .core.model import KEY_PATTERN, Attachment, Reference, now
 from .core.organize import Move, OrganizeReport
 from .core.reconcile import ReconcileReport
-from .ports import Layout, Organizer
+from .plugins.bibtex import BibTeXExporter, BibTeXImporter
+from .ports import Importer, Layout, Organizer
 
 
 class ReferenceManager:
@@ -28,10 +30,12 @@ class ReferenceManager:
         layout: Layout | None = None,
         key_fn: KeyFn = default_key,
         unique_keys: bool = True,
+        importers: list[Importer] | None = None,
     ) -> None:
         self.layout: Layout = layout or DefaultLayout(root)
         self.key_fn = key_fn
         self.unique_keys = unique_keys
+        self.importers: list[Importer] = importers if importers is not None else [BibTeXImporter()]
         self.repository = DirectoryRepository(self.layout)
         #: ``(requested, used)`` when the last ``add()`` had to change a key.
         self.last_collision: tuple[str, str] | None = None
@@ -199,3 +203,40 @@ class ReferenceManager:
     def reconcile(self) -> ReconcileReport:
         """Report where records and index disagree. Nothing is deleted or rewritten."""
         return self.repository.reconcile()
+
+    def import_from(self, path: str | Path) -> ImportReport:
+        """Read a file through the importer that claims its extension.
+
+        An entry that duplicates a reference already in the library folds into it, so
+        importing the same file twice adds nothing the second time.
+        """
+        source = Path(path)
+        importer = next(
+            (
+                candidate
+                for candidate in self.importers
+                if source.suffix.lower() in candidate.extensions
+            ),
+            None,
+        )
+        if importer is None:
+            raise ValueError(f"no importer for {source.suffix!r}")
+
+        entries, warnings = importer.load(source)
+        report = ImportReport(source=source, warnings=list(warnings))
+
+        for entry in entries:
+            report.warnings.extend(entry.warnings)
+            reference = self.add(entry.fields, type=entry.type, key=entry.key, source="bibtex")
+            if self.last_merge is not None:
+                report.merged.append(reference.id)
+            else:
+                report.added.append(reference.id)
+
+        return report
+
+    def export_to(self, path: str | Path, fmt: str = "bibtex") -> Path:
+        """Write the whole library in one format."""
+        if fmt != "bibtex":
+            raise ValueError(f"unknown export format {fmt!r}")
+        return BibTeXExporter().write(self.repository.all(), Path(path))

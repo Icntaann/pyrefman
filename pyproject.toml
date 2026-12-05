@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Reference management as a Python library"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["PyYAML>=6"]
+dependencies = ["PyYAML>=6", "bibtexparser>=2.1"]
 
 [dependency-groups]
 dev = ["pytest>=8", "mypy>=1.11", "ruff>=0.6", "types-PyYAML"]
