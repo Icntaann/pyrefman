@@ -1,7 +1,9 @@
 """A Crossref resolver for pyrefman.
 
 The plugin speaks the ``Resolver`` contract without importing it: a name, the schemes it
-answers for, and a ``resolve()`` that returns ``(fields, error)``.
+answers for, and a ``resolve()`` that returns ``(fields, error)``. Every failure becomes an
+error string — a timeout, a malformed body and a DOI Crossref does not know are all normal
+answers to a lookup, not exceptions.
 """
 
 from __future__ import annotations
@@ -35,9 +37,14 @@ TYPE_MAP = {
     "component": "article",
 }
 
-#: Fields Crossref already spells the way CSL does. List-valued ones take their first entry.
-PLAIN_FIELDS = ("DOI", "volume", "issue", "page", "publisher", "abstract", "URL")
-LIST_FIELDS = ("title", "container-title", "short-container-title")
+#: Fields Crossref already spells the way CSL does.
+PLAIN_FIELDS = ("DOI", "volume", "issue", "page", "publisher", "URL")
+
+#: Fields Crossref sends as a list whose first entry CSL wants as a string.
+LIST_FIELDS = ("title", "container-title", "short-container-title", "ISSN")
+
+#: Where a work's date may live, best first.
+DATE_FIELDS = ("issued", "published-print", "published-online", "published", "created")
 
 
 class CrossrefResolver:
@@ -50,19 +57,32 @@ class CrossrefResolver:
         self._fetch = fetch or (lambda url: _get_json(url, timeout))
 
     def resolve(self, identifier: str) -> tuple[dict[str, Any] | None, str | None]:
-        """Return CSL fields for a DOI, or a reason why there are none.
-
-        A DOI Crossref does not know is a normal answer, not an exception: the caller
-        decides what to do with an unresolvable identifier.
-        """
+        """Return CSL fields for a DOI, or a reason why there are none."""
         try:
             message = self._fetch(API + urllib.parse.quote(identifier, safe="/"))
         except LookupError as error:
             return None, str(error)
+        except urllib.error.HTTPError as error:
+            return None, f"crossref answered {error.code} for {identifier}"
         except urllib.error.URLError as error:
             return None, f"crossref unreachable: {error.reason}"
+        except (TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as error:
+            return None, f"crossref sent an unusable answer: {error}"
 
-        return to_csl(message), None
+        if not isinstance(message, dict):
+            return None, "crossref sent an unusable answer: not an object"
+
+        try:
+            fields = to_csl(message)
+        except (TypeError, ValueError, KeyError) as error:  # a shape we do not understand
+            return None, f"crossref sent an unexpected record: {error}"
+
+        if not fields.get("title"):
+            return None, f"crossref has no title for {identifier}"
+
+        # The caller may have sent a bare DOI that Crossref echoes under another case.
+        fields["DOI"] = str(message.get("DOI") or identifier)
+        return fields, None
 
 
 def to_csl(message: dict[str, Any]) -> dict[str, Any]:
@@ -78,31 +98,39 @@ def to_csl(message: dict[str, Any]) -> dict[str, Any]:
         if isinstance(value, str) and value.strip():
             fields[name] = value.strip()
 
-    issn = message.get("ISSN")
-    if isinstance(issn, list) and issn:
-        fields["ISSN"] = str(issn[0])
+    authors = _names(message.get("author")) or _names(message.get("editor"))
+    if authors:
+        fields["author"] = authors
 
-    authors = message.get("author")
-    if isinstance(authors, list):
-        names = [
-            {"family": person["family"], "given": person.get("given", "")}
-            for person in authors
-            if isinstance(person, dict) and "family" in person
-        ]
-        if names:
-            fields["author"] = names
-
-    issued = message.get("issued") or message.get("published-print")
-    date_parts = (issued or {}).get("date-parts")
-    if isinstance(date_parts, list) and date_parts and date_parts[0]:
-        fields["issued"] = {"date-parts": [date_parts[0]]}
+    for name in DATE_FIELDS:
+        date_parts = (message.get(name) or {}).get("date-parts")
+        if isinstance(date_parts, list) and date_parts and date_parts[0]:
+            fields["issued"] = {"date-parts": [date_parts[0]]}
+            break
 
     csl_type = TYPE_MAP.get(str(message.get("type", "")))
     fields["type"] = csl_type or "article"
     return fields
 
 
+def _names(people: Any) -> list[dict[str, str]]:
+    """Crossref people as CSL names, keeping organisations as literal names."""
+    if not isinstance(people, list):
+        return []
+    names = []
+    for person in people:
+        if not isinstance(person, dict):
+            continue
+        if "family" in person:
+            names.append({"family": str(person["family"]), "given": str(person.get("given", ""))})
+        elif "name" in person:
+            # A corporate author: CSL has no family/given split for it.
+            names.append({"literal": str(person["name"])})
+    return names
+
+
 def _get_json(url: str, timeout: float) -> dict[str, Any]:
+    """The ``message`` object of a Crossref response."""
     request = urllib.request.Request(
         url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"}
     )

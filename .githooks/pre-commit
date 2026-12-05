@@ -11,7 +11,7 @@ staged=$(git diff --cached --name-only --diff-filter=ACMR)
 
 offside=$(printf '%s\n' "$staged" | grep -vE "$allowed" || true)
 if [ -n "$offside" ]; then
-  echo "Refusing to commit files outside src/, tests/, docs/:" >&2
+  echo "Refusing to commit files outside src/, tests/, pyrefman-crossref/, docs/:" >&2
   printf '  %s\n' $offside >&2
   echo "If the file belongs, add its pattern to .githooks/pre-commit." >&2
   exit 1

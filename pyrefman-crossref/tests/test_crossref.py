@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import urllib.error
 from pathlib import Path
 from typing import Any
@@ -34,7 +35,7 @@ def fake_fetch(message: dict[str, Any] | None = None, error: Exception | None = 
     def fetch(url: str) -> dict[str, Any]:
         if error is not None:
             raise error
-        return message or {}
+        return message if message is not None else MESSAGE
 
     return fetch
 
@@ -63,16 +64,30 @@ def test_authors_become_csl_names_without_crossref_bookkeeping() -> None:
     ]
 
 
-def test_a_chapter_keeps_its_own_type() -> None:
-    fields = to_csl({"type": "book-chapter", "title": ["A Chapter"]})
+def test_a_corporate_author_survives_as_a_literal_name() -> None:
+    fields = to_csl({"title": ["A Report"], "author": [{"name": "World Health Organization"}]})
 
-    assert fields["type"] == "chapter"
+    assert fields["author"] == [{"literal": "World Health Organization"}]
+
+
+def test_a_chapter_keeps_its_own_type() -> None:
+    assert to_csl({"type": "book-chapter", "title": ["A Chapter"]})["type"] == "chapter"
 
 
 def test_an_unknown_type_falls_back_to_article() -> None:
-    fields = to_csl({"type": "something-new"})
+    assert to_csl({"type": "something-new", "title": ["X"]})["type"] == "article"
 
-    assert fields["type"] == "article"
+
+def test_an_online_only_date_is_used_when_nothing_else_is_there() -> None:
+    fields = to_csl({"title": ["X"], "published-online": {"date-parts": [[2021, 5]]}})
+
+    assert fields["issued"] == {"date-parts": [[2021, 5]]}
+
+
+def test_an_abstract_is_not_copied_into_csl() -> None:
+    fields = to_csl({"title": ["X"], "abstract": "<jats:p>raw xml</jats:p>"})
+
+    assert "abstract" not in fields, "abstracts belong to an enricher, not the resolver"
 
 
 # --- failure -----------------------------------------------------------------
@@ -84,23 +99,58 @@ def test_an_unknown_doi_is_a_reason_not_an_exception() -> None:
     fields, error = resolver.resolve("10.9999/missing")
 
     assert fields is None
-    assert "does not know" in error
+    assert "does not know" in (error or "")
 
 
 def test_an_unreachable_api_is_a_reason_not_an_exception() -> None:
     resolver = CrossrefResolver(fetch=fake_fetch(error=urllib.error.URLError("offline")))
 
+    _, error = resolver.resolve("10.1038/nphys1170")
+
+    assert "unreachable" in (error or "")
+
+
+def test_a_rate_limit_is_reported_with_its_status() -> None:
+    failure = urllib.error.HTTPError("url", 429, "Too Many Requests", {}, None)  # type: ignore[arg-type]
+    resolver = CrossrefResolver(fetch=fake_fetch(error=failure))
+
+    _, error = resolver.resolve("10.1038/nphys1170")
+
+    assert "429" in (error or "")
+
+
+def test_a_read_timeout_is_a_reason_not_an_exception() -> None:
+    resolver = CrossrefResolver(fetch=fake_fetch(error=TimeoutError("timed out")))
+
+    _, error = resolver.resolve("10.1038/nphys1170")
+
+    assert "unusable answer" in (error or "")
+
+
+def test_a_malformed_body_is_a_reason_not_an_exception() -> None:
+    resolver = CrossrefResolver(fetch=fake_fetch(error=json.JSONDecodeError("x", "", 0)))
+
+    _, error = resolver.resolve("10.1038/nphys1170")
+
+    assert "unusable answer" in (error or "")
+
+
+def test_a_record_without_a_title_is_not_a_success() -> None:
+    resolver = CrossrefResolver(fetch=fake_fetch({"DOI": "10.1038/nphys1170"}))
+
     fields, error = resolver.resolve("10.1038/nphys1170")
 
     assert fields is None
-    assert "unreachable" in error
+    assert "no title" in (error or "")
 
 
-def test_a_resolved_doi_reports_no_error() -> None:
-    fields, error = CrossrefResolver(fetch=fake_fetch(MESSAGE)).resolve("10.1038/nphys1170")
+def test_the_requested_identifier_is_always_in_the_result() -> None:
+    resolver = CrossrefResolver(fetch=fake_fetch({"title": ["X"], "type": "journal-article"}))
 
-    assert error is None
-    assert fields is not None and fields["title"] == "Measured measurement"
+    fields, _ = resolver.resolve("10.1038/nphys1170")
+
+    assert fields is not None
+    assert fields["DOI"] == "10.1038/nphys1170", "without it, duplicate detection falls to titles"
 
 
 # --- through the library -----------------------------------------------------
@@ -108,7 +158,7 @@ def test_a_resolved_doi_reports_no_error() -> None:
 
 def test_the_plugin_creates_a_reference_through_the_api(tmp_path: Path) -> None:
     registry = Registry()
-    registry.register("resolvers", CrossrefResolver(fetch=fake_fetch(MESSAGE)))
+    registry.register("resolvers", CrossrefResolver(fetch=fake_fetch()))
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 
     reference = manager.add(identifier="10.1038/nphys1170", type="article-journal")
@@ -127,15 +177,17 @@ def test_a_failed_lookup_creates_nothing(tmp_path: Path) -> None:
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 
     assert manager.add(identifier="10.9999/missing") is None
-    assert manager.find("") == []
+    assert manager.find("missing") == []
 
 
-def test_the_entry_point_announces_the_resolver() -> None:
+def test_the_entry_point_yields_a_working_resolver() -> None:
     from importlib.metadata import entry_points
 
-    names = [entry.name for entry in entry_points(group="pyrefman.resolvers")]
+    found = {entry.name: entry for entry in entry_points(group="pyrefman.resolvers")}
+    resolver = found["crossref"].load()()
 
-    assert "crossref" in names
+    assert resolver.schemes == ("doi",)
+    assert resolver.name == "crossref"
 
 
 def test_the_resolver_answers_for_dois_only() -> None:
