@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from .core.importing import ImportedEntry
 from .core.model import Reference
@@ -18,6 +18,20 @@ class Importer(Protocol):
     extensions: tuple[str, ...]
 
     def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]: ...
+
+
+@runtime_checkable
+class Resolver(Protocol):
+    """Turns an identifier into CSL fields.
+
+    A resolver that cannot answer returns an error string instead of raising:
+    an unresolvable identifier is normal, not exceptional.
+    """
+
+    name: str
+    schemes: tuple[str, ...]
+
+    def resolve(self, identifier: str) -> tuple[dict[str, Any] | None, str | None]: ...
 
 
 class Repository(Protocol):

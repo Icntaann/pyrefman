@@ -18,6 +18,7 @@ from .core.merge import merge as merge_references
 from .core.model import KEY_PATTERN, Attachment, Reference, now, validate_key
 from .core.organize import Move, OrganizeReport
 from .core.reconcile import ReconcileReport
+from .core.resolution import ResolutionReport, classify
 from .plugins import BibTeXExporter, Registry, default_registry
 from .ports import Importer, Layout, Organizer
 
@@ -46,6 +47,8 @@ class ReferenceManager:
         self.last_collision: tuple[str, str] | None = None
         #: The account of the last merge, whether triggered by ``add()`` or ``merge()``.
         self.last_merge: MergeReport | None = None
+        #: What happened the last time an identifier was resolved.
+        self.last_resolution: ResolutionReport | None = None
 
     @property
     def importers(self) -> list[Importer]:
@@ -61,13 +64,18 @@ class ReferenceManager:
 
     def add(
         self,
-        fields: dict[str, Any],
+        fields: dict[str, Any] | None = None,
         *,
         type: str = "article",
         key: str | None = None,
         source: str = "manual",
-    ) -> Reference:
+        identifier: str | None = None,
+    ) -> Reference | None:
         """Create a reference, or fold it into the one that already describes the work.
+
+        With ``identifier`` the fields come from a resolver instead of the caller. An
+        identifier no resolver can answer is not an error: the call returns ``None``
+        and ``last_resolution`` carries the reason.
 
         Duplicates are recognised by identifier first and by normalised title second.
         Two references sharing a key would share a record path, and the second write
@@ -75,6 +83,18 @@ class ReferenceManager:
         """
         self.last_collision = None
         self.last_merge = None
+        self.last_resolution = None
+
+        if identifier is not None:
+            resolution = self._resolve(identifier)
+            self.last_resolution = resolution
+            if not resolution.ok:
+                return None
+            fields = resolution.fields
+            source = resolution.source or source
+        if fields is None:
+            raise ValueError("add() needs fields or an identifier")
+
         if key:
             validate_key(key)
 
@@ -98,6 +118,32 @@ class ReferenceManager:
         incoming.citation_key = used
         self.repository.save(incoming)
         return incoming
+
+    def _resolve(self, identifier: str) -> ResolutionReport:
+        """Ask a resolver for the fields of an identifier, first match wins."""
+        scheme, value = classify(identifier)
+        report = ResolutionReport(identifier=identifier, scheme=scheme)
+
+        resolvers = list(self.registry.of("resolvers").values())
+        candidates = [r for r in resolvers if scheme in r.schemes] or (
+            resolvers if scheme == "unknown" else []
+        )
+        if not candidates:
+            report.error = f"no resolver knows the scheme {scheme!r}"
+            return report
+
+        for resolver in candidates:
+            fields, error = resolver.resolve(value)
+            if error is not None:
+                report.error = error
+                continue
+            if fields:
+                report.fields = fields
+                report.source = resolver.name
+                return report
+
+        report.error = report.error or f"no resolver returned fields for {value!r}"
+        return report
 
     def _duplicate_of(self, incoming: Reference) -> Reference | None:
         my_identifiers = dict(identifiers_of(incoming.fields))
@@ -254,6 +300,9 @@ class ReferenceManager:
                 # A key that cannot be a directory name costs the key, not the entry.
                 report.warnings.append(f"{entry.key}: {error}; key generated instead")
                 reference = self.add(entry.fields, type=entry.type, source=importer.name)
+            if reference is None:
+                report.warnings.append(f"{entry.key}: nothing could be created")
+                continue
             if self.last_merge is not None:
                 report.merged.append(reference.id)
             else:

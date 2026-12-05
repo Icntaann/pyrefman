@@ -1,0 +1,130 @@
+"""An identifier alone is enough to create a reference — when a resolver can answer."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from pyrefman import ReferenceManager
+from pyrefman.plugins import Registry
+from pyrefman.ports import Resolver
+
+FIELDS = {
+    "DOI": "10.1234/widgets",
+    "title": "On Widgets",
+    "author": [{"family": "Smith", "given": "Jane"}],
+    "issued": {"date-parts": [[2020]]},
+}
+
+
+@dataclass
+class FakeResolver:
+    name: str = "doi"
+    schemes: tuple[str, ...] = ("doi",)
+    fields: dict[str, Any] | None = None
+    error: str | None = None
+    seen: list[str] | None = None
+
+    def resolve(self, identifier: str) -> tuple[dict[str, Any] | None, str | None]:
+        if self.seen is not None:
+            self.seen.append(identifier)
+        return (self.fields, None) if self.error is None else (None, self.error)
+
+
+def manager_with(tmp_path: Path, resolver: FakeResolver) -> ReferenceManager:
+    registry = Registry()
+    registry.register("resolvers", resolver)
+    return ReferenceManager(tmp_path / "library", registry=registry)
+
+
+def test_an_identifier_is_resolved_into_a_reference(tmp_path: Path) -> None:
+    manager = manager_with(tmp_path, FakeResolver(fields=FIELDS))
+
+    reference = manager.add(identifier="10.1234/widgets", type="article-journal")
+
+    assert reference is not None
+    assert reference.title == "On Widgets"
+    assert reference.fields["DOI"] == "10.1234/widgets"
+
+
+def test_the_resolver_name_becomes_the_source(tmp_path: Path) -> None:
+    manager = manager_with(tmp_path, FakeResolver(name="crossref", fields=FIELDS))
+
+    reference = manager.add(identifier="10.1234/widgets", type="article-journal")
+
+    assert reference is not None
+    assert reference.provenance["title"]["source"] == "crossref"
+
+
+def test_a_prefixed_identifier_is_accepted(tmp_path: Path) -> None:
+    resolver = FakeResolver(fields=FIELDS, seen=[])
+    manager = manager_with(tmp_path, resolver)
+
+    manager.add(identifier="doi:10.1234/widgets", type="article-journal")
+
+    assert resolver.seen == ["10.1234/widgets"], "the prefix is not part of the identifier"
+
+
+def test_an_arxiv_identifier_reaches_an_arxiv_resolver(tmp_path: Path) -> None:
+    resolver = FakeResolver(name="arxiv", schemes=("arxiv",), fields={"title": "Preprint"})
+    manager = manager_with(tmp_path, resolver)
+
+    reference = manager.add(identifier="arXiv:2101.00001", type="article-journal")
+
+    assert reference is not None
+    assert reference.title == "Preprint"
+
+
+def test_an_unresolvable_identifier_is_reported_not_raised(tmp_path: Path) -> None:
+    manager = manager_with(tmp_path, FakeResolver(error="DOI not found"))
+
+    reference = manager.add(identifier="10.9999/missing", type="article-journal")
+
+    assert reference is None
+    assert manager.last_resolution is not None
+    assert manager.last_resolution.error == "DOI not found"
+    assert manager.find("widgets") == []
+
+
+def test_an_unknown_scheme_says_so(tmp_path: Path) -> None:
+    manager = manager_with(tmp_path, FakeResolver(fields=FIELDS))
+
+    reference = manager.add(identifier="isbn:978-3-16-148410-0", type="book")
+
+    assert reference is None
+    assert manager.last_resolution is not None
+    assert "scheme" in (manager.last_resolution.error or "")
+
+
+def test_adding_the_same_identifier_twice_folds(tmp_path: Path) -> None:
+    manager = manager_with(tmp_path, FakeResolver(fields=FIELDS))
+    first = manager.add(identifier="10.1234/widgets", type="article-journal")
+    second = manager.add(identifier="10.1234/widgets", type="article-journal")
+
+    assert first is not None and second is not None
+    assert second.id == first.id
+    assert len(manager.find("widgets")) == 1
+
+
+def test_a_resolved_field_loses_against_a_manual_edit(tmp_path: Path) -> None:
+    manager = manager_with(tmp_path, FakeResolver(fields=FIELDS))
+    manager.add(identifier="10.1234/widgets", type="article-journal")
+
+    manager.add({"DOI": "10.1234/widgets", "title": "On Widgets (corrected)"}, source="manual")
+
+    assert manager.find("widgets")[0].title == "On Widgets (corrected)"
+
+
+def test_the_fake_resolver_satisfies_the_protocol() -> None:
+    assert isinstance(FakeResolver(), Resolver)
+
+
+def test_an_identifier_without_any_resolver_is_reported(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path / "library", registry=Registry())
+
+    reference = manager.add(identifier="10.1234/widgets")
+
+    assert reference is None
+    assert manager.last_resolution is not None
+    assert "no resolver" in (manager.last_resolution.error or "")
