@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
-from .model import Reference
+from .model import Reference, now
 
 #: Lower wins. Manual work beats automation, a registered identifier beats a scrape.
 PRECEDENCE = {"manual": 0, "doi": 1, "arxiv": 1, "isbn": 1, "bibtex": 2, "pdf": 3}
@@ -14,12 +14,17 @@ UNKNOWN_SOURCE = 9
 
 @dataclass(frozen=True)
 class FieldDecision:
-    """What happened to one field during a merge."""
+    """What happened to one field during a merge.
+
+    Both values are kept: a conflict the reader cannot reconstruct is no better than
+    a silently dropped one.
+    """
 
     name: str
     outcome: str
     source: str
     value: Any
+    rejected: Any = None
 
 
 @dataclass
@@ -31,11 +36,13 @@ class MergeReport:
     fields: list[FieldDecision] = field(default_factory=list)
     attachments_added: int = 0
     aliases_added: list[str] = field(default_factory=list)
+    #: Aliases the folded reference brought that another reference already owns.
+    aliases_dropped: list[str] = field(default_factory=list)
 
     @property
     def conflicts(self) -> list[FieldDecision]:
-        """Decisions where two sources disagreed."""
-        return [decision for decision in self.fields if decision.outcome == "replaced"]
+        """Decisions where the two sources disagreed, whichever value won."""
+        return [decision for decision in self.fields if decision.outcome in {"replaced", "kept"}]
 
 
 def _source(reference: Reference, name: str) -> str:
@@ -46,44 +53,62 @@ def _rank(reference: Reference, name: str) -> int:
     return PRECEDENCE.get(_source(reference, name), UNKNOWN_SOURCE)
 
 
-def merge(keep: Reference, other: Reference) -> MergeReport:
-    """Fold ``other`` into ``keep``; ``keep`` retains its identity and citation key.
+def _union_attachments(keep: Reference, other: Reference, report: MergeReport) -> None:
+    known = {a["sha256"] for a in keep.attachments if "sha256" in a}
+    for attachment in other.attachments:
+        digest = attachment.get("sha256")
+        if digest is not None and digest in known:
+            continue
+        keep.attachments.append(attachment)
+        if digest is not None:
+            known.add(digest)
+        report.attachments_added += 1
 
-    Precedence is decided per field, not per reference: a PDF may lose the title and
-    win the page range. Every decision lands in the report instead of being applied
-    silently.
+
+def merge(keep: Reference, other: Reference) -> tuple[Reference, MergeReport]:
+    """Fold ``other`` into ``keep``; the result keeps ``keep``'s identity and key.
+
+    Returns a new Reference rather than mutating ``keep``: the caller writes the record
+    before the index replaces its object, so a failed write leaves the index stale
+    instead of the data. Precedence is decided per field, not per reference — a PDF may
+    lose the title and win the page range.
     """
+    merged = replace(
+        keep,
+        fields=dict(keep.fields),
+        aliases=list(keep.aliases),
+        attachments=list(keep.attachments),
+        provenance=dict(keep.provenance),
+        foreign_custom={**other.foreign_custom, **keep.foreign_custom},
+    )
     report = MergeReport(kept_id=keep.id, folded_id=other.id)
 
     for name, value in other.fields.items():
-        if name not in keep.fields:
-            keep.fields[name] = value
-            keep.provenance[name] = other.provenance.get(name, {"source": "unknown"})
+        if name not in merged.fields:
+            merged.fields[name] = value
+            merged.provenance[name] = other.provenance.get(name, {"source": "unknown", "at": now()})
             report.fields.append(FieldDecision(name, "added", _source(other, name), value))
             continue
 
-        if keep.fields[name] == value:
+        if merged.fields[name] == value:
             continue
 
-        if _rank(other, name) < _rank(keep, name):
-            keep.fields[name] = value
-            keep.provenance[name] = other.provenance.get(name, {"source": "unknown"})
-            report.fields.append(FieldDecision(name, "replaced", _source(other, name), value))
+        if _rank(other, name) < _rank(merged, name):
+            report.fields.append(
+                FieldDecision(name, "replaced", _source(other, name), value, merged.fields[name])
+            )
+            merged.fields[name] = value
+            merged.provenance[name] = other.provenance.get(name, {"source": "unknown", "at": now()})
         else:
             report.fields.append(
-                FieldDecision(name, "kept", _source(keep, name), keep.fields[name])
+                FieldDecision(name, "kept", _source(merged, name), merged.fields[name], value)
             )
 
-    known = {attachment.get("sha256") for attachment in keep.attachments}
-    for attachment in other.attachments:
-        if attachment.get("sha256") not in known:
-            keep.attachments.append(attachment)
-            known.add(attachment.get("sha256"))
-            report.attachments_added += 1
+    _union_attachments(merged, other, report)
 
     for alias in other.all_keys():
-        if alias and alias != keep.citation_key and alias not in keep.aliases:
-            keep.aliases.append(alias)
+        if alias and alias != merged.citation_key and alias not in merged.aliases:
+            merged.aliases.append(alias)
             report.aliases_added.append(alias)
 
-    return report
+    return merged, report

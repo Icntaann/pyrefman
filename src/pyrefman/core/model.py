@@ -26,7 +26,7 @@ def validate_key(key: str) -> str:
     return key
 
 
-def _now() -> str:
+def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
@@ -56,7 +56,7 @@ class Reference:
         accepted = {name: value for name, value in fields.items() if name not in RESERVED}
         reference = cls(id=str(uuid.uuid4()), type=type, citation_key=citation_key, fields=accepted)
         for name in accepted:
-            reference.provenance[name] = {"source": source, "at": _now()}
+            reference.provenance[name] = {"source": source, "at": now()}
         return reference
 
     # --- keys ----------------------------------------------------------------

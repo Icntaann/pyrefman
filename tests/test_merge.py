@@ -177,3 +177,40 @@ def test_the_merged_record_carries_the_winning_value_and_the_alias(tmp_path: Pat
 
     assert document["page"] == "1-12"
     assert document["custom"]["refman"]["aliases"] == ["pdf-copy"]
+
+
+def test_a_conflict_the_existing_value_wins_is_reported_too(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+    manager.add(WIDGETS, type="article-journal", key="smith2020", source="manual")
+    manager.add(
+        WIDGETS | {"title": "On Widgets: A Study"},
+        type="article-journal",
+        source="doi",
+    )
+
+    report = manager.last_merge
+
+    assert report is not None
+    decision = next(item for item in report.conflicts if item.name == "title")
+    assert decision.outcome == "kept"
+    assert decision.value == "On Widgets"
+    assert decision.rejected == "On Widgets: A Study", "the losing value must survive"
+
+
+def test_an_arxiv_identifier_recognises_the_same_work(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+    first = manager.add(
+        {"arXiv": "2101.00001", "title": "Widgets Preprint"},
+        type="article-journal",
+        key="preprint",
+        source="arxiv",
+    )
+
+    second = manager.add(
+        {"arXiv": "2101.00001", "title": "Widgets Preprint (v2)"},
+        type="article-journal",
+        source="arxiv",
+    )
+
+    assert second.id == first.id
+    assert len(list(tmp_path.rglob(RECORD_NAME))) == 1

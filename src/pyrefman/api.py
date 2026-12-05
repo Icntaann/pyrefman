@@ -7,10 +7,10 @@ from typing import Any
 
 from .adapters import DefaultLayout, DirectoryRepository
 from .core.keys import KeyFn, default_key, ensure_unique
-from .core.matching import identifier_of, normalise_title
+from .core.matching import identifiers_of, normalise_title
 from .core.merge import MergeReport
 from .core.merge import merge as merge_references
-from .core.model import Reference
+from .core.model import KEY_PATTERN, Reference
 from .ports import Layout
 
 
@@ -31,7 +31,7 @@ class ReferenceManager:
         self.repository = DirectoryRepository(self.layout)
         #: ``(requested, used)`` when the last ``add()`` had to change a key.
         self.last_collision: tuple[str, str] | None = None
-        #: The account of the last merge, when ``add()`` folded into an existing work.
+        #: The account of the last merge, whether triggered by ``add()`` or ``merge()``.
         self.last_merge: MergeReport | None = None
 
     def add(
@@ -54,9 +54,10 @@ class ReferenceManager:
         incoming = Reference.create(type=type, citation_key=key or "", fields=fields, source=source)
         duplicate = self._duplicate_of(incoming)
         if duplicate is not None:
-            self.last_merge = merge_references(duplicate, incoming)
-            self.repository.save(duplicate)
-            return duplicate
+            merged, report = self._fold(duplicate, incoming)
+            self.repository.save(merged)
+            self.last_merge = report
+            return merged
 
         taken = frozenset(self.repository.keys())
         requested = key or self.key_fn(incoming, taken)
@@ -72,12 +73,11 @@ class ReferenceManager:
         return incoming
 
     def _duplicate_of(self, incoming: Reference) -> Reference | None:
-        identifier = identifier_of(incoming.fields)
-        if identifier is not None:
-            name, value = identifier
+        my_identifiers = dict(identifiers_of(incoming.fields))
+        if my_identifiers:
             for reference in self.repository.all():
-                candidate = reference.fields.get(name)
-                if isinstance(candidate, str) and candidate.strip().lower() == value:
+                theirs = dict(identifiers_of(reference.fields))
+                if any(theirs.get(name) == value for name, value in my_identifiers.items()):
                     return reference
 
         title = normalise_title(incoming.title)
@@ -86,6 +86,19 @@ class ReferenceManager:
                 if normalise_title(reference.title) == title:
                     return reference
         return None
+
+    def _fold(self, keep: Reference, other: Reference) -> tuple[Reference, MergeReport]:
+        """Merge and drop aliases another reference already holds."""
+        merged, report = merge_references(keep, other)
+        blocked = self.repository.keys() - set(keep.all_keys()) - set(other.all_keys())
+        kept = [
+            alias for alias in merged.aliases if alias not in blocked and KEY_PATTERN.match(alias)
+        ]
+        dropped = [alias for alias in report.aliases_added if alias not in kept]
+        merged.aliases = kept
+        report.aliases_added = [alias for alias in report.aliases_added if alias in kept]
+        report.aliases_dropped = dropped
+        return merged, report
 
     def find(self, query: str) -> list[Reference]:
         """References whose title, any key or an author matches the query."""
@@ -121,8 +134,9 @@ class ReferenceManager:
         if keep.id == other.id:
             raise ValueError("cannot merge a reference into itself")
 
-        report = merge_references(keep, other)
+        merged, report = self._fold(keep, other)
+        # Record first, then forget the folded one: a crash leaves a duplicate, not a gap.
+        self.repository.save(merged)
         self.repository.delete(other)
-        self.repository.save(keep)
         self.last_merge = report
         return report

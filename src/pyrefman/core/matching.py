@@ -6,20 +6,24 @@ import re
 import unicodedata
 from typing import Any
 
-#: Identifiers CSL spells in upper case; the first one present identifies a work.
-IDENTIFIERS = ("DOI", "ISBN", "ISSN")
+#: Identifiers CSL spells as their own field, in the order the spec names them.
+IDENTIFIERS = ("DOI", "ISBN", "arXiv")
 
 _PUNCTUATION = re.compile(r"[^\w\s]", re.UNICODE)
 _WHITESPACE = re.compile(r"\s+")
 
 
-def identifier_of(fields: dict[str, Any]) -> tuple[str, str] | None:
-    """The first identifier in the fields, as ``(name, value)``."""
+def identifiers_of(fields: dict[str, Any]) -> list[tuple[str, str]]:
+    """Every identifier present, normalised — not just the first.
+
+    A work with a DOI and an ISBN is still the same work when only one of them matches.
+    """
+    found = []
     for name in IDENTIFIERS:
         value = fields.get(name)
         if isinstance(value, str) and value.strip():
-            return name, value.strip().lower()
-    return None
+            found.append((name, value.strip().lower()))
+    return found
 
 
 def normalise_title(title: str) -> str:
