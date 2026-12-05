@@ -3,6 +3,30 @@
 All notable changes to `pyrefman` and `pyrefman-crossref`. Both ship together, so one entry
 covers both.
 
+## 0.1.0a3 — 2026-12-05
+
+**Added**
+
+- The index is persisted beside the records (`.refman-index.json`, plus a journal that is
+  folded in on reconcile), so a record deleted or edited while the tool was closed is
+  reported as `missing` or `changed` on the next run instead of silently accepted. Paths are
+  stored relative to the library root, so a moved library does not report itself lost. The
+  cache stays a memo: deleting it costs one round of `adopted` reports and nothing else.
+
+**Faster** — measured on 1,000 records
+
+- `add()` a thousand times: 3.4 s → 0.6 s. The index is appended to instead of rewritten, and
+  duplicate lookups use an identifier and title index rather than scanning the library.
+- `reconcile()` on an unchanged library: 0.066 s → 0.049 s. A record whose size and
+  modification time are unchanged is not read at all; SHA-256 stays the authority whenever
+  either moved. Files touched within the last two seconds are still hashed, so a coarse
+  filesystem clock cannot hide an edit.
+- YAML goes through libyaml when the PyYAML build provides it — 5.5× faster in both
+  directions, with a silent fallback to the pure-Python implementation.
+
+**Unchanged** — `pyrefman-crossref` has no code change; it is bumped so both packages stay
+in step.
+
 ## 0.1.0a2 — 2026-12-05
 
 Found by running the importer over 1,126 real `.bib` files from the JabRef, papers, papis
