@@ -12,10 +12,18 @@ from .core.citation import STYLES
 from .core.citation import render as render_citation
 from .core.importing import ImportReport
 from .core.keys import KeyFn, default_key, ensure_unique
-from .core.matching import identifiers_of, normalise_title
+from .core.matching import normalise_title
 from .core.merge import MergeReport
 from .core.merge import merge as merge_references
-from .core.model import KEY_PATTERN, Attachment, Reference, now, validate_key
+from .core.model import (
+    KEY_PATTERN,
+    MODEL_OWNED,
+    RESERVED,
+    Attachment,
+    Reference,
+    now,
+    validate_key,
+)
 from .core.organize import Move, OrganizeReport
 from .core.reconcile import ReconcileReport
 from .core.resolution import ResolutionReport, classify
@@ -95,6 +103,7 @@ class ReferenceManager:
         self.last_resolution = None
 
         scheme: str | None = None
+        resolution: ResolutionReport | None = None
         if identifier is not None:
             resolution = self._resolve(identifier)
             self.last_resolution = resolution
@@ -113,6 +122,8 @@ class ReferenceManager:
             validate_key(key)
 
         incoming = Reference.create(type=type, citation_key=key or "", fields=fields, source=source)
+        if resolution is not None and resolution.custom:
+            incoming.refman_extra.update(resolution.custom)
         if scheme is not None:
             # The scheme outranks the resolver's own name when fields compete.
             for name in incoming.provenance:
@@ -159,7 +170,30 @@ class ReferenceManager:
                 report.error = error
                 continue
             if fields:
-                report.fields = fields
+                fields = dict(fields)
+                custom = fields.pop("custom", None)
+                if isinstance(custom, dict):
+                    report.custom = {
+                        name: value for name, value in custom.items() if name not in MODEL_OWNED
+                    }
+                    ignored = sorted(set(custom) & MODEL_OWNED)
+                    if ignored:
+                        report.notes.append(
+                            f"{resolver.name}: {', '.join(ignored)} belong to the model and "
+                            "were ignored"
+                        )
+                dropped = sorted((set(fields) & RESERVED) - {"type"})
+                if dropped:
+                    report.notes.append(
+                        f"{resolver.name}: {', '.join(dropped)} is set by the library and "
+                        "was ignored"
+                    )
+
+                report.fields = {
+                    name: value
+                    for name, value in fields.items()
+                    if name == "type" or name not in RESERVED
+                }
                 report.source = resolver.name
                 return report
 
@@ -167,7 +201,7 @@ class ReferenceManager:
         return report
 
     def _duplicate_of(self, incoming: Reference) -> Reference | None:
-        for identifier in identifiers_of(incoming.fields):
+        for identifier in incoming.identifiers():
             known = self._by_identifier.get(identifier)
             if known is not None:
                 return self.repository.get(known)
@@ -187,7 +221,7 @@ class ReferenceManager:
             self._index(reference)
 
     def _index(self, reference: Reference) -> None:
-        for identifier in identifiers_of(reference.fields):
+        for identifier in reference.identifiers():
             self._by_identifier[identifier] = reference.id
         title = normalise_title(reference.title)
         if title:

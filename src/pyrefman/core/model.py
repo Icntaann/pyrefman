@@ -12,6 +12,9 @@ from typing import Any
 #: model owns, and a record written with forged values would not reload truthfully.
 RESERVED = frozenset({"id", "type", "citation-key", "custom"})
 
+#: Keys inside ``custom.refman`` that belong to the model; a plugin may not set them.
+MODEL_OWNED = frozenset({"aliases", "attachments", "provenance"})
+
 #: A citation key becomes a directory name, so it must not carry separators or
 #: traversal. Kept narrow on purpose: BibTeX keys are letters, digits and ``:.-_``.
 KEY_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
@@ -73,6 +76,9 @@ class Reference:
     #: Everything other tools left under ``custom`` that is not ours. Kept so a
     #: rewrite stays lossless for records shared with other applications.
     foreign_custom: dict[str, Any] = field(default_factory=dict)
+    #: Our own extra slots under ``custom.refman`` — identifiers CSL has no field for, and
+    #: whatever a resolver wants remembered. Model-owned keys always win over these.
+    refman_extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
     def create(
@@ -83,6 +89,20 @@ class Reference:
         for name in accepted:
             reference.provenance[name] = {"source": source, "at": now()}
         return reference
+
+    def identifiers(self) -> list[tuple[str, str]]:
+        """Every identifier this reference carries, CSL fields and our extras alike."""
+        found: list[tuple[str, str]] = []
+        for name in ("DOI", "ISBN", "arXiv"):
+            value = self.fields.get(name)
+            if isinstance(value, str) and value.strip():
+                found.append((name, value.strip().lower()))
+        extra = self.refman_extra.get("identifiers")
+        if isinstance(extra, dict):
+            for name, value in extra.items():
+                if isinstance(value, str) and value.strip():
+                    found.append((str(name), value.strip().lower()))
+        return found
 
     # --- keys ----------------------------------------------------------------
     def all_keys(self) -> list[str]:
@@ -112,18 +132,24 @@ class Reference:
         document["type"] = self.type
         document["citation-key"] = self.citation_key
         custom = dict(self.foreign_custom)
-        custom["refman"] = {
-            "aliases": self.aliases,
-            "attachments": [asdict(attachment) for attachment in self.attachments],
-            "provenance": self.provenance,
-        }
+        ours = dict(self.refman_extra)
+        # Written last, so the model's own bookkeeping cannot be forged by a plugin.
+        ours.update(
+            {
+                "aliases": self.aliases,
+                "attachments": [asdict(attachment) for attachment in self.attachments],
+                "provenance": self.provenance,
+            }
+        )
+        custom["refman"] = ours
         document["custom"] = custom
         return document
 
     @classmethod
     def from_csl(cls, document: dict[str, Any]) -> Reference:
         custom = dict(document.get("custom") or {})
-        ours = custom.pop("refman", {})
+        ours = dict(custom.pop("refman", {}))
+        extra = {name: value for name, value in ours.items() if name not in MODEL_OWNED}
         return cls(
             id=str(document["id"]),
             type=str(document["type"]),
@@ -135,6 +161,7 @@ class Reference:
             ],
             provenance=dict(ours.get("provenance", {})),
             foreign_custom=custom,
+            refman_extra=extra,
         )
 
     # --- convenience ---------------------------------------------------------

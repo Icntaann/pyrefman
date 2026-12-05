@@ -50,6 +50,11 @@ class ResolutionReport:
     scheme: str
     source: str | None = None
     fields: dict[str, Any] = field(default_factory=dict)
+    #: Slots the resolver wants kept besides CSL fields — an arXiv id, for instance,
+    #: which CSL has no field for. Stored under ``custom.refman``.
+    custom: dict[str, Any] = field(default_factory=dict)
+    #: Anything the resolver returned that could not be honoured, said out loud.
+    notes: list[str] = field(default_factory=list)
     error: str | None = None
 
     @property
