@@ -47,7 +47,7 @@ def test_a_preprint_becomes_csl_fields() -> None:
     assert fields["title"] == "A Study of Widgets"
     assert fields["issued"] == {"date-parts": [[2021, 1, 1]]}
     assert fields["URL"] == "http://arxiv.org/abs/2101.00001v2"
-    assert fields["type"] == "posted-content"
+    assert fields["type"] == "article", "posted-content is a Crossref type, not a CSL one"
 
 
 def test_the_identifier_travels_in_the_records_own_slot() -> None:
@@ -59,7 +59,8 @@ def test_the_identifier_travels_in_the_records_own_slot() -> None:
 def test_a_journal_reference_makes_it_an_article() -> None:
     fields = to_csl(make_result(journal_ref="Phys. Rev. Lett. 126, 061102"))
 
-    assert fields["container-title"] == "Phys. Rev. Lett. 126, 061102"
+    assert fields["note"] == "Phys. Rev. Lett. 126, 061102", "free text, not a container title"
+    assert "container-title" not in fields
     assert fields["type"] == "article-journal"
 
 

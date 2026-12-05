@@ -106,3 +106,51 @@ def test_a_type_from_the_resolver_still_wins(tmp_path: Path) -> None:
 
     assert reference is not None
     assert reference.type == "posted-content"
+
+
+def test_a_folded_in_identifier_survives_a_merge(tmp_path: Path) -> None:
+    preprint = {"title": "Widgets preprint, extended"}
+    manager = manager_with(
+        tmp_path, preprint | {"custom": {"identifiers": {"arXiv": "2101.00001"}}}
+    )
+    older = manager.add(
+        {"title": "Widgets Preprint", "DOI": "10.1234/widgets"},
+        type="article-journal",
+        key="widgets2021",
+    )
+    newer = manager.add(identifier="arXiv:2101.00001", type="article-journal")
+    assert older is not None and newer is not None
+    assert older.id != newer.id
+
+    manager.merge("widgets2021", newer.citation_key)
+
+    folded = manager.find("widgets")[0]
+    assert ("arXiv", "2101.00001") in folded.identifiers()
+
+
+def test_top_level_model_keys_from_a_resolver_are_ignored(tmp_path: Path) -> None:
+    manager = manager_with(tmp_path, FIELDS | {"aliases": ["stolen"], "provenance": {}})
+    manager.add(identifier="arXiv:2101.00001", type="article-journal")
+
+    reference = manager.find("preprint")[0]
+
+    assert reference.aliases == []
+    assert "aliases" not in reference.fields
+    assert any("aliases" in note for note in manager.last_resolution.notes)
+
+
+def test_a_resolver_returning_something_that_is_not_fields_is_reported(tmp_path: Path) -> None:
+    class Broken:
+        name = "broken"
+        schemes = ("arxiv",)
+
+        def resolve(self, identifier: str):
+            return "not fields", None  # type: ignore[return-value]
+
+    registry = Registry()
+    registry.register("resolvers", Broken())
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    assert manager.add(identifier="arXiv:2101.00001") is None
+    assert manager.last_resolution is not None
+    assert "not fields" in (manager.last_resolution.error or "")

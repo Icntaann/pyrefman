@@ -164,7 +164,11 @@ conflict lands in the report.
 **Duplicate detection.** Before creating, the incoming data is compared by identifier
 (`DOI`, then ISBN/arXiv) and afterwards by normalised title. A hit resolves to the existing
 reference and triggers a merge instead of a second entry. Requirement: resolvers return the
-identifier in their result — that is part of the resolver contract.
+identifier in their result — that is part of the resolver contract. Since CSL has no field
+for an arXiv id, the result carries it as `custom: {"identifiers": {"arXiv": …}}`; the
+library stores it under `custom.refman` and reads it back for duplicate detection. Keys the
+model owns (`id`, `citation-key`, `aliases`, `attachments`, `provenance`) are refused, and the
+refusal is reported in `last_resolution.notes`.
 
 **Write order.** Record first (temporary file, then `os.replace`), index second. A crash in
 between leaves the index stale, never the data. A key change moves the record; the old file

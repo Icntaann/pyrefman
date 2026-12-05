@@ -169,6 +169,9 @@ class ReferenceManager:
             if error is not None:
                 report.error = error
                 continue
+            if fields is not None and not isinstance(fields, dict):
+                report.error = f"{resolver.name} returned {type(fields).__name__}, not fields"
+                continue
             if fields:
                 fields = dict(fields)
                 custom = fields.pop("custom", None)
@@ -182,7 +185,7 @@ class ReferenceManager:
                             f"{resolver.name}: {', '.join(ignored)} belong to the model and "
                             "were ignored"
                         )
-                dropped = sorted((set(fields) & RESERVED) - {"type"})
+                dropped = sorted(((set(fields) & RESERVED) - {"type"}) | (set(fields) & MODEL_OWNED))
                 if dropped:
                     report.notes.append(
                         f"{resolver.name}: {', '.join(dropped)} is set by the library and "
@@ -192,7 +195,7 @@ class ReferenceManager:
                 report.fields = {
                     name: value
                     for name, value in fields.items()
-                    if name == "type" or name not in RESERVED
+                    if (name == "type" or name not in RESERVED) and name not in MODEL_OWNED
                 }
                 report.source = resolver.name
                 return report

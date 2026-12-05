@@ -82,6 +82,9 @@ def merge(keep: Reference, other: Reference) -> tuple[Reference, MergeReport]:
         attachments=list(keep.attachments),
         provenance=dict(keep.provenance),
         foreign_custom={**other.foreign_custom, **keep.foreign_custom},
+        # Identifiers the other record carried — an arXiv id, say — must survive the fold,
+        # or the next lookup stops recognising the work.
+        refman_extra={**other.refman_extra, **keep.refman_extra},
     )
     report = MergeReport(kept_id=keep.id, folded_id=other.id)
 

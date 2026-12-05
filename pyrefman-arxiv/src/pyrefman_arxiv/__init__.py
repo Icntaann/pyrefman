@@ -19,9 +19,11 @@ _SPACES = re.compile(r"\s+")
 #: arXiv versions a paper: 2101.00001v2 is the same work as 2101.00001.
 _VERSION = re.compile(r"v\d+$", re.IGNORECASE)
 
-#: A preprint without a journal reference is not yet an article; one with it usually is.
+#: A preprint without a journal reference is an ``article``; with one it is published.
+#: ``posted-content`` is Crossref's type, not a CSL one — a record carrying it would fail
+#: the schema ADR-0002 promises.
 JOURNAL_REF_MEANS = "article-journal"
-DEFAULT_TYPE = "posted-content"
+DEFAULT_TYPE = "article"
 
 
 class ArxivResolver:
@@ -75,7 +77,9 @@ def to_csl(result: arxiv.Result) -> dict[str, Any]:
 
     journal = (getattr(result, "journal_ref", None) or "").strip()
     if journal:
-        fields["container-title"] = _SPACES.sub(" ", journal)
+        # Free text carrying volume and pages ("Phys. Rev. Lett. 126, 061102"): it names
+        # the venue but is not a container title, so it goes where free text belongs.
+        fields["note"] = _SPACES.sub(" ", journal)
     doi = (getattr(result, "doi", None) or "").strip()
     if doi:
         fields["DOI"] = doi

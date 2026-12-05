@@ -24,8 +24,10 @@ class Importer(Protocol):
 class Resolver(Protocol):
     """Turns an identifier into CSL fields.
 
-    A resolver that cannot answer returns an error string instead of raising:
-    an unresolvable identifier is normal, not exceptional.
+    A resolver that cannot answer returns an error string instead of raising: an
+    unresolvable identifier is normal, not exceptional. Fields may carry a ``custom``
+    dict — identifiers CSL has no field for, such as an arXiv id. The model keeps its own
+    keys under that name and reports anything it had to ignore.
     """
 
     name: str
