@@ -1,0 +1,75 @@
+# Glossary
+
+The words we use when talking about `pyrefman`. Language only, no implementation.
+
+## Reference
+
+A single bibliographic work — a paper, a book, a software entry. Not to be confused with
+the *file* it lives in, or with an *entry* in an index.
+
+## Record
+
+The durable form of a Reference on disk: a `refman.csl.yaml` plus the files that belong to
+it. The Record is the source of truth. When Record and Index disagree, the Record wins.
+
+## Index
+
+A derived, disposable acceleration structure over all Records — for search, filtering and
+merges. The Index may be wrong; it must merely never stay wrong *unnoticed*.
+
+## Library
+
+The totality of Records under one root directory, plus the rules that decide where they
+sit.
+
+## Layout
+
+The rule for where a Record lives and what its files are called — which directory pattern,
+which file name, where attachments go. A Layout is replaceable; a Library survives a Layout
+change through `organize`.
+
+## Identity
+
+What keeps a Reference the same across renames, key changes and re-exports. Not the key,
+not the directory name, not the title.
+
+## Citation key
+
+The short human-readable name of a Reference (`smith2020a`), as BibTeX and LaTeX use it.
+Changeable. Several keys may point at the same Reference.
+
+## Alias
+
+A Citation key that used to be a Reference's primary key and still resolves to it after a
+merge or a rename.
+
+## Attachment
+
+A file belonging to a Reference — PDF, supplementary material, note. The Attachment is not
+the Reference; the same Reference can exist without one.
+
+## Provenance
+
+The origin of a field value: which source it came from and when it was read there.
+Provenance decides which value wins during a merge.
+
+## Merge
+
+The act of folding two References that describe the same work into one. The result is a
+Reference with the older Identity, the better fields of both, and the attachments of both.
+
+## Key function
+
+The rule that turns a Reference into a Citation key. Replaceable by the user, with a default
+built from family name and year.
+
+## Reconcile
+
+The comparison between Records and Index. Reports what is missing, what is orphaned and what
+changed outside the tool — instead of guessing.
+
+## Plugin
+
+A replaceable building block at the edge of the system: an Importer, a Resolver, an
+Enricher, a Layout, a Repository or a Renderer. The core knows only the contracts, never the
+blocks.

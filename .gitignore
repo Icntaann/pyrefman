@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Throwaway demo library created by the prototype
+proto/.demo-library/
+proto/.demo-library-custom/
+
+# Local tooling
+.site/
