@@ -1,0 +1,73 @@
+"""A reference created through the API is written to disk and found again."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import yaml
+
+from pyrefman import Reference, ReferenceManager
+
+WIDGETS = {
+    "title": "On Widgets",
+    "author": [{"family": "Smith", "given": "Jane"}],
+    "issued": {"date-parts": [[2020]]},
+}
+
+
+def records(root: Path) -> list[Path]:
+    return sorted(root.rglob("refman.csl.yaml"))
+
+
+def test_public_api_exposes_the_entry_points() -> None:
+    assert ReferenceManager.__name__ == "ReferenceManager"
+    assert Reference.__name__ == "Reference"
+
+
+def test_add_returns_a_reference_with_identity_type_and_key(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+
+    reference = manager.add(WIDGETS, type="article-journal", key="smith2020")
+
+    assert isinstance(reference, Reference)
+    assert reference.id
+    assert reference.type == "article-journal"
+    assert reference.citation_key == "smith2020"
+
+
+def test_add_writes_a_csl_record(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+    reference = manager.add(WIDGETS, type="article-journal", key="smith2020")
+
+    written = records(tmp_path)
+    assert len(written) == 1
+
+    document = yaml.safe_load(written[0].read_text(encoding="utf-8"))
+    assert document["id"] == reference.id
+    assert document["type"] == "article-journal"
+    assert document["citation-key"] == "smith2020"
+    assert document["title"] == "On Widgets"
+
+
+def test_a_fresh_manager_finds_the_reference_again(tmp_path: Path) -> None:
+    created = ReferenceManager(tmp_path).add(WIDGETS, type="article-journal", key="smith2020")
+
+    reopened = ReferenceManager(tmp_path).find("widgets")
+
+    assert [reference.id for reference in reopened] == [created.id]
+
+
+def test_find_matches_title_author_and_key(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+
+    assert manager.find("widgets"), "title should match"
+    assert manager.find("smith"), "author should match"
+    assert manager.find("smith2020"), "citation key should match"
+    assert not manager.find("nothing-like-this")
+
+
+def test_add_derives_a_key_when_none_is_given(tmp_path: Path) -> None:
+    reference = ReferenceManager(tmp_path).add(WIDGETS, type="article-journal")
+
+    assert reference.citation_key == "smith2020"
