@@ -24,6 +24,10 @@ release notes.
 
 `docs/specs/pyrefman-v1.md` records what was built and where it deliberately stops.
 
+## License
+
+MIT. See [LICENSE](LICENSE).
+
 ## Where to look
 
 - `docs/specs/pyrefman-v1.md` — the specification and its user stories

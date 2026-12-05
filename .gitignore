@@ -9,3 +9,5 @@ proto/.demo-library-custom/
 
 # Local tooling
 .site/
+dist/
+*.egg-info/

@@ -21,3 +21,7 @@ in your code names it. If Crossref does not know the DOI, `add()` returns `None`
 **Status: alpha.** The translation covers the fields that matter for citation — title,
 authors, container, year, volume, issue, pages, DOI, ISSN, type. Crossref carries much more
 (relations, licences, funders, abstracts as JATS XML); none of it is mapped yet.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
