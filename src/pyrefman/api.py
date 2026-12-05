@@ -13,7 +13,8 @@ from .core.matching import identifiers_of, normalise_title
 from .core.merge import MergeReport
 from .core.merge import merge as merge_references
 from .core.model import KEY_PATTERN, Attachment, Reference, now
-from .ports import Layout
+from .core.organize import Move, OrganizeReport
+from .ports import Layout, Organizer
 
 
 class ReferenceManager:
@@ -153,9 +154,11 @@ class ReferenceManager:
         if reference is None:
             raise KeyError(key)
 
+        location = Path(path)
+        stored = self._stored_path(location)
         attachment = Attachment(
-            path=str(path),
-            sha256=hashlib.sha256(Path(path).read_bytes()).hexdigest(),
+            path=stored,
+            sha256=hashlib.sha256(location.read_bytes()).hexdigest(),
             added=now(),
             source=source,
         )
@@ -167,15 +170,27 @@ class ReferenceManager:
         self.repository.save(updated)
         return attachment
 
-    def organize(self) -> list[tuple[str, str]]:
-        """Move every record onto the layout currently in force.
+    def _stored_path(self, location: Path) -> str:
+        """A path relative to the library root when the file sits inside it.
 
-        Returns the moves as ``(old, new)`` pairs, so a caller can see what changed
-        rather than trusting that nothing did.
+        A library that stores absolute paths cannot be moved to another machine or
+        synced through a folder — the layout owns where things live, not the caller's
+        working directory.
         """
-        moves: list[tuple[str, str]] = []
+        root = self.layout.root.resolve()
+        try:
+            return location.resolve().relative_to(root).as_posix()
+        except ValueError:
+            return str(location)
+
+    def organize(self) -> OrganizeReport:
+        """Move every record onto the layout currently in force."""
+        if not isinstance(self.repository, Organizer):
+            raise NotImplementedError("this repository has no records to move")
+
+        report = OrganizeReport()
         for reference in self.repository.all():
             move = self.repository.organize(reference)
             if move is not None:
-                moves.append((str(move[0]), str(move[1])))
-        return moves
+                report.moves.append(Move(old=move[0], new=move[1]))
+        return report

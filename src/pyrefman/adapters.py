@@ -75,13 +75,14 @@ class DirectoryRepository:
         return self._items.get(reference_id)
 
     def organize(self, reference: Reference) -> tuple[Path, Path] | None:
-        """Move a record onto its layout path. Returns ``(old, new)`` when it moved."""
+        """Move a record onto its layout path. Returns ``(old, new)`` when it moved.
+
+        Moves only. A record the index does not know is left alone: organising must not
+        invent records, and a caller who wants it written can call ``save``.
+        """
         target = self.layout.record_for(reference)
         current = self._paths.get(reference.id)
-        if current is None:
-            self.save(reference)
-            return None
-        if current == target:
+        if current is None or current == target:
             return None
 
         target.parent.mkdir(parents=True, exist_ok=True)

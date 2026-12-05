@@ -39,6 +39,21 @@ class Attachment:
     added: str
     source: str = "manual"
 
+    @classmethod
+    def from_dict(cls, document: dict[str, Any]) -> Attachment:
+        """Read an attachment without insisting on an exact key set.
+
+        A record shared with another tool may carry fields we do not know, or lack one
+        we expect. Refusing it would cost the whole reference; filling in a blank costs
+        an incomplete attachment.
+        """
+        return cls(
+            path=str(document.get("path", "")),
+            sha256=str(document.get("sha256", "")),
+            added=str(document.get("added", "")),
+            source=str(document.get("source", "manual")),
+        )
+
 
 @dataclass
 class Reference:
@@ -115,7 +130,9 @@ class Reference:
             citation_key=str(document.get("citation-key", "")),
             fields={name: value for name, value in document.items() if name not in RESERVED},
             aliases=list(ours.get("aliases", [])),
-            attachments=[Attachment(**attachment) for attachment in ours.get("attachments", [])],
+            attachments=[
+                Attachment.from_dict(attachment) for attachment in ours.get("attachments", [])
+            ],
             provenance=dict(ours.get("provenance", {})),
             foreign_custom=custom,
         )

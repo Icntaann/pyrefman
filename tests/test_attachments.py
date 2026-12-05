@@ -31,6 +31,17 @@ def test_attaching_a_file_records_its_hash_and_source(tmp_path: Path) -> None:
     assert attachment.added
 
 
+def test_an_attachment_inside_the_library_is_stored_relative(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+    paper = tmp_path / "widgets.pdf"
+    paper.write_bytes(b"%PDF-1.4 widgets")
+
+    attachment = manager.attach("smith2020", paper)
+
+    assert attachment.path == "widgets.pdf", "absolute paths make a library unmovable"
+
+
 def test_the_same_file_is_attached_only_once(tmp_path: Path) -> None:
     manager = ReferenceManager(tmp_path)
     manager.add(WIDGETS, type="article-journal", key="smith2020")
@@ -57,7 +68,23 @@ def test_an_attachment_survives_a_reopen(tmp_path: Path) -> None:
     reopened = ReferenceManager(tmp_path)
     stored = reopened.find("widgets")[0]
 
-    assert [attachment.path for attachment in stored.attachments] == [str(paper)]
+    assert [attachment.path for attachment in stored.attachments] == ["widgets.pdf"]
+
+
+def test_an_unknown_attachment_field_does_not_cost_the_record(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+    record = next(tmp_path.rglob(RECORD_NAME))
+    document = yaml.safe_load(record.read_text(encoding="utf-8"))
+    document["custom"]["refman"]["attachments"] = [
+        {"path": "widgets.pdf", "sha256": "abc", "added": "2026-01-01", "tool": "zotero"}
+    ]
+    record.write_text(yaml.safe_dump(document), encoding="utf-8")
+
+    reopened = ReferenceManager(tmp_path)
+
+    assert reopened.find("widgets"), "a foreign attachment field must not drop the record"
+    assert reopened.find("widgets")[0].attachments[0].path == "widgets.pdf"
 
 
 def test_attaching_to_an_unknown_key_is_refused(tmp_path: Path) -> None:
@@ -87,26 +114,30 @@ def test_organizing_moves_records_onto_a_new_layout(tmp_path: Path) -> None:
         key="doe2021",
     )
 
-    reorganized = ReferenceManager(tmp_path, layout=DefaultLayout(tmp_path, pattern="{key}"))
-    moves = reorganized.organize()
+    reorganised = ReferenceManager(tmp_path, layout=DefaultLayout(tmp_path, pattern="{key}"))
+    report = reorganised.organize()
 
-    assert len(moves) == 2
+    assert report.moved == 2
     assert sorted(path.parent.name for path in tmp_path.rglob(RECORD_NAME)) == [
         "doe2021",
         "smith2020",
     ]
-    assert len(list(tmp_path.rglob(RECORD_NAME))) == 2, "no record may be duplicated by a move"
+    assert len(list(tmp_path.rglob(RECORD_NAME))) == 2, "a move must not duplicate a record"
 
 
-def test_the_holdings_are_unchanged_after_a_layout_switch(tmp_path: Path) -> None:
+def test_organizing_keeps_every_reference_and_its_attachments(tmp_path: Path) -> None:
     first = ReferenceManager(tmp_path)
-    first.add(WIDGETS, type="article-journal", key="smith2020")
-    before = sorted(reference.id for reference in first.find("widgets"))
+    created = first.add(WIDGETS, type="article-journal", key="smith2020")
+    paper = tmp_path / "widgets.pdf"
+    paper.write_bytes(b"%PDF-1.4 widgets")
+    first.attach("smith2020", paper)
 
-    reorganized = ReferenceManager(tmp_path, layout=DefaultLayout(tmp_path, pattern="{key}"))
-    reorganized.organize()
+    reorganised = ReferenceManager(tmp_path, layout=DefaultLayout(tmp_path, pattern="{key}"))
+    reorganised.organize()
 
-    assert sorted(reference.id for reference in reorganized.find("widgets")) == before
+    found = reorganised.find("widgets")
+    assert [reference.id for reference in found] == [created.id]
+    assert [attachment.path for attachment in found[0].attachments] == ["widgets.pdf"]
 
 
 def test_the_record_on_disk_lists_the_attachment(tmp_path: Path) -> None:
@@ -119,6 +150,6 @@ def test_the_record_on_disk_lists_the_attachment(tmp_path: Path) -> None:
 
     document = yaml.safe_load(next(tmp_path.rglob(RECORD_NAME)).read_text(encoding="utf-8"))
     (attachment,) = document["custom"]["refman"]["attachments"]
-    assert attachment["path"] == str(paper)
+    assert attachment["path"] == "widgets.pdf"
     assert attachment["source"] == "download"
     assert len(attachment["sha256"]) == 64

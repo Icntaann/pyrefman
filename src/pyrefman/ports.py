@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from .core.model import Reference
 
@@ -19,11 +19,20 @@ class Repository(Protocol):
 
     def delete(self, reference: Reference) -> None: ...
 
-    def organize(self, reference: Reference) -> tuple[Path, Path] | None: ...
-
     def find_by_key(self, key: str) -> Reference | None: ...
 
     def keys(self) -> set[str]: ...
+
+
+@runtime_checkable
+class Organizer(Protocol):
+    """A repository whose records sit in files that can be moved.
+
+    Kept apart from ``Repository`` on purpose: a remote or database-backed repository
+    has no paths to hand out, so it simply does not implement this.
+    """
+
+    def organize(self, reference: Reference) -> tuple[Path, Path] | None: ...
 
 
 class Layout(Protocol):
