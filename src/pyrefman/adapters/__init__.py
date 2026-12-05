@@ -6,9 +6,17 @@ import hashlib
 import json
 import os
 import shutil
+import time
 from pathlib import Path
 
 import yaml
+
+try:  # libyaml, when the wheel ships it: several times faster in both directions
+    from yaml import CSafeDumper as _Dumper
+    from yaml import CSafeLoader as _Loader
+except ImportError:  # pragma: no cover - depends on how PyYAML was built
+    from yaml import SafeDumper as _Dumper  # type: ignore[assignment]
+    from yaml import SafeLoader as _Loader  # type: ignore[assignment]
 
 from ..core.model import Reference
 from ..core.reconcile import Finding, ReconcileReport
@@ -20,9 +28,37 @@ RECORD_NAME = "refman.csl.yaml"
 #: but one round of reports — the records are the truth, this is a memo.
 INDEX_NAME = ".refman-index.json"
 
+#: Saves append one line here instead of rewriting the whole index: at a few thousand
+#: records the rewrite dominated the cost of ``add()``. Compacted on reconcile.
+JOURNAL_NAME = ".refman-index.log"
+
+
+#: A record whose mtime is this close to now may still be mid-write; hash it anyway.
+RACY_SECONDS = 2.0
+
 
 def _digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    """sha256 of a file, read in chunks instead of into memory."""
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def _unchanged(path: Path, entry: dict[str, str]) -> bool:
+    """Whether the cached digest can be trusted without reading the file.
+
+    Size and modification time decide; the digest stays the authority whenever either
+    moved. A file modified within the last couple of seconds is hashed regardless,
+    because a filesystem with coarse timestamps could otherwise hide an edit that
+    kept the size.
+    """
+    try:
+        info = path.stat()
+    except OSError:
+        return False
+    if entry.get("size") != str(info.st_size) or entry.get("mtime_ns") != str(info.st_mtime_ns):
+        return False
+    written = time.time() - info.st_mtime
+    return written > RACY_SECONDS
 
 
 class DefaultLayout:
@@ -51,11 +87,13 @@ class DirectoryRepository:
         self._digests: dict[str, str] = {}
         #: What the previous run saw: reference id -> {path, digest}.
         self._known: dict[str, dict[str, str]] = self._read_index()
+        #: ``root + separator``, so the hot path can slice strings instead of building Paths.
+        self._root_prefix = str(self.layout.root).rstrip(os.sep) + os.sep
         self.load()
 
     def load(self) -> None:
         """Read every record. A corrupt one is skipped, not fatal for the library."""
-        for path in sorted(self.layout.root.rglob(RECORD_NAME)):
+        for path in self.layout.root.rglob(RECORD_NAME):
             reference = self._read(path)
             if reference is None or reference.id in self._items:
                 continue
@@ -66,7 +104,7 @@ class DirectoryRepository:
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".tmp")
         temporary.write_text(
-            yaml.safe_dump(reference.to_csl(), allow_unicode=True, sort_keys=False),
+            yaml.dump(reference.to_csl(), Dumper=_Dumper, allow_unicode=True, sort_keys=False),
             encoding="utf-8",
         )
         os.replace(temporary, path)
@@ -125,6 +163,10 @@ class DirectoryRepository:
             if not entry.get("path") or not known_path.exists():
                 report.missing.append(Finding(path=known_path, reference_id=reference_id))
                 continue
+            if _unchanged(known_path, entry):
+                self._paths.setdefault(reference_id, known_path)
+                self._digests.setdefault(reference_id, entry.get("digest", ""))
+                continue
             try:
                 digest = _digest(known_path)
             except OSError:
@@ -150,7 +192,7 @@ class DirectoryRepository:
         known_paths = {
             self._resolve(entry["path"]) for entry in self._known.values() if entry.get("path")
         }
-        for path in sorted(self.layout.root.rglob(RECORD_NAME)):
+        for path in self.layout.root.rglob(RECORD_NAME):
             if path in known_paths:
                 continue
             reference = self._read(path)
@@ -166,7 +208,7 @@ class DirectoryRepository:
             report.adopted.append(Finding(path=path, reference_id=reference.id))
 
         self._known = self._snapshot(report)
-        self._write_index()
+        self._compact()
         return report
 
     def _snapshot(self, report: ReconcileReport) -> dict[str, dict[str, str]]:
@@ -177,19 +219,15 @@ class DirectoryRepository:
         a ghost whose identity was edited elsewhere — is dropped rather than carried.
         """
         remembered = {
-            reference_id: {
-                "path": self._store(path),
-                "digest": self._digests.get(reference_id, ""),
-            }
+            reference_id: self._entry(reference_id, path)
             for reference_id, path in self._paths.items()
         }
         for finding in report.missing:
             if finding.reference_id is not None:
                 entry = self._known.get(finding.reference_id)
-                remembered[finding.reference_id] = entry or {
-                    "path": self._store(finding.path),
-                    "digest": "",
-                }
+                remembered[finding.reference_id] = entry or self._entry(
+                    finding.reference_id, finding.path
+                )
         return remembered
 
     def _note(self, reference_id: str) -> None:
@@ -197,11 +235,24 @@ class DirectoryRepository:
         path = self._paths.get(reference_id)
         if path is None:
             return
-        self._known[reference_id] = {
+        self._known[reference_id] = self._entry(reference_id, path)
+        self._append_journal({reference_id: self._known[reference_id]})
+
+    def _entry(self, reference_id: str, path: Path) -> dict[str, str]:
+        """What the cache remembers about one record."""
+        entry = {
             "path": self._store(path),
             "digest": self._digests.get(reference_id, ""),
+            "size": "",
+            "mtime_ns": "",
         }
-        self._write_index()
+        try:
+            info = path.stat()
+        except OSError:
+            return entry
+        entry["size"] = str(info.st_size)
+        entry["mtime_ns"] = str(info.st_mtime_ns)
+        return entry
 
     def _read_index(self) -> dict[str, dict[str, str]]:
         """Read the cache, ignoring anything that is not a usable entry.
@@ -212,25 +263,71 @@ class DirectoryRepository:
         try:
             data = json.loads(self._index_path().read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return {}
+            data = {}
         if not isinstance(data, dict):
-            return {}
-        return {
-            str(reference_id): {"path": str(entry["path"]), "digest": str(entry.get("digest", ""))}
-            for reference_id, entry in data.items()
-            if isinstance(entry, dict) and isinstance(entry.get("path"), str)
-        }
+            data = {}
+        data.update(self._read_journal())
+        read: dict[str, dict[str, str]] = {}
+        for reference_id, entry in data.items():
+            if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+                continue
+            read[str(reference_id)] = {
+                "path": str(entry["path"]),
+                "digest": str(entry.get("digest", "")),
+                "size": str(entry.get("size", "")),
+                "mtime_ns": str(entry.get("mtime_ns", "")),
+            }
+        return read
 
     def _store(self, path: Path) -> str:
-        """A path as the cache holds it: relative to the library root when possible."""
-        try:
-            return path.relative_to(self.layout.root).as_posix()
-        except ValueError:
-            return str(path)
+        """A path as the cache holds it: relative to the library root when possible.
+
+        String slicing rather than ``Path.relative_to``: this runs once per record on
+        every reconcile, and the Path machinery made it the most expensive line in the
+        whole call.
+        """
+        root = self._root_prefix
+        text = str(path)
+        if text.startswith(root):
+            return text[len(root) :].replace(os.sep, "/")
+        return text
 
     def _resolve(self, stored: str) -> Path:
         candidate = Path(stored)
         return candidate if candidate.is_absolute() else self.layout.root / candidate
+
+    def _append_journal(self, entries: dict[str, dict[str, str]]) -> None:
+        try:
+            with self._journal_path().open("a", encoding="utf-8") as journal:
+                journal.write(json.dumps(entries, ensure_ascii=False) + "\n")
+        except OSError:
+            pass  # a read-only library still works, without cross-run detection
+
+    def _read_journal(self) -> dict[str, dict[str, str]]:
+        try:
+            lines = self._journal_path().read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return {}
+        replayed: dict[str, dict[str, str]] = {}
+        for line in lines:
+            try:
+                entries = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(entries, dict):
+                replayed.update(entries)
+        return replayed
+
+    def _compact(self) -> None:
+        """Fold the journal into the index file and start a fresh one."""
+        self._write_index()
+        try:
+            self._journal_path().unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    def _journal_path(self) -> Path:
+        return self.layout.root / JOURNAL_NAME
 
     def _write_index(self) -> None:
         try:
@@ -258,7 +355,7 @@ class DirectoryRepository:
     def _read(self, path: Path) -> Reference | None:
         """A record, or ``None`` when the file carries no readable metadata."""
         try:
-            return Reference.from_csl(yaml.safe_load(path.read_text(encoding="utf-8")))
+            return Reference.from_csl(yaml.load(path.read_text(encoding="utf-8"), Loader=_Loader))
         except (OSError, UnicodeDecodeError, yaml.YAMLError, KeyError, TypeError, AttributeError):
             return None
 
@@ -284,7 +381,7 @@ class DirectoryRepository:
         self._digests.pop(reference.id, None)
         # A merged-away reference must not be reported missing for the rest of time.
         self._known.pop(reference.id, None)
-        self._write_index()
+        self._compact()
         if path is not None and path.exists():
             path.unlink()
             try:

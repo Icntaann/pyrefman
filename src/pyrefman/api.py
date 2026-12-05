@@ -46,6 +46,12 @@ class ReferenceManager:
         self.repository: Repository = (
             repository if repository is not None else DirectoryRepository(self.layout)
         )
+        #: Identifier and normalised title -> reference id. Built once, kept in step,
+        #: because scanning the whole library on every ``add()`` made bulk imports
+        #: quadratic.
+        self._by_identifier: dict[tuple[str, str], str] = {}
+        self._by_title: dict[str, str] = {}
+        self._rebuild_lookups()
         #: ``(requested, used)`` when the last ``add()`` had to change a key.
         self.last_collision: tuple[str, str] | None = None
         #: The account of the last merge, whether triggered by ``add()`` or ``merge()``.
@@ -115,6 +121,7 @@ class ReferenceManager:
         if duplicate is not None:
             merged, report = self._fold(duplicate, incoming)
             self.repository.save(merged)
+            self._index(merged)
             self.last_merge = report
             return merged
 
@@ -129,6 +136,7 @@ class ReferenceManager:
 
         incoming.citation_key = used
         self.repository.save(incoming)
+        self._index(incoming)
         return incoming
 
     def _resolve(self, identifier: str) -> ResolutionReport:
@@ -159,19 +167,31 @@ class ReferenceManager:
         return report
 
     def _duplicate_of(self, incoming: Reference) -> Reference | None:
-        my_identifiers = dict(identifiers_of(incoming.fields))
-        if my_identifiers:
-            for reference in self.repository.all():
-                theirs = dict(identifiers_of(reference.fields))
-                if any(theirs.get(name) == value for name, value in my_identifiers.items()):
-                    return reference
+        for identifier in identifiers_of(incoming.fields):
+            known = self._by_identifier.get(identifier)
+            if known is not None:
+                return self.repository.get(known)
 
         title = normalise_title(incoming.title)
         if title:
-            for reference in self.repository.all():
-                if normalise_title(reference.title) == title:
-                    return reference
+            known = self._by_title.get(title)
+            if known is not None:
+                return self.repository.get(known)
         return None
+
+    def _rebuild_lookups(self) -> None:
+        """Index what decides duplication: identifiers and normalised titles."""
+        self._by_identifier = {}
+        self._by_title = {}
+        for reference in self.repository.all():
+            self._index(reference)
+
+    def _index(self, reference: Reference) -> None:
+        for identifier in identifiers_of(reference.fields):
+            self._by_identifier[identifier] = reference.id
+        title = normalise_title(reference.title)
+        if title:
+            self._by_title[title] = reference.id
 
     def _fold(self, keep: Reference, other: Reference) -> tuple[Reference, MergeReport]:
         """Merge and drop aliases another reference already holds."""
@@ -207,6 +227,7 @@ class ReferenceManager:
         # Record first, index second: a failed write must not leave the index ahead.
         renamed = reference.with_key(new_key)
         self.repository.save(renamed)
+        self._rebuild_lookups()
         return renamed
 
     def merge(self, keep_key: str, other_key: str) -> MergeReport:
@@ -224,6 +245,7 @@ class ReferenceManager:
         # Record first, then forget the folded one: a crash leaves a duplicate, not a gap.
         self.repository.save(merged)
         self.repository.delete(other)
+        self._rebuild_lookups()
         self.last_merge = report
         return report
 

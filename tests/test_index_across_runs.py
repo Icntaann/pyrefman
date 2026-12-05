@@ -110,6 +110,8 @@ def test_a_library_can_be_moved_without_reporting_itself_lost(tmp_path: Path) ->
 
 def test_a_corrupt_cache_costs_a_round_of_reports_not_a_crash(tmp_path: Path) -> None:
     ReferenceManager(tmp_path).add(WIDGETS, type="article-journal", key="smith2020")
+    for cache in tmp_path.glob(".refman*"):
+        cache.unlink()
     (tmp_path / INDEX_NAME).write_text('{"not": "an entry", "either": 7}', encoding="utf-8")
 
     report = ReferenceManager(tmp_path).reconcile()
@@ -120,7 +122,8 @@ def test_a_corrupt_cache_costs_a_round_of_reports_not_a_crash(tmp_path: Path) ->
 def test_losing_the_cache_costs_only_a_round_of_reports(tmp_path: Path) -> None:
     manager = ReferenceManager(tmp_path)
     manager.add(WIDGETS, type="article-journal", key="smith2020")
-    (tmp_path / INDEX_NAME).unlink()
+    for cache in tmp_path.glob(".refman*"):
+        cache.unlink()
 
     first = ReferenceManager(tmp_path).reconcile()
     second = ReferenceManager(tmp_path).reconcile()
@@ -130,7 +133,9 @@ def test_losing_the_cache_costs_only_a_round_of_reports(tmp_path: Path) -> None:
 
 
 def test_the_cache_lives_with_the_library_and_stores_relative_paths(tmp_path: Path) -> None:
-    ReferenceManager(tmp_path).add(WIDGETS, type="article-journal", key="smith2020")
+    manager = ReferenceManager(tmp_path)
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+    manager.reconcile()  # folds the journal into the index file
 
     stored = json.loads((tmp_path / INDEX_NAME).read_text(encoding="utf-8"))
 
