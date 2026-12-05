@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 from pathlib import Path
 
 import yaml
@@ -72,6 +73,25 @@ class DirectoryRepository:
 
     def get(self, reference_id: str) -> Reference | None:
         return self._items.get(reference_id)
+
+    def organize(self, reference: Reference) -> tuple[Path, Path] | None:
+        """Move a record onto its layout path. Returns ``(old, new)`` when it moved."""
+        target = self.layout.record_for(reference)
+        current = self._paths.get(reference.id)
+        if current is None:
+            self.save(reference)
+            return None
+        if current == target:
+            return None
+
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(current), str(target))
+        try:
+            current.parent.rmdir()
+        except OSError:
+            pass  # attachments still live there; the directory stays
+        self._paths[reference.id] = target
+        return current, target
 
     def delete(self, reference: Reference) -> None:
         """Forget a reference and remove its record."""

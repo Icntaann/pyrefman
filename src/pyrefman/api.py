@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +12,7 @@ from .core.keys import KeyFn, default_key, ensure_unique
 from .core.matching import identifiers_of, normalise_title
 from .core.merge import MergeReport
 from .core.merge import merge as merge_references
-from .core.model import KEY_PATTERN, Reference
+from .core.model import KEY_PATTERN, Attachment, Reference, now
 from .ports import Layout
 
 
@@ -140,3 +142,40 @@ class ReferenceManager:
         self.repository.delete(other)
         self.last_merge = report
         return report
+
+    def attach(self, key: str, path: str | Path, source: str = "manual") -> Attachment:
+        """Record a file as belonging to a reference.
+
+        The same bytes are attached once: the hash decides, not the path, so a copy
+        under another name does not duplicate the attachment.
+        """
+        reference = self.repository.find_by_key(key)
+        if reference is None:
+            raise KeyError(key)
+
+        attachment = Attachment(
+            path=str(path),
+            sha256=hashlib.sha256(Path(path).read_bytes()).hexdigest(),
+            added=now(),
+            source=source,
+        )
+        for existing in reference.attachments:
+            if existing.sha256 == attachment.sha256:
+                return existing
+
+        updated = replace(reference, attachments=[*reference.attachments, attachment])
+        self.repository.save(updated)
+        return attachment
+
+    def organize(self) -> list[tuple[str, str]]:
+        """Move every record onto the layout currently in force.
+
+        Returns the moves as ``(old, new)`` pairs, so a caller can see what changed
+        rather than trusting that nothing did.
+        """
+        moves: list[tuple[str, str]] = []
+        for reference in self.repository.all():
+            move = self.repository.organize(reference)
+            if move is not None:
+                moves.append((str(move[0]), str(move[1])))
+        return moves

@@ -54,14 +54,12 @@ def _rank(reference: Reference, name: str) -> int:
 
 
 def _union_attachments(keep: Reference, other: Reference, report: MergeReport) -> None:
-    known = {a["sha256"] for a in keep.attachments if "sha256" in a}
+    known = {attachment.sha256 for attachment in keep.attachments}
     for attachment in other.attachments:
-        digest = attachment.get("sha256")
-        if digest is not None and digest in known:
+        if attachment.sha256 in known:
             continue
         keep.attachments.append(attachment)
-        if digest is not None:
-            known.add(digest)
+        known.add(attachment.sha256)
         report.attachments_added += 1
 
 

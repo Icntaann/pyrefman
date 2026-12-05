@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -30,6 +30,16 @@ def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+@dataclass(frozen=True)
+class Attachment:
+    """A file belonging to a reference. Not the reference itself."""
+
+    path: str
+    sha256: str
+    added: str
+    source: str = "manual"
+
+
 @dataclass
 class Reference:
     """A single bibliographic work.
@@ -43,7 +53,7 @@ class Reference:
     citation_key: str
     fields: dict[str, Any] = field(default_factory=dict)
     aliases: list[str] = field(default_factory=list)
-    attachments: list[dict[str, Any]] = field(default_factory=list)
+    attachments: list[Attachment] = field(default_factory=list)
     provenance: dict[str, dict[str, str]] = field(default_factory=dict)
     #: Everything other tools left under ``custom`` that is not ours. Kept so a
     #: rewrite stays lossless for records shared with other applications.
@@ -89,7 +99,7 @@ class Reference:
         custom = dict(self.foreign_custom)
         custom["refman"] = {
             "aliases": self.aliases,
-            "attachments": self.attachments,
+            "attachments": [asdict(attachment) for attachment in self.attachments],
             "provenance": self.provenance,
         }
         document["custom"] = custom
@@ -105,7 +115,7 @@ class Reference:
             citation_key=str(document.get("citation-key", "")),
             fields={name: value for name, value in document.items() if name not in RESERVED},
             aliases=list(ours.get("aliases", [])),
-            attachments=list(ours.get("attachments", [])),
+            attachments=[Attachment(**attachment) for attachment in ours.get("attachments", [])],
             provenance=dict(ours.get("provenance", {})),
             foreign_custom=custom,
         )
