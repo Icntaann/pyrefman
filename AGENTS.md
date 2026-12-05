@@ -18,11 +18,11 @@ Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
 
 ## Publishing
 
-`$HOME/.pypirc` holds a PyPI token. Never print it; hand it to a tool instead. `twine` reads
-the file directly:
+`$HOME/.pypirc` holds a PyPI token. Never print it; hand it to a tool instead. `twine` is installed
+as a tool (`uv tool install twine`, so it lives in `$HOME/.local/bin`) and reads the file directly:
 
 ```sh
-.venv/bin/twine upload dist/*              # --skip-existing re-checks without uploading
+twine upload dist/*                        # --skip-existing re-checks without uploading
 ```
 
 `uv publish` does not read `.pypirc`, so it takes the token through the environment:
