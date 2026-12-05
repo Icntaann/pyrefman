@@ -73,6 +73,17 @@ class DirectoryRepository:
     def get(self, reference_id: str) -> Reference | None:
         return self._items.get(reference_id)
 
+    def delete(self, reference: Reference) -> None:
+        """Forget a reference and remove its record."""
+        path = self._paths.pop(reference.id, None)
+        self._items.pop(reference.id, None)
+        if path is not None and path.exists():
+            path.unlink()
+            try:
+                path.parent.rmdir()
+            except OSError:
+                pass  # attachments still live there; the directory stays
+
     def find_by_key(self, key: str) -> Reference | None:
         for reference in self._items.values():
             if key in reference.all_keys():
