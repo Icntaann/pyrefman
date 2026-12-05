@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import shutil
 from pathlib import Path
@@ -14,6 +15,10 @@ from ..core.reconcile import Finding, ReconcileReport
 from ..ports import Layout
 
 RECORD_NAME = "refman.csl.yaml"
+
+#: Where the repository remembers what it saw last time. Deleting it costs nothing
+#: but one round of reports — the records are the truth, this is a memo.
+INDEX_NAME = ".refman-index.json"
 
 
 def _digest(path: Path) -> str:
@@ -44,6 +49,8 @@ class DirectoryRepository:
         self._paths: dict[str, Path] = {}
         #: What each record looked like when we last read or wrote it.
         self._digests: dict[str, str] = {}
+        #: What the previous run saw: reference id -> {path, digest}.
+        self._known: dict[str, dict[str, str]] = self._read_index()
         self.load()
 
     def load(self) -> None:
@@ -73,6 +80,7 @@ class DirectoryRepository:
         self._items[reference.id] = reference
         self._paths[reference.id] = path
         self._digests[reference.id] = _digest(path)
+        self._note(reference.id)
 
     def all(self) -> list[Reference]:
         return list(self._items.values())
@@ -99,40 +107,49 @@ class DirectoryRepository:
             pass  # attachments still live there; the directory stays
         self._paths[reference.id] = target
         self._digests[reference.id] = _digest(target)
+        self._note(reference.id)
         return current, target
 
     def reconcile(self) -> ReconcileReport:
-        """Compare the records on disk with what the index believes.
+        """Compare the records on disk with what the last run saw.
 
-        Reports, never repairs by guessing: a missing record leaves its reference in
-        place, and an unreadable file is left untouched.
+        The comparison is against the cached index, not against this process's own
+        memory, so a record deleted or edited while the tool was closed is a difference
+        too. Reports, never repairs by guessing: a missing record stays reported until
+        someone puts the file back, and an unreadable one is left alone.
         """
         report = ReconcileReport()
+        seen: set[str] = set()
 
-        for reference_id, path in list(self._paths.items()):
-            if not path.exists():
-                report.missing.append(Finding(path=path, reference_id=reference_id))
+        for reference_id, entry in self._known.items():
+            known_path = Path(entry.get("path", ""))
+            if not entry.get("path") or not known_path.exists():
+                report.missing.append(Finding(path=known_path, reference_id=reference_id))
                 continue
+            seen.add(reference_id)
             try:
-                digest = _digest(path)
+                digest = _digest(known_path)
             except OSError:
-                report.orphaned.append(Finding(path=path, reference_id=reference_id))
+                report.orphaned.append(Finding(path=known_path, reference_id=reference_id))
                 continue
-            if digest == self._digests.get(reference_id):
+            if digest == entry.get("digest"):
+                self._paths.setdefault(reference_id, known_path)
+                self._digests.setdefault(reference_id, digest)
                 continue
-            reference = self._read(path)
+
+            reference = self._read(known_path)
             if reference is None:
-                report.orphaned.append(Finding(path=path, reference_id=reference_id))
+                report.orphaned.append(Finding(path=known_path, reference_id=reference_id))
                 continue
             if reference.id != reference_id:
-                # The identity was edited outside the tool: the old entry is a ghost.
+                # The identity was edited outside the tool: the cached entry is a ghost.
                 self._forget(reference_id)
-            self._items[reference.id] = reference
-            self._paths[reference.id] = path
-            self._digests[reference.id] = digest
-            report.changed.append(Finding(path=path, reference_id=reference.id))
+            self._remember_digest(reference.id, known_path, digest)
+            report.changed.append(Finding(path=known_path, reference_id=reference.id))
 
-        known_paths = set(self._paths.values())
+        # Records on disk that the cache has never seen, including one left by another
+        # machine or a hand copy.
+        known_paths = {Path(entry["path"]) for entry in self._known.values() if entry.get("path")}
         for path in sorted(self.layout.root.rglob(RECORD_NAME)):
             if path in known_paths:
                 continue
@@ -140,13 +157,68 @@ class DirectoryRepository:
             if reference is None:
                 report.orphaned.append(Finding(path=path))
                 continue
-            if reference.id in self._items:
-                report.changed.append(Finding(path=path, reference_id=reference.id))
+            try:
+                digest = _digest(path)
+            except OSError:
+                report.orphaned.append(Finding(path=path, reference_id=reference.id))
                 continue
-            self._remember(reference, path)
+            self._remember_digest(reference.id, path, digest)
             report.adopted.append(Finding(path=path, reference_id=reference.id))
 
+        self._known = self._snapshot()
+        self._write_index()
         return report
+
+    def _snapshot(self) -> dict[str, dict[str, str]]:
+        """What to remember for the next run: everything on disk, plus what is missing."""
+        remembered = {
+            reference_id: {"path": str(path), "digest": self._digests.get(reference_id, "")}
+            for reference_id, path in self._paths.items()
+        }
+        for reference_id, entry in self._known.items():
+            remembered.setdefault(reference_id, entry)
+        return remembered
+
+    def _note(self, reference_id: str) -> None:
+        """Record one reference in the cache and persist it."""
+        path = self._paths.get(reference_id)
+        if path is None:
+            return
+        self._known[reference_id] = {
+            "path": str(path),
+            "digest": self._digests.get(reference_id, ""),
+        }
+        self._write_index()
+
+    def _read_index(self) -> dict[str, dict[str, str]]:
+        try:
+            data = json.loads(self._index_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def _write_index(self) -> None:
+        try:
+            temporary = self._index_path().with_suffix(".tmp")
+            temporary.write_text(
+                json.dumps(self._known, indent=2, sort_keys=True, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            os.replace(temporary, self._index_path())
+        except OSError:
+            pass  # a read-only library still works, without cross-run detection
+
+    def _index_path(self) -> Path:
+        return self.layout.root / INDEX_NAME
+
+    def _remember_digest(self, reference_id: str, path: Path, digest: str) -> None:
+        """Re-read a record from disk: the in-memory copy is the stale one."""
+        reference = self._read(path)
+        if reference is None:
+            return
+        self._items[reference.id] = reference
+        self._paths[reference.id] = path
+        self._digests[reference.id] = digest
 
     def _read(self, path: Path) -> Reference | None:
         """A record, or ``None`` when the file carries no readable metadata."""
@@ -156,7 +228,11 @@ class DirectoryRepository:
             return None
 
     def _remember(self, reference: Reference, path: Path) -> None:
-        """Register a record and the state it was read in."""
+        """Register what was just read, without touching the cached baseline.
+
+        Refreshing the baseline here would erase exactly the difference reconcile is
+        supposed to find.
+        """
         self._items[reference.id] = reference
         self._paths[reference.id] = path
         self._digests[reference.id] = _digest(path)

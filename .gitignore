@@ -14,3 +14,6 @@ dist/
 
 # Scratch space
 .tmp/
+
+# Library cache (see INDEX_NAME)
+.refman-index.json
