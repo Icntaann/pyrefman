@@ -3,6 +3,16 @@
 All notable changes to `pyrefman` and `pyrefman-crossref`. Both ship together, so one entry
 covers both.
 
+## pyrefman-arxiv 0.1.0a2 — 2026-12-05
+
+**Fixed** — found by reviewing a release that had shipped
+
+- Preprints were written as `posted-content`, which is Crossref's type, not a CSL one: those
+  records failed the schema ADR-0002 promises. A preprint is now `article`, and one with a
+  journal reference `article-journal`.
+- `journal_ref` no longer becomes a `container-title`. It carries volume and pages
+  ("Phys. Rev. Lett. 126, 061102"), so it goes into `note` where free text belongs.
+
 ## pyrefman-arxiv 0.1.0a1 — 2026-12-05
 
 **Added**
@@ -16,6 +26,17 @@ covers both.
 
 **Note:** this needs `pyrefman` 0.1.0a4 (below) — a resolver may return a `custom`
 payload, and the library reports what it had to ignore instead of dropping it silently.
+
+## 0.1.0a5 — 2026-12-05
+
+**Fixed** — found by the same review
+
+- Merging two references now carries the folded one's `custom.refman` extras, so an arXiv
+  identifier survives being folded into a DOI record and duplicate detection keeps working.
+- A resolver that returns something other than a mapping is reported instead of raising
+  through `add()`.
+- Keys the model owns (`aliases`, `attachments`, `provenance`) are refused at the top level
+  too, not only inside `custom`, and the refusal is reported.
 
 ## 0.1.0a4 — 2026-12-05
 
