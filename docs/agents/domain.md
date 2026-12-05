@@ -5,6 +5,8 @@ How the engineering skills should consume this repo's domain documentation when 
 ## Before exploring, read these
 
 - **`GLOSSARY.md`** at the repo root.
+- **`CODING_STANDARDS.md`** at the repo root when reviewing: the judgement calls no linter
+  covers.
 - **`docs/adr/`**: read ADRs that touch the area you're about to work in.
 - **`docs/specs/`**: the current spec, which records the decisions the ADRs only summarise.
 
