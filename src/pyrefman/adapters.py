@@ -33,6 +33,8 @@ class DirectoryRepository:
     def __init__(self, layout: Layout) -> None:
         self.layout = layout
         self._items: dict[str, Reference] = {}
+        #: Where each record currently sits, so a key change can drop the old file.
+        self._paths: dict[str, Path] = {}
         self.load()
 
     def load(self) -> None:
@@ -44,6 +46,7 @@ class DirectoryRepository:
             except (OSError, yaml.YAMLError, KeyError, TypeError, AttributeError):
                 continue
             self._items.setdefault(reference.id, reference)
+            self._paths.setdefault(reference.id, path)
 
     def save(self, reference: Reference) -> None:
         path = self.layout.record_for(reference)
@@ -54,7 +57,15 @@ class DirectoryRepository:
             encoding="utf-8",
         )
         os.replace(temporary, path)
+        previous = self._paths.get(reference.id)
+        if previous is not None and previous != path and previous.exists():
+            previous.unlink()
+            try:
+                previous.parent.rmdir()
+            except OSError:
+                pass
         self._items[reference.id] = reference
+        self._paths[reference.id] = path
 
     def all(self) -> list[Reference]:
         return list(self._items.values())

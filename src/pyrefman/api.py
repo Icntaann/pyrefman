@@ -63,3 +63,21 @@ class ReferenceManager:
     def find(self, query: str) -> list[Reference]:
         """References whose title, any key or an author matches the query."""
         return [reference for reference in self.repository.all() if reference.matches(query)]
+
+    def rename(self, current_key: str, new_key: str) -> Reference:
+        """Change a reference's citation key, keeping the old one as an alias.
+
+        Refuses a key another reference already holds: silently suffixing what the
+        caller typed would hide that the request could not be honoured.
+        """
+        reference = self.repository.find_by_key(current_key)
+        if reference is None:
+            raise KeyError(current_key)
+
+        taken = self.repository.keys() - set(reference.all_keys())
+        if new_key in taken:
+            raise ValueError(f"citation key {new_key!r} is already taken")
+
+        reference.rename(new_key)
+        self.repository.save(reference)
+        return reference

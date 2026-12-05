@@ -31,8 +31,8 @@ every connection to the outside world — importer, resolver, file layout — is
 plugin.
 
 Callers get domain objects instead of field dictionaries: `manager.add(...)` returns a
-Reference, `manager.find("widgets")` a list of them. Nine methods cover the lifecycle:
-create, import, export, find, merge, cite, attach, organise, reconcile.
+Reference, `manager.find("widgets")` a list of them. Ten methods cover the lifecycle:
+create, import, export, find, merge, cite, attach, rename, organise, reconcile.
 
 ## User Stories
 
@@ -166,12 +166,15 @@ is removed, not left behind.
 modified outside the tool), `adopted` (file with valid metadata unknown to the index),
 `orphaned` (file without readable metadata). Nothing is deleted; the call returns a report.
 
-**API contract.** Nine methods on `ReferenceManager`, all returning domain objects or
+**API contract.** Ten methods on `ReferenceManager`, all returning domain objects or
 reports, never raw data:
 
 `add(fields, *, type, key, source)` · `import_from(path)` · `export_to(path, fmt)` ·
 `find(query)` · `merge(keep_key, other_key)` · `cite(key, style)` · `attach(key, path)` ·
-`organize()` · `reconcile()`
+`rename(current_key, new_key)` · `organize()` · `reconcile()`
+
+`rename` was added when the identity work showed that user stories 14–15 (rename without
+losing identity, old key still findable) had no entry point in the API.
 
 **Type mapping.** BibTeX types map to CSL types through a table; unknown types fall back to
 `article` and produce a warning in the import report, not an abort.

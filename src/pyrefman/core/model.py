@@ -50,6 +50,19 @@ class Reference:
         """The current citation key followed by every alias."""
         return [self.citation_key, *self.aliases]
 
+    def rename(self, new_key: str) -> None:
+        """Give the reference a new citation key, keeping the old one as an alias.
+
+        Identity is untouched: only the human-readable name changes.
+        """
+        if new_key == self.citation_key:
+            return
+        if new_key in self.aliases:
+            self.aliases.remove(new_key)
+        if self.citation_key:
+            self.aliases.append(self.citation_key)
+        self.citation_key = new_key
+
     # --- CSL serialisation ---------------------------------------------------
     def to_csl(self) -> dict[str, Any]:
         document: dict[str, Any] = dict(self.fields)
