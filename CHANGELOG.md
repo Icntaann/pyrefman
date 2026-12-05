@@ -9,8 +9,8 @@ First alpha. The API may still change between alpha releases; no migration path 
 
 **Added — `pyrefman`**
 
-- `ReferenceManager` with eleven methods: `add`, `import_from`, `export_to`, `find`, `merge`,
-  `cite`, `attach`, `rename`, `organize`, `reconcile`, and `add(identifier=…)`.
+- `ReferenceManager` with ten methods: `add` (with fields or an identifier), `import_from`,
+  `export_to`, `find`, `merge`, `cite`, `attach`, `rename`, `organize`, `reconcile`.
 - Records as CSL-JSON serialised to YAML (`refman.csl.yaml`), with attachments and
   per-field provenance under `custom.refman`.
 - Identity as a UUID inside the record, citation keys as changeable aliases, and unique keys
