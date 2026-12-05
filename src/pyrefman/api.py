@@ -20,7 +20,7 @@ from .core.organize import Move, OrganizeReport
 from .core.reconcile import ReconcileReport
 from .core.resolution import ResolutionReport, classify
 from .plugins import BibTeXExporter, Registry, default_registry
-from .ports import Importer, Layout, Organizer
+from .ports import Importer, Layout, Organizer, Repository
 
 
 class ReferenceManager:
@@ -35,6 +35,7 @@ class ReferenceManager:
         unique_keys: bool = True,
         importers: list[Importer] | None = None,
         registry: Registry | None = None,
+        repository: Repository | None = None,
     ) -> None:
         self.layout: Layout = layout or DefaultLayout(root)
         self.key_fn = key_fn
@@ -42,7 +43,7 @@ class ReferenceManager:
         self.registry = registry if registry is not None else default_registry()
         #: An explicit list wins over discovery — the seam tests need that.
         self._importers: list[Importer] | None = importers
-        self.repository = DirectoryRepository(self.layout)
+        self.repository: Repository = repository or DirectoryRepository(self.layout)
         #: ``(requested, used)`` when the last ``add()`` had to change a key.
         self.last_collision: tuple[str, str] | None = None
         #: The account of the last merge, whether triggered by ``add()`` or ``merge()``.

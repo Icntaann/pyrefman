@@ -9,9 +9,9 @@ from pathlib import Path
 
 import yaml
 
-from .core.model import Reference
-from .core.reconcile import Finding, ReconcileReport
-from .ports import Layout
+from ..core.model import Reference
+from ..core.reconcile import Finding, ReconcileReport
+from ..ports import Layout
 
 RECORD_NAME = "refman.csl.yaml"
 
