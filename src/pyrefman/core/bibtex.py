@@ -27,6 +27,24 @@ BIBTEX_TO_CSL = {
     "unpublished": "manuscript",
 }
 
+#: The way back. Written out rather than inverted: the forward map is not one-to-one,
+#: and an inversion would export a book as ``@proceedings``.
+CSL_TO_BIBTEX = {
+    "article-journal": "article",
+    "article": "article",
+    "book": "book",
+    "chapter": "inbook",
+    "paper-conference": "inproceedings",
+    "thesis": "phdthesis",
+    "report": "techreport",
+    "webpage": "online",
+    "manuscript": "unpublished",
+    "software": "software",
+    "pamphlet": "booklet",
+    "periodical": "periodical",
+    "patent": "patent",
+}
+
 #: Where a BibTeX field lands. Anything absent here is dropped: CSL has no slot for it,
 #: and inventing one would put foreign data in the record.
 FIELD_MAP = {
@@ -37,6 +55,8 @@ FIELD_MAP = {
     "booktitle": "container-title",
     "publisher": "publisher",
     "address": "publisher-place",
+    "edition": "edition",
+    "series": "collection-title",
     "doi": "DOI",
     "isbn": "ISBN",
     "issn": "ISSN",
@@ -62,9 +82,17 @@ def csl_type(entry_type: str) -> tuple[str, str | None]:
 
 
 def people(raw: str) -> list[dict[str, str]]:
-    """``Smith, Jane and Doe, John`` as CSL name objects."""
+    """``Smith, Jane and Doe, John`` as CSL name objects.
+
+    A value wrapped in braces is one corporate name: BibTeX itself would read
+    ``{Barnes and Noble}`` as a single author, and splitting it would invent two.
+    """
+    value = raw.strip()
+    if value.startswith("{") and value.endswith("}"):
+        return [{"literal": value[1:-1].strip()}]
+
     names = []
-    for chunk in _PEOPLE.split(raw.strip()):
+    for chunk in _PEOPLE.split(value):
         chunk = chunk.strip()
         if not chunk:
             continue
@@ -77,21 +105,26 @@ def people(raw: str) -> list[dict[str, str]]:
 
 
 def to_csl(fields: dict[str, str], entry_type: str) -> tuple[str, dict[str, Any], list[str]]:
-    """Convert one entry's fields to ``(csl_type, csl_fields, warnings)``."""
+    """Convert one entry's fields to ``(csl_type, csl_fields, warnings)``.
+
+    Field names arrive in whatever case the file used; BibTeX treats them as
+    case-insensitive, so we do too.
+    """
     csl, warning = csl_type(entry_type)
     warnings = [warning] if warning else []
+    lowered = {name.lower(): value for name, value in fields.items()}
 
     converted: dict[str, Any] = {}
-    for name, value in fields.items():
-        target = FIELD_MAP.get(name.lower())
+    for name, value in lowered.items():
+        target = FIELD_MAP.get(name)
         if target is not None:
             converted[target] = value
 
-    for role in ("author", "editor", "translator"):
-        if role in fields:
-            converted[role] = people(fields[role])
+    for role in ("author", "editor"):
+        if role in lowered:
+            converted[role] = people(lowered[role])
 
-    year = fields.get("year")
+    year = lowered.get("year")
     if year:
         converted["issued"] = {"date-parts": [[_int_or_raw(year)]]}
 

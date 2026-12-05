@@ -8,15 +8,31 @@ from bibtexparser.entrypoint import parse_file, write_string
 from bibtexparser.library import Library
 from bibtexparser.model import Entry, Field
 
-from ..core.bibtex import BIBTEX_TO_CSL, FIELD_MAP, to_csl
+from ..core.bibtex import CSL_TO_BIBTEX, to_csl
 from ..core.importing import ImportedEntry
 from ..core.model import Reference
 
-CSL_TO_BIBTEX = {csl: bibtex for bibtex, csl in BIBTEX_TO_CSL.items()}
-BIBTEX_FIELDS = {csl: bibtex for bibtex, csl in FIELD_MAP.items()}
+#: CSL fields the exporter writes itself, because their shape is not a plain string.
+_STRUCTURED = frozenset({"title", "author", "editor", "issued", "container-title"})
 
-#: Fields the exporter writes separately, because their CSL shape is not a plain string.
-_STRUCTURED = frozenset({"title", "author", "editor", "issued"})
+#: CSL field back to the BibTeX field. Written out for the same reason as the types.
+CSL_TO_BIBTEX_FIELD = {
+    "publisher": "publisher",
+    "publisher-place": "address",
+    "edition": "edition",
+    "collection-title": "series",
+    "DOI": "doi",
+    "ISBN": "isbn",
+    "ISSN": "issn",
+    "volume": "volume",
+    "issue": "number",
+    "page": "pages",
+    "URL": "url",
+    "abstract": "abstract",
+    "keyword": "keywords",
+    "language": "language",
+    "note": "note",
+}
 
 
 class BibTeXImporter:
@@ -48,7 +64,7 @@ class BibTeXExporter:
     """Writes references as BibTeX, keeping each reference's current citation key."""
 
     name = "bibtex"
-    extension = ".bib"
+    extensions: tuple[str, ...] = (".bib",)
 
     def write(self, references: list[Reference], path: Path) -> Path:
         library = Library()
@@ -67,10 +83,16 @@ class BibTeXExporter:
         if reference.title:
             fields.append(Field("title", reference.title))
 
+        container = reference.fields.get("container-title")
+        if isinstance(container, str):
+            # A journal article names its container differently from a chapter.
+            name = "journal" if reference.type == "article-journal" else "booktitle"
+            fields.append(Field(name, container))
+
         for name, value in reference.fields.items():
             if name in _STRUCTURED:
                 continue
-            target = BIBTEX_FIELDS.get(name)
+            target = CSL_TO_BIBTEX_FIELD.get(name)
             if target is not None and isinstance(value, str):
                 fields.append(Field(target, value))
 
@@ -90,5 +112,5 @@ def _people_text(names: list[dict[str, str]]) -> str:
         if "family" in name:
             parts.append(f"{name['family']}, {name.get('given', '')}".strip().rstrip(","))
         else:
-            parts.append(str(name.get("literal", "")))
+            parts.append("{" + str(name.get("literal", "")) + "}")
     return " and ".join(part for part in parts if part)

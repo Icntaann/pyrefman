@@ -13,7 +13,7 @@ from .core.keys import KeyFn, default_key, ensure_unique
 from .core.matching import identifiers_of, normalise_title
 from .core.merge import MergeReport
 from .core.merge import merge as merge_references
-from .core.model import KEY_PATTERN, Attachment, Reference, now
+from .core.model import KEY_PATTERN, Attachment, Reference, now, validate_key
 from .core.organize import Move, OrganizeReport
 from .core.reconcile import ReconcileReport
 from .plugins.bibtex import BibTeXExporter, BibTeXImporter
@@ -58,6 +58,8 @@ class ReferenceManager:
         """
         self.last_collision = None
         self.last_merge = None
+        if key:
+            validate_key(key)
 
         incoming = Reference.create(type=type, citation_key=key or "", fields=fields, source=source)
         duplicate = self._duplicate_of(incoming)
@@ -227,7 +229,14 @@ class ReferenceManager:
 
         for entry in entries:
             report.warnings.extend(entry.warnings)
-            reference = self.add(entry.fields, type=entry.type, key=entry.key, source="bibtex")
+            try:
+                reference = self.add(
+                    entry.fields, type=entry.type, key=entry.key, source=importer.name
+                )
+            except ValueError as error:
+                # A key that cannot be a directory name costs the key, not the entry.
+                report.warnings.append(f"{entry.key}: {error}; key generated instead")
+                reference = self.add(entry.fields, type=entry.type, source=importer.name)
             if self.last_merge is not None:
                 report.merged.append(reference.id)
             else:
