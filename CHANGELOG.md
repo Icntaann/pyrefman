@@ -3,6 +3,21 @@
 All notable changes to `pyrefman` and `pyrefman-crossref`. Both ship together, so one entry
 covers both.
 
+## 0.1.0a2 — 2026-12-05
+
+Found by running the importer over 1,126 real `.bib` files from the JabRef, papers, papis
+and coBib test corpora.
+
+**Fixed**
+
+- A `.bib` file no longer has to be UTF-8. UTF-16 (with BOM) and Windows-1252 are read too —
+  ten of the 1,126 files failed outright before, all of them exports from older tools.
+- Parse failures now read as `line 6: Duplicate entry key 'Smith2020'` instead of
+  `<bibtexparser.model.DuplicateBlockKeyBlock object at 0x7f…>`.
+
+**Unchanged** — `pyrefman-crossref` has no code change in this release; it is bumped so both
+packages stay in step.
+
 ## 0.1.0a1 — 2026-12-05
 
 First alpha. The API may still change between alpha releases; no migration path is promised.
