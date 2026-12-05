@@ -174,9 +174,11 @@ is removed, not left behind.
 modified outside the tool), `adopted` (file with valid metadata unknown to the index),
 `orphaned` (file without readable metadata). Nothing is deleted; the call returns a report.
 
-The index is rebuilt from the records at startup, so it has no memory of a previous run:
-an edit or deletion made while the tool was closed is simply the new truth. Detecting that
-requires a persisted index, which is ticket #10.
+The index is persisted next to the records (\, paths relative to the
+library root), so a record deleted or edited while the tool was closed is a difference
+too — \ or \, reported on the next run. The cache is a memo, not a second
+truth: deleting it costs one round of \ reports and nothing else, and a library
+copied without it reports its records once rather than losing them.
 
 **API contract.** Ten methods on `ReferenceManager`, all returning domain objects or
 reports, never raw data:

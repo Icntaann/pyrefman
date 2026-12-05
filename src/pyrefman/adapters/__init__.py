@@ -119,14 +119,12 @@ class DirectoryRepository:
         someone puts the file back, and an unreadable one is left alone.
         """
         report = ReconcileReport()
-        seen: set[str] = set()
 
         for reference_id, entry in self._known.items():
-            known_path = Path(entry.get("path", ""))
+            known_path = self._resolve(entry.get("path", ""))
             if not entry.get("path") or not known_path.exists():
                 report.missing.append(Finding(path=known_path, reference_id=reference_id))
                 continue
-            seen.add(reference_id)
             try:
                 digest = _digest(known_path)
             except OSError:
@@ -149,7 +147,9 @@ class DirectoryRepository:
 
         # Records on disk that the cache has never seen, including one left by another
         # machine or a hand copy.
-        known_paths = {Path(entry["path"]) for entry in self._known.values() if entry.get("path")}
+        known_paths = {
+            self._resolve(entry["path"]) for entry in self._known.values() if entry.get("path")
+        }
         for path in sorted(self.layout.root.rglob(RECORD_NAME)):
             if path in known_paths:
                 continue
@@ -165,18 +165,31 @@ class DirectoryRepository:
             self._remember_digest(reference.id, path, digest)
             report.adopted.append(Finding(path=path, reference_id=reference.id))
 
-        self._known = self._snapshot()
+        self._known = self._snapshot(report)
         self._write_index()
         return report
 
-    def _snapshot(self) -> dict[str, dict[str, str]]:
-        """What to remember for the next run: everything on disk, plus what is missing."""
+    def _snapshot(self, report: ReconcileReport) -> dict[str, dict[str, str]]:
+        """What to remember: everything on disk, plus what is still reported missing.
+
+        A reference whose record was deleted keeps its entry, so the loss stays visible
+        until someone restores the file. Anything else that vanished from the index —
+        a ghost whose identity was edited elsewhere — is dropped rather than carried.
+        """
         remembered = {
-            reference_id: {"path": str(path), "digest": self._digests.get(reference_id, "")}
+            reference_id: {
+                "path": self._store(path),
+                "digest": self._digests.get(reference_id, ""),
+            }
             for reference_id, path in self._paths.items()
         }
-        for reference_id, entry in self._known.items():
-            remembered.setdefault(reference_id, entry)
+        for finding in report.missing:
+            if finding.reference_id is not None:
+                entry = self._known.get(finding.reference_id)
+                remembered[finding.reference_id] = entry or {
+                    "path": self._store(finding.path),
+                    "digest": "",
+                }
         return remembered
 
     def _note(self, reference_id: str) -> None:
@@ -185,17 +198,39 @@ class DirectoryRepository:
         if path is None:
             return
         self._known[reference_id] = {
-            "path": str(path),
+            "path": self._store(path),
             "digest": self._digests.get(reference_id, ""),
         }
         self._write_index()
 
     def _read_index(self) -> dict[str, dict[str, str]]:
+        """Read the cache, ignoring anything that is not a usable entry.
+
+        A corrupt cache costs one round of reports; it must never stop a library from
+        opening.
+        """
         try:
             data = json.loads(self._index_path().read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return {}
-        return data if isinstance(data, dict) else {}
+        if not isinstance(data, dict):
+            return {}
+        return {
+            str(reference_id): {"path": str(entry["path"]), "digest": str(entry.get("digest", ""))}
+            for reference_id, entry in data.items()
+            if isinstance(entry, dict) and isinstance(entry.get("path"), str)
+        }
+
+    def _store(self, path: Path) -> str:
+        """A path as the cache holds it: relative to the library root when possible."""
+        try:
+            return path.relative_to(self.layout.root).as_posix()
+        except ValueError:
+            return str(path)
+
+    def _resolve(self, stored: str) -> Path:
+        candidate = Path(stored)
+        return candidate if candidate.is_absolute() else self.layout.root / candidate
 
     def _write_index(self) -> None:
         try:
@@ -247,6 +282,9 @@ class DirectoryRepository:
         path = self._paths.pop(reference.id, None)
         self._items.pop(reference.id, None)
         self._digests.pop(reference.id, None)
+        # A merged-away reference must not be reported missing for the rest of time.
+        self._known.pop(reference.id, None)
+        self._write_index()
         if path is not None and path.exists():
             path.unlink()
             try:
