@@ -40,14 +40,24 @@ class ReferenceManager:
         self.unique_keys = unique_keys
         self.registry = registry if registry is not None else default_registry()
         #: An explicit list wins over discovery — the seam tests need that.
-        self.importers: list[Importer] = (
-            importers if importers is not None else list(self.registry.importers.values())
-        )
+        self._importers: list[Importer] | None = importers
         self.repository = DirectoryRepository(self.layout)
         #: ``(requested, used)`` when the last ``add()`` had to change a key.
         self.last_collision: tuple[str, str] | None = None
         #: The account of the last merge, whether triggered by ``add()`` or ``merge()``.
         self.last_merge: MergeReport | None = None
+
+    @property
+    def importers(self) -> list[Importer]:
+        """The importers this manager will use — read live, so late registration counts."""
+        if self._importers is not None:
+            return self._importers
+        return list(self.registry.importers.values())
+
+    @property
+    def plugin_warnings(self) -> list[str]:
+        """Plugins that failed to load, for a caller who wants to know."""
+        return list(self.registry.warnings)
 
     def add(
         self,

@@ -9,13 +9,15 @@ from .registry import GROUPS, Registry
 def default_registry(discover: bool = True) -> Registry:
     """The registry a plain ``ReferenceManager`` starts with.
 
-    The built-in BibTeX support is *registered*, not imported by the core: pulling it
-    out into its own distribution later means deleting these two lines, nothing else.
+    A normal install discovers the built-in BibTeX support through its entry point.
+    Only when nothing is installed — a source checkout without ``pip install`` —
+    does it fall back to constructing the importer here.
     """
     registry = Registry()
-    registry.register_importer(BibTeXImporter())
     if discover:
         registry.discover()
+    if "bibtex" not in registry.importers:
+        registry.register("importers", BibTeXImporter())
     return registry
 
 

@@ -10,7 +10,8 @@ import pytest
 
 from pyrefman import ReferenceManager
 from pyrefman.core.importing import ImportedEntry
-from pyrefman.plugins import Registry
+from pyrefman.plugins import GROUPS, Registry
+from pyrefman.ports import Importer
 
 WIDGETS = {
     "title": "On Widgets",
@@ -137,14 +138,44 @@ def test_a_broken_plugin_is_reported_and_does_not_stop_the_rest() -> None:
 
 def test_explicit_registration_works_without_anything_installed() -> None:
     registry = Registry()
-    registry.register_importer(FakeImporter())
+    registry.register("importers", FakeImporter())
 
     assert list(registry.importers) == ["fake"]
 
 
 def test_a_managers_importers_come_from_its_registry(tmp_path: Path) -> None:
     registry = Registry()
-    registry.register_importer(FakeImporter())
+    registry.register("importers", FakeImporter())
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 
     assert [importer.name for importer in manager.importers] == ["fake"]
+
+
+def test_an_importer_registered_after_construction_is_used(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path / "library", registry=Registry())
+    assert manager.importers == []
+
+    manager.registry.register("importers", FakeImporter())
+
+    assert [importer.name for importer in manager.importers] == ["fake"]
+
+
+def test_the_fake_importer_satisfies_the_protocol() -> None:
+    assert isinstance(FakeImporter(), Importer)
+
+
+def test_plugin_failures_reach_the_caller(tmp_path: Path) -> None:
+    def loader(group: str) -> list[FakeEntryPoint]:
+        if group != GROUPS["importers"]:
+            return []
+        return [FakeEntryPoint("broken", error=ImportError("missing"))]
+
+    registry = Registry().discover(loader=loader)
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    assert any("broken" in warning for warning in manager.plugin_warnings)
+
+
+def test_an_unknown_plugin_kind_is_refused() -> None:
+    with pytest.raises(ValueError, match="unknown plugin kind"):
+        Registry().register("wizards", FakeImporter())

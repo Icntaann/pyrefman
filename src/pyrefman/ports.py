@@ -10,6 +10,7 @@ from .core.model import Reference
 from .core.reconcile import ReconcileReport
 
 
+@runtime_checkable
 class Importer(Protocol):
     """Reads one file format into entries the core can take."""
 
