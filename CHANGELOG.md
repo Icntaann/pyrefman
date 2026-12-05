@@ -3,6 +3,33 @@
 All notable changes to `pyrefman` and `pyrefman-crossref`. Both ship together, so one entry
 covers both.
 
+## pyrefman-arxiv 0.1.0a1 — 2026-12-05
+
+**Added**
+
+- An arXiv resolver: `manager.add(identifier="arXiv:2101.00001")` fills a reference from the
+  arXiv API and stores the identifier in `custom.refman.identifiers` — the slot CSL has no
+  field for, and what lets a preprint and its published DOI be recognised as one work.
+- Mapped: title (hard-wrapped lines flattened), authors as literal names, publication date,
+  journal reference, DOI and URL. A preprint with a journal reference is typed
+  `article-journal`, without one `posted-content`.
+
+**Note:** this needs `pyrefman` 0.1.0a4 (below) — a resolver may return a `custom`
+payload, and the library reports what it had to ignore instead of dropping it silently.
+
+## 0.1.0a4 — 2026-12-05
+
+**Added**
+
+- A resolver may return a `custom` payload, stored under `custom.refman`. That is where an
+  arXiv identifier lives, since CSL has no field for it, and it is what makes duplicate
+  detection work for identifiers outside CSL.
+- A resolver that returns keys the library owns (`id`, `citation-key`, or the model's own
+  `aliases`, `attachments`, `provenance`) is told so in `last_resolution.notes` instead of
+  having the data dropped in silence.
+
+**Unchanged** — `pyrefman-crossref` has no code change; it stays at 0.1.0a3.
+
 ## 0.1.0a3 — 2026-12-05
 
 **Added**

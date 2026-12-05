@@ -19,6 +19,7 @@ jobs:
         run: |
           uv sync
           uv pip install -e ./pyrefman-crossref
+          uv pip install -e ./pyrefman-arxiv
 
       - name: Lint
         run: uv run ruff check .
@@ -33,4 +34,6 @@ jobs:
         run: uv run pytest -q
 
       - name: Plugin tests
-        run: uv run pytest -q pyrefman-crossref/tests
+        run: |
+          uv run pytest -q pyrefman-crossref/tests
+          uv run pytest -q pyrefman-arxiv/tests

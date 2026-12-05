@@ -32,8 +32,8 @@ export UV_PUBLISH_TOKEN="$(python3 -c "import configparser,pathlib;c=configparse
 uv publish
 ```
 
-To cut a release: bump `version` in both `pyproject.toml` files, add a `CHANGELOG.md` entry,
-run `uv build` in each directory, then upload `dist/` and `pyrefman-crossref/dist/`. A
+To cut a release: bump `version` in each package's `pyproject.toml`, add a `CHANGELOG.md` entry,
+run `uv build` in each directory, then upload `dist/`, `pyrefman-crossref/dist/` and `pyrefman-arxiv/dist/`. A
 published version is immutable — fix forward with a new version.
 
 ## Agent skills
