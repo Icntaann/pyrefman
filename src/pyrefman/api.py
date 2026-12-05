@@ -20,11 +20,13 @@ class ReferenceManager:
         *,
         layout: Layout | None = None,
         key_fn: KeyFn = default_key,
+        unique_keys: bool = True,
     ) -> None:
         self.layout: Layout = layout or DefaultLayout(root)
         self.key_fn = key_fn
+        self.unique_keys = unique_keys
         self.repository = DirectoryRepository(self.layout)
-        #: Set when a key had to change; carries ``(requested, used)``.
+        #: ``(requested, used)`` when the last ``add()`` had to change a key.
         self.last_collision: tuple[str, str] | None = None
 
     def add(
@@ -35,27 +37,29 @@ class ReferenceManager:
         key: str | None = None,
         source: str = "manual",
     ) -> Reference:
-        """Create a reference, give it a unique key and write its record."""
+        """Create a reference, give it a key and write its record.
+
+        Two references sharing a key would share a record path, and the second
+        write would destroy the first, so uniqueness is enforced unless switched off.
+        """
+        self.last_collision = None
         reference = Reference.create(
             type=type, citation_key=key or "", fields=fields, source=source
         )
-        proposed = key or self.key_fn(reference, frozenset(self.repository.keys()))
 
-        final_key, collided_with = ensure_unique(proposed, self.repository.keys())
-        if collided_with is not None:
-            self.last_collision = (collided_with, final_key)
-        reference.citation_key = final_key
+        taken = frozenset(self.repository.keys())
+        requested = key or self.key_fn(reference, taken)
+        if self.unique_keys:
+            used, collided_with = ensure_unique(requested, taken)
+            if collided_with is not None:
+                self.last_collision = (collided_with, used)
+        else:
+            used = requested
 
+        reference.citation_key = used
         self.repository.save(reference)
         return reference
 
     def find(self, query: str) -> list[Reference]:
-        """References whose title, citation key or author matches the query."""
-        needle = query.lower()
-        return [
-            reference
-            for reference in self.repository.all()
-            if needle in reference.title.lower()
-            or needle in reference.citation_key.lower()
-            or any(needle in author.lower() for author in reference.authors())
-        ]
+        """References whose title, any key or an author matches the query."""
+        return [reference for reference in self.repository.all() if reference.matches(query)]

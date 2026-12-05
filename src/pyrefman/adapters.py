@@ -33,15 +33,17 @@ class DirectoryRepository:
     def __init__(self, layout: Layout) -> None:
         self.layout = layout
         self._items: dict[str, Reference] = {}
-        self._paths: dict[str, Path] = {}
         self.load()
 
     def load(self) -> None:
+        """Read every record. A corrupt one is skipped, not fatal for the library."""
         for path in sorted(self.layout.root.rglob(RECORD_NAME)):
-            document = yaml.safe_load(path.read_text(encoding="utf-8"))
-            reference = Reference.from_csl(document)
-            self._items[reference.id] = reference
-            self._paths[reference.id] = path
+            try:
+                document = yaml.safe_load(path.read_text(encoding="utf-8"))
+                reference = Reference.from_csl(document)
+            except (OSError, yaml.YAMLError, KeyError, TypeError, AttributeError):
+                continue
+            self._items.setdefault(reference.id, reference)
 
     def save(self, reference: Reference) -> None:
         path = self.layout.record_for(reference)
@@ -53,7 +55,6 @@ class DirectoryRepository:
         )
         os.replace(temporary, path)
         self._items[reference.id] = reference
-        self._paths[reference.id] = path
 
     def all(self) -> list[Reference]:
         return list(self._items.values())
@@ -63,13 +64,12 @@ class DirectoryRepository:
 
     def find_by_key(self, key: str) -> Reference | None:
         for reference in self._items.values():
-            if key in (reference.citation_key, *reference.aliases):
+            if key in reference.all_keys():
                 return reference
         return None
 
     def keys(self) -> set[str]:
         collected: set[str] = set()
         for reference in self._items.values():
-            collected.add(reference.citation_key)
-            collected.update(reference.aliases)
+            collected.update(reference.all_keys())
         return collected

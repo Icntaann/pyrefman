@@ -31,6 +31,9 @@ class Reference:
     aliases: list[str] = field(default_factory=list)
     attachments: list[dict[str, Any]] = field(default_factory=list)
     provenance: dict[str, dict[str, str]] = field(default_factory=dict)
+    #: Everything other tools left under ``custom`` that is not ours. Kept so a
+    #: rewrite stays lossless for records shared with other applications.
+    foreign_custom: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
     def create(
@@ -42,6 +45,11 @@ class Reference:
             reference.provenance[name] = {"source": source, "at": _now()}
         return reference
 
+    # --- keys ----------------------------------------------------------------
+    def all_keys(self) -> list[str]:
+        """The current citation key followed by every alias."""
+        return [self.citation_key, *self.aliases]
+
     # --- CSL serialisation ---------------------------------------------------
     def to_csl(self) -> dict[str, Any]:
         document: dict[str, Any] = dict(self.fields)
@@ -49,26 +57,28 @@ class Reference:
         document["id"] = self.id
         document["type"] = self.type
         document["citation-key"] = self.citation_key
-        document["custom"] = {
-            "refman": {
-                "aliases": self.aliases,
-                "attachments": self.attachments,
-                "provenance": self.provenance,
-            }
+        custom = dict(self.foreign_custom)
+        custom["refman"] = {
+            "aliases": self.aliases,
+            "attachments": self.attachments,
+            "provenance": self.provenance,
         }
+        document["custom"] = custom
         return document
 
     @classmethod
     def from_csl(cls, document: dict[str, Any]) -> Reference:
-        custom = (document.get("custom") or {}).get("refman", {})
+        custom = dict(document.get("custom") or {})
+        ours = custom.pop("refman", {})
         return cls(
             id=str(document["id"]),
             type=str(document["type"]),
             citation_key=str(document.get("citation-key", "")),
             fields={name: value for name, value in document.items() if name not in RESERVED},
-            aliases=list(custom.get("aliases", [])),
-            attachments=list(custom.get("attachments", [])),
-            provenance=dict(custom.get("provenance", {})),
+            aliases=list(ours.get("aliases", [])),
+            attachments=list(ours.get("attachments", [])),
+            provenance=dict(ours.get("provenance", {})),
+            foreign_custom=custom,
         )
 
     # --- convenience ---------------------------------------------------------
@@ -88,3 +98,12 @@ class Reference:
             if isinstance(name, dict):
                 names.append(str(name.get("family") or name.get("literal") or ""))
         return [name for name in names if name]
+
+    def matches(self, query: str) -> bool:
+        """Whether the query occurs in the title, a key or an author name."""
+        needle = query.lower()
+        return (
+            needle in self.title.lower()
+            or any(needle in key.lower() for key in self.all_keys())
+            or any(needle in author.lower() for author in self.authors())
+        )

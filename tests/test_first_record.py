@@ -7,6 +7,7 @@ from pathlib import Path
 import yaml
 
 from pyrefman import Reference, ReferenceManager
+from pyrefman.adapters import RECORD_NAME
 
 WIDGETS = {
     "title": "On Widgets",
@@ -16,13 +17,11 @@ WIDGETS = {
 
 
 def records(root: Path) -> list[Path]:
-    return sorted(root.rglob("*.csl.yaml"))
+    return sorted(root.rglob(RECORD_NAME))
 
 
 def test_add_returns_a_reference_with_identity_type_and_key(tmp_path: Path) -> None:
-    manager = ReferenceManager(tmp_path)
-
-    reference = manager.add(WIDGETS, type="article-journal", key="smith2020")
+    reference = ReferenceManager(tmp_path).add(WIDGETS, type="article-journal", key="smith2020")
 
     assert isinstance(reference, Reference)
     assert reference.id
@@ -30,12 +29,14 @@ def test_add_returns_a_reference_with_identity_type_and_key(tmp_path: Path) -> N
     assert reference.citation_key == "smith2020"
 
 
-def test_add_writes_a_csl_record(tmp_path: Path) -> None:
+def test_add_writes_the_record_at_the_layout_path(tmp_path: Path) -> None:
     manager = ReferenceManager(tmp_path)
     reference = manager.add(WIDGETS, type="article-journal", key="smith2020")
 
     written = records(tmp_path)
     assert len(written) == 1
+    assert written[0].parent.name == "2020-smith2020"
+    assert written[0].name == RECORD_NAME
 
     document = yaml.safe_load(written[0].read_text(encoding="utf-8"))
     assert document["id"] == reference.id
@@ -73,12 +74,35 @@ def test_two_works_by_the_same_author_and_year_both_survive(tmp_path: Path) -> N
     first = manager.add(WIDGETS, type="article-journal")
     second = manager.add(WIDGETS | {"title": "Widgets Revisited"}, type="article-journal")
 
-    assert first.citation_key != second.citation_key
+    assert first.citation_key == "smith2020"
+    assert second.citation_key == "smith2020a"
+    assert manager.last_collision == ("smith2020", "smith2020a")
     assert len(records(tmp_path)) == 2
     assert {reference.id for reference in ReferenceManager(tmp_path).find("widgets")} == {
         first.id,
         second.id,
     }
+
+
+def test_uniqueness_can_be_switched_off(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path, unique_keys=False)
+
+    first = manager.add(WIDGETS, type="article-journal")
+    second = manager.add(WIDGETS | {"title": "Widgets Revisited"}, type="article-journal")
+
+    assert first.citation_key == second.citation_key == "smith2020"
+    assert manager.last_collision is None
+
+
+def test_a_corrupt_record_does_not_hide_the_rest_of_the_library(tmp_path: Path) -> None:
+    ReferenceManager(tmp_path).add(WIDGETS, type="article-journal", key="smith2020")
+    broken = tmp_path / "broken" / RECORD_NAME
+    broken.parent.mkdir(parents=True)
+    broken.write_text("id: [unclosed\n", encoding="utf-8")
+
+    reopened = ReferenceManager(tmp_path)
+
+    assert [reference.citation_key for reference in reopened.find("widgets")] == ["smith2020"]
 
 
 def test_fields_cannot_forge_identity_type_or_key(tmp_path: Path) -> None:
