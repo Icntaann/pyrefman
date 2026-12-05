@@ -49,14 +49,10 @@ class DirectoryRepository:
     def load(self) -> None:
         """Read every record. A corrupt one is skipped, not fatal for the library."""
         for path in sorted(self.layout.root.rglob(RECORD_NAME)):
-            try:
-                document = yaml.safe_load(path.read_text(encoding="utf-8"))
-                reference = Reference.from_csl(document)
-            except (OSError, yaml.YAMLError, KeyError, TypeError, AttributeError):
+            reference = self._read(path)
+            if reference is None or reference.id in self._items:
                 continue
-            self._items.setdefault(reference.id, reference)
-            self._paths.setdefault(reference.id, path)
-            self._digests.setdefault(reference.id, _digest(path))
+            self._remember(reference, path)
 
     def save(self, reference: Reference) -> None:
         path = self.layout.record_for(reference)
@@ -117,14 +113,22 @@ class DirectoryRepository:
             if not path.exists():
                 report.missing.append(Finding(path=path, reference_id=reference_id))
                 continue
-            digest = _digest(path)
+            try:
+                digest = _digest(path)
+            except OSError:
+                report.orphaned.append(Finding(path=path, reference_id=reference_id))
+                continue
             if digest == self._digests.get(reference_id):
                 continue
             reference = self._read(path)
             if reference is None:
                 report.orphaned.append(Finding(path=path, reference_id=reference_id))
                 continue
+            if reference.id != reference_id:
+                # The identity was edited outside the tool: the old entry is a ghost.
+                self._forget(reference_id)
             self._items[reference.id] = reference
+            self._paths[reference.id] = path
             self._digests[reference.id] = digest
             report.changed.append(Finding(path=path, reference_id=reference.id))
 
@@ -139,9 +143,7 @@ class DirectoryRepository:
             if reference.id in self._items:
                 report.changed.append(Finding(path=path, reference_id=reference.id))
                 continue
-            self._items[reference.id] = reference
-            self._paths[reference.id] = path
-            self._digests[reference.id] = _digest(path)
+            self._remember(reference, path)
             report.adopted.append(Finding(path=path, reference_id=reference.id))
 
         return report
@@ -150,8 +152,19 @@ class DirectoryRepository:
         """A record, or ``None`` when the file carries no readable metadata."""
         try:
             return Reference.from_csl(yaml.safe_load(path.read_text(encoding="utf-8")))
-        except (OSError, yaml.YAMLError, KeyError, TypeError, AttributeError):
+        except (OSError, UnicodeDecodeError, yaml.YAMLError, KeyError, TypeError, AttributeError):
             return None
+
+    def _remember(self, reference: Reference, path: Path) -> None:
+        """Register a record and the state it was read in."""
+        self._items[reference.id] = reference
+        self._paths[reference.id] = path
+        self._digests[reference.id] = _digest(path)
+
+    def _forget(self, reference_id: str) -> None:
+        self._items.pop(reference_id, None)
+        self._paths.pop(reference_id, None)
+        self._digests.pop(reference_id, None)
 
     def delete(self, reference: Reference) -> None:
         """Forget a reference and remove its record."""

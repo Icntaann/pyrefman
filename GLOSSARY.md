@@ -65,8 +65,14 @@ built from family name and year.
 
 ## Reconcile
 
-The comparison between Records and Index. Reports what is missing, what is orphaned and what
-changed outside the tool — instead of guessing.
+The comparison between Records and Index. Reports what is missing, what is orphaned, what
+changed outside the tool and what was adopted — instead of guessing. Nothing is deleted.
+
+## Adopted
+
+A Record that was valid and complete but unknown to the Index — left there by another
+machine, a sync tool or a hand copy. `Reconcile` takes it into the Library instead of
+treating it as foreign.
 
 ## Plugin
 

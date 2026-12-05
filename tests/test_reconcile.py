@@ -71,18 +71,54 @@ def test_a_record_changed_outside_the_tool_is_reported_and_reloaded(tmp_path: Pa
 def test_a_record_the_index_does_not_know_is_adopted(tmp_path: Path) -> None:
     manager = ReferenceManager(tmp_path)
     manager.add(WIDGETS, type="article-journal", key="smith2020")
-    source = ReferenceManager(tmp_path / "incoming")
-    source.add(DOE, type="article-journal", key="doe2021")
     dropped = tmp_path / "doe2021" / RECORD_NAME
     dropped.parent.mkdir()
     dropped.write_text(
-        record_of(tmp_path / "incoming", "doe2021").read_text(encoding="utf-8"), encoding="utf-8"
+        yaml.safe_dump(
+            {
+                "id": "11111111-1111-4111-8111-111111111111",
+                "type": "article-journal",
+                "citation-key": "doe2021",
+                "title": "Widgets at Scale",
+            }
+        ),
+        encoding="utf-8",
     )
 
     report = manager.reconcile()
 
-    assert [finding.reference_id for finding in report.adopted]
-    assert manager.find("scale"), "an adopted record is part of the library afterwards"
+    assert [finding.reference_id for finding in report.adopted] == [
+        "11111111-1111-4111-8111-111111111111"
+    ]
+    assert not report.changed
+    assert [reference.citation_key for reference in manager.find("scale")] == ["doe2021"]
+
+
+def test_an_unreadable_file_is_orphaned_instead_of_raising(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+    broken = tmp_path / "broken" / RECORD_NAME
+    broken.parent.mkdir()
+    broken.write_bytes(b"\xff\xfe not utf-8")
+
+    report = manager.reconcile()
+
+    assert [finding.path for finding in report.orphaned] == [broken]
+
+
+def test_an_identity_edited_outside_the_tool_leaves_no_ghost(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+    record = record_of(tmp_path, "smith2020")
+    document = yaml.safe_load(record.read_text(encoding="utf-8"))
+    document["id"] = "22222222-2222-4222-8222-222222222222"
+    record.write_text(yaml.safe_dump(document), encoding="utf-8")
+
+    manager.reconcile()
+
+    assert [reference.id for reference in manager.find("widgets")] == [
+        "22222222-2222-4222-8222-222222222222"
+    ], "the stale identity must be gone"
 
 
 def test_a_clean_library_reports_nothing_and_does_not_raise(tmp_path: Path) -> None:
