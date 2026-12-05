@@ -1,0 +1,150 @@
+"""Citations, and plugins that announce themselves from their own distribution."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from pyrefman import ReferenceManager
+from pyrefman.core.importing import ImportedEntry
+from pyrefman.plugins import Registry
+
+WIDGETS = {
+    "title": "On Widgets",
+    "author": [{"family": "Smith", "given": "Jane"}],
+    "issued": {"date-parts": [[2020]]},
+}
+
+
+def library(tmp_path: Path) -> ReferenceManager:
+    manager = ReferenceManager(tmp_path / "library")
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+    return manager
+
+
+# --- citations ---------------------------------------------------------------
+
+
+def test_one_author_renders_author_and_year(tmp_path: Path) -> None:
+    assert library(tmp_path).cite("smith2020") == "Smith (2020)"
+
+
+def test_two_authors_are_joined(tmp_path: Path) -> None:
+    manager = library(tmp_path)
+    manager.add(
+        {
+            "title": "Widgets Together",
+            "author": [{"family": "Smith", "given": "J."}, {"family": "Doe", "given": "J."}],
+            "issued": {"date-parts": [[2021]]},
+        },
+        type="article-journal",
+        key="together2021",
+    )
+
+    assert manager.cite("together2021") == "Smith & Doe (2021)"
+
+
+def test_three_authors_collapse_to_et_al(tmp_path: Path) -> None:
+    manager = library(tmp_path)
+    manager.add(
+        {
+            "title": "Widgets Everywhere",
+            "author": [
+                {"family": "Smith", "given": "J."},
+                {"family": "Doe", "given": "J."},
+                {"family": "Roe", "given": "M."},
+            ],
+            "issued": {"date-parts": [[2022]]},
+        },
+        type="article-journal",
+        key="many2022",
+    )
+
+    assert manager.cite("many2022") == "Smith et al. (2022)"
+
+
+def test_numeric_style_uses_the_library_order(tmp_path: Path) -> None:
+    manager = library(tmp_path)
+    manager.add(WIDGETS | {"title": "Later"}, type="article-journal", key="zed2021")
+
+    assert manager.cite("smith2020", style="numeric") == "[1]"
+    assert manager.cite("zed2021", style="numeric") == "[2]"
+
+
+def test_a_missing_year_is_marked(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path / "library")
+    manager.add({"title": "Undated", "author": [{"family": "Smith"}]}, key="undated")
+
+    assert manager.cite("undated") == "Smith (n.d.)"
+
+
+def test_an_unknown_style_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="unknown citation style"):
+        library(tmp_path).cite("smith2020", style="chicago")
+
+
+# --- discovery ---------------------------------------------------------------
+
+
+@dataclass
+class FakeEntryPoint:
+    name: str
+    factory: Any = None
+    error: Exception | None = None
+
+    def load(self) -> Any:
+        if self.error is not None:
+            raise self.error
+        return self.factory
+
+
+@dataclass
+class FakeImporter:
+    name: str = "fake"
+    extensions: tuple[str, ...] = (".fake",)
+    entries: list[ImportedEntry] = field(default_factory=list)
+
+    def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]:
+        return self.entries, []
+
+
+def test_the_installed_bibtex_plugin_is_discovered(tmp_path: Path) -> None:
+    registry = Registry().discover()
+
+    assert "bibtex" in registry.importers
+    assert registry.importers["bibtex"].extensions == (".bib",)
+
+
+def test_a_broken_plugin_is_reported_and_does_not_stop_the_rest() -> None:
+    def loader(group: str) -> list[FakeEntryPoint]:
+        if group != "pyrefman.importers":
+            return []
+        return [
+            FakeEntryPoint("broken", error=ImportError("missing dependency")),
+            FakeEntryPoint("fake", factory=FakeImporter),
+        ]
+
+    registry = Registry().discover(loader=loader)
+
+    assert list(registry.importers) == ["fake"]
+    assert any(
+        "broken" in warning and "missing dependency" in warning for warning in registry.warnings
+    )
+
+
+def test_explicit_registration_works_without_anything_installed() -> None:
+    registry = Registry()
+    registry.register_importer(FakeImporter())
+
+    assert list(registry.importers) == ["fake"]
+
+
+def test_a_managers_importers_come_from_its_registry(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register_importer(FakeImporter())
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    assert [importer.name for importer in manager.importers] == ["fake"]

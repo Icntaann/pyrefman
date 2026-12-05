@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from .adapters import DefaultLayout, DirectoryRepository
+from .core.citation import STYLES
+from .core.citation import render as render_citation
 from .core.importing import ImportReport
 from .core.keys import KeyFn, default_key, ensure_unique
 from .core.matching import identifiers_of, normalise_title
@@ -16,7 +18,7 @@ from .core.merge import merge as merge_references
 from .core.model import KEY_PATTERN, Attachment, Reference, now, validate_key
 from .core.organize import Move, OrganizeReport
 from .core.reconcile import ReconcileReport
-from .plugins.bibtex import BibTeXExporter, BibTeXImporter
+from .plugins import BibTeXExporter, Registry, default_registry
 from .ports import Importer, Layout, Organizer
 
 
@@ -31,11 +33,16 @@ class ReferenceManager:
         key_fn: KeyFn = default_key,
         unique_keys: bool = True,
         importers: list[Importer] | None = None,
+        registry: Registry | None = None,
     ) -> None:
         self.layout: Layout = layout or DefaultLayout(root)
         self.key_fn = key_fn
         self.unique_keys = unique_keys
-        self.importers: list[Importer] = importers if importers is not None else [BibTeXImporter()]
+        self.registry = registry if registry is not None else default_registry()
+        #: An explicit list wins over discovery — the seam tests need that.
+        self.importers: list[Importer] = (
+            importers if importers is not None else list(self.registry.importers.values())
+        )
         self.repository = DirectoryRepository(self.layout)
         #: ``(requested, used)`` when the last ``add()`` had to change a key.
         self.last_collision: tuple[str, str] | None = None
@@ -249,3 +256,20 @@ class ReferenceManager:
         if fmt != "bibtex":
             raise ValueError(f"unknown export format {fmt!r}")
         return BibTeXExporter().write(self.repository.all(), Path(path))
+
+    def cite(self, key: str, style: str = "author-year") -> str:
+        """Render one reference as an in-text citation.
+
+        A numeric style needs an order, and the order is the library's own: sorted by
+        citation key, so the same library always numbers the same way.
+        """
+        reference = self.repository.find_by_key(key)
+        if reference is None:
+            raise KeyError(key)
+
+        ordered = sorted(self.repository.all(), key=lambda item: item.citation_key)
+        position = ordered.index(reference) + 1
+        return render_citation(reference, style, position)
+
+    #: Citation styles the core renders without a CSL processor.
+    available_styles = STYLES

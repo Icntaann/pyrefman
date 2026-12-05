@@ -26,3 +26,6 @@ files = ["src"]
 [tool.ruff]
 line-length = 100
 extend-exclude = [".venv"]
+
+[project.entry-points."pyrefman.importers"]
+bibtex = "pyrefman.plugins.bibtex:BibTeXImporter"
