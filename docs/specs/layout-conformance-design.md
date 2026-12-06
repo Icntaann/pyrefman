@@ -124,20 +124,6 @@ a repair.
 - **D5** What happens to foreign files inside a record directory: reported, moved aside,
   ignored with a note?
 
-## Investigation before deciding
-
-Facts still to gather, each from a primary source:
-
-- **JabRef** — what `FileLinksCleanup` considers a broken link, and whether any cleanup job
-  renames files to match a changed pattern.
-- **Calibre** — what `check_library` classifies as an error versus a warning, and how a user
-  triggers the repair.
-- **Papis** — what `doctor`'s default checks cover (`keys-missing`, folder/ref mismatch?),
-  and whether `mv --all` is the repair or a separate step.
-
-The point is not to copy their shape but to know which of D3's cases they consider worth
-detecting — a case nobody detects is likely not worth detecting.
-
 ## Sequence
 
 1. ~~Gather the three investigations~~ — done, above.
