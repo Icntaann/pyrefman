@@ -280,7 +280,7 @@ def test_a_unique_extension_is_chosen_without_reading_the_head(
     def refuse(path: Path) -> str:
         raise AssertionError("a unique extension must not read the file")
 
-    monkeypatch.setattr(selection, "_read_head", refuse)
+    monkeypatch.setattr(selection, "read_head", refuse)
     only = StubImporter(
         name="only",
         extensions=(".bib",),
