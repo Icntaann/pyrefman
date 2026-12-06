@@ -89,12 +89,19 @@ class Reference:
 
     @classmethod
     def create(
-        cls, *, type: str, citation_key: str, fields: dict[str, Any], source: str = "manual"
+        cls,
+        *,
+        type: str,
+        citation_key: str,
+        fields: dict[str, Any],
+        source: str = "manual",
+        field_sources: dict[str, str] | None = None,
     ) -> Reference:
         accepted = {name: value for name, value in fields.items() if name not in RESERVED}
         reference = cls(id=str(uuid.uuid4()), type=type, citation_key=citation_key, fields=accepted)
+        overrides = field_sources or {}
         for name in accepted:
-            reference.provenance[name] = {"source": source, "at": now()}
+            reference.provenance[name] = {"source": overrides.get(name, source), "at": now()}
         return reference
 
     def identifiers(self) -> list[tuple[str, str]]:

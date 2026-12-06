@@ -18,6 +18,8 @@ class ImportedEntry:
     #: Where the values came from, when an importer knows better than its own name —
     #: ``pdf-xmp`` and ``pdf-docinfo`` are different sources with different trust.
     source: str = ""
+    #: Per-field overrides of ``source``, for an importer that read each field elsewhere.
+    field_sources: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass

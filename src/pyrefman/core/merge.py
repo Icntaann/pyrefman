@@ -10,7 +10,18 @@ from .model import Reference, now
 #: Lower wins. Manual work beats automation, a registered identifier beats a scrape.
 #: A resolver is ranked by the scheme it answered for, not by its own name: a plugin
 #: called crossref answers for doi and must rank like one.
-PRECEDENCE = {"manual": 0, "doi": 1, "arxiv": 1, "isbn": 1, "bibtex": 2, "pdf": 3}
+#: Two PDF sources, because a deliberate XMP embedding and an old DocInfo dictionary are
+#: not equally trustworthy. DocInfo ranks last: it is written by whatever produced the file.
+PRECEDENCE = {
+    "manual": 0,
+    "doi": 1,
+    "arxiv": 1,
+    "isbn": 1,
+    "bibtex": 2,
+    "pdf": 3,
+    "pdf-xmp": 3,
+    "pdf-docinfo": 4,
+}
 UNKNOWN_SOURCE = 9
 
 

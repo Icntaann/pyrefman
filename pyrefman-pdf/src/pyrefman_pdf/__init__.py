@@ -30,16 +30,29 @@ class PdfImporter:
 
     name = "pdf"
     extensions: tuple[str, ...] = (".pdf",)
+    #: A PDF usually carries a DOI, and the record it produces is thin; enrich it.
+    enrich_by_default = True
 
     def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]:
         try:
             reader = PdfReader(str(path))
-            fields, source, warnings = _from_xmp(reader)
-            if not fields.get("title"):
-                fields, source, docinfo_warnings = _from_docinfo(reader)
-                warnings.extend(docinfo_warnings)
-        except (PdfReadError, OSError, ValueError) as error:
+            xmp_fields, _, _ = _from_xmp(reader)
+            info_fields, _, _ = _from_docinfo(reader)
+            # XMP wins per field; DocInfo fills what it left empty. Each value keeps the
+            # source it came from, because the two are not equally trustworthy.
+            fields = dict(info_fields)
+            sources = {name: DOCINFO for name in info_fields}
+            for name, value in xmp_fields.items():
+                fields[name] = value
+                sources[name] = XMP
+            source = XMP if sources.get("title") == XMP else DOCINFO
+            warnings: list[str] = []
+        except (PdfReadError, OSError, ValueError, RecursionError) as error:
             return [], [f"{path.name}: unreadable PDF ({error})"]
+        except Exception as error:  # noqa: BLE001 - a hostile PDF must not escape
+            # pypdf raises LimitReachedError and friends for oversized or recursive
+            # structures; a library reader reports that, it does not propagate it.
+            return [], [f"{path.name}: unreadable PDF ({type(error).__name__}: {error})"]
 
         if not fields.get("title"):
             return [], [f"{path.name}: no title in XMP or the document information dictionary"]
@@ -66,7 +79,7 @@ def _from_xmp(reader: PdfReader) -> tuple[dict[str, Any], str, list[str]]:
     if names:
         fields["author"] = names
 
-    issued = _date(xmp.xmp_create_date or _first(xmp.dc_date))
+    issued = _date(_first(xmp.dc_date))
     if issued:
         fields["issued"] = {"date-parts": [issued]}
 
@@ -90,9 +103,7 @@ def _from_docinfo(reader: PdfReader) -> tuple[dict[str, Any], str, list[str]]:
     if author:
         fields["author"] = [{"literal": part.strip()} for part in author.split(";") if part.strip()]
 
-    issued = _date(info.get("/CreationDate", ""))
-    if issued:
-        fields["issued"] = {"date-parts": [issued]}
+    # /CreationDate is when the file was written — a re-export would claim this year.
 
     doi = _doi_from([str(info.get("/Subject", "")), str(info.get("/Keywords", ""))])
     if doi:

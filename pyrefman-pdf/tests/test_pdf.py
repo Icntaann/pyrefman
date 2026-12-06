@@ -15,11 +15,11 @@ XMP_WITH_DOI = b"""<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF
  xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
 <rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"
  xmlns:prism="http://prismstandard.org/namespaces/basic/2.0/"
- xmlns:xmp="http://ns.adobe.com/xap/1.0/">
+>
 <dc:title><rdf:Alt><rdf:li xml:lang="x-default">On Widgets</rdf:li></rdf:Alt></dc:title>
 <dc:creator><rdf:Seq><rdf:li>Jane Smith</rdf:li><rdf:li>John Doe</rdf:li></rdf:Seq></dc:creator>
 <dc:identifier>doi:10.1234/widgets</dc:identifier>
-<xmp:CreateDate>2020-05-01T10:00:00Z</xmp:CreateDate>
+<dc:date><rdf:Seq><rdf:li>2020-05-01</rdf:li></rdf:Seq></dc:date>
 </rdf:Description></rdf:RDF></x:xmpmeta>"""
 
 
@@ -84,7 +84,7 @@ def test_docinfo_is_the_fallback(tmp_path: Path) -> None:
     reference = manager.find("DocInfo")[0]
     assert reference.title == "A DocInfo Title"
     assert reference.provenance["title"]["source"] == "pdf-docinfo"
-    assert reference.year == "2019"
+    assert reference.year == "", "/CreationDate is when the file was written"
 
 
 def test_a_pdf_without_metadata_is_skipped_not_invented(tmp_path: Path) -> None:

@@ -498,7 +498,7 @@ class ReferenceManager:
                         report.unknown.append(entry)
         return report
 
-    def import_from(self, path: str | Path, *, enrich: bool = True) -> ImportReport:
+    def import_from(self, path: str | Path, *, enrich: bool | None = None) -> ImportReport:
         """Read a file through the importer that claims its extension.
 
         An entry that duplicates a reference already in the library folds into it, so
@@ -555,13 +555,16 @@ class ReferenceManager:
             else:
                 report.added.append(reference.id)
 
-            doi = reference.fields.get("DOI")
+            doi = entry.fields.get("DOI")
             if enrich and isinstance(doi, str) and doi.strip():
                 resolved = self.add(identifier=doi, type=reference.type)
-                if resolved is not None and resolved.id == reference.id:
-                    report.warnings.extend(
-                        self.last_resolution.notes if self.last_resolution else []
-                    )
+                resolution = self.last_resolution
+                if resolution is not None and resolution.error is not None:
+                    report.warnings.append(f"{doi}: {resolution.error}")
+                elif resolution is not None:
+                    report.warnings.extend(resolution.notes)
+                if resolved is not None and resolved.id != reference.id:
+                    report.merged.append(resolved.id)
 
         return report
 
