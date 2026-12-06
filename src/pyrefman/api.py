@@ -35,6 +35,7 @@ from .core.model import (
 )
 from .core.organize import Move, OrganizeReport
 from .core.patterns import render
+from .core.payload import FieldPayload, reference_from, split_custom
 from .core.reconcile import ReconcileReport
 from .core.resolution import ResolutionReport, classify
 from .plugins import Registry, default_registry
@@ -202,32 +203,44 @@ class ReferenceManager:
         self.last_merge = None
         self.last_resolution = None
 
+        payload: FieldPayload
         scheme: str | None = None
-        resolution: ResolutionReport | None = None
         if identifier is not None:
             resolution = self._resolve(identifier)
             self.last_resolution = resolution
             if not resolution.ok:
                 return None
-            fields = dict(resolution.fields)
-            resolved_type = fields.pop("type", None)
+            resolved_type = resolution.fields.get("type")
             if isinstance(resolved_type, str):
                 type = resolved_type
-            source = resolution.source or source
+            payload = resolution
             scheme = resolution.scheme
-        if fields is None:
-            raise ValueError("add() needs fields or an identifier")
+        else:
+            if fields is None:
+                raise ValueError("add() needs fields or an identifier")
+            payload = FieldPayload(fields=fields, source=source)
 
         if key:
             validate_key(key)
 
-        incoming = Reference.create(type=type, citation_key=key or "", fields=fields, source=source)
-        if resolution is not None and resolution.custom:
-            incoming.refman_extra.update(resolution.custom)
+        incoming = reference_from(payload, key=key or "", type=type)
         if scheme is not None:
             # The scheme outranks the resolver's own name when fields compete.
             for name in incoming.provenance:
                 incoming.provenance[name]["scheme"] = scheme
+        return self._accept(incoming, requested_key=key)
+
+    def _accept(self, incoming: Reference, *, requested_key: str | None) -> Reference | None:
+        """Fold a prepared reference into the library: duplicate check, key, write.
+
+        Raises
+        ------
+        ValueError
+            If the key cannot become a directory name. The caller decides whether that
+            costs the entry or only the key.
+        """
+        if incoming.citation_key:
+            validate_key(incoming.citation_key)
         duplicate = self._duplicate_of(incoming)
         if duplicate is not None:
             merged, report = self._fold(duplicate, incoming)
@@ -237,7 +250,7 @@ class ReferenceManager:
             return merged
 
         taken = frozenset(self.repository.keys())
-        requested = key or self.key_fn(incoming, taken)
+        requested = requested_key or self.key_fn(incoming, taken)
         if self.unique_keys:
             used, collided_with = ensure_unique(requested, taken)
             if collided_with is not None:
@@ -253,57 +266,62 @@ class ReferenceManager:
     def _resolve(self, identifier: str) -> ResolutionReport:
         """Ask a resolver for the fields of an identifier, first match wins."""
         scheme, value = classify(identifier)
-        report = ResolutionReport(identifier=identifier, scheme=scheme)
+        error: str | None = None
+        notes: list[str] = []
+
+        def failed(reason: str) -> ResolutionReport:
+            return ResolutionReport(
+                identifier=identifier, scheme=scheme, notes=tuple(notes), error=reason
+            )
 
         candidates = [r for r in self.registry.of("resolvers").values() if scheme in r.schemes]
         if not candidates:
-            report.error = f"no resolver claims the scheme {scheme!r}"
-            return report
+            return failed(f"no resolver claims the scheme {scheme!r}")
 
         for resolver in candidates:
             try:
-                fields, error = resolver.resolve(value)
-            except Exception as failure:  # noqa: BLE001 - a plugin must not break add()
-                report.error = f"{resolver.name} raised {failure}"
+                fields, failure = resolver.resolve(value)
+            except Exception as raised:  # noqa: BLE001 - a plugin must not break add()
+                error = f"{resolver.name} raised {raised}"
                 continue
-            if error is not None:
-                report.error = error
+            if failure is not None:
+                error = failure
                 continue
             if fields is not None and not isinstance(fields, dict):
-                report.error = f"{resolver.name} returned {type(fields).__name__}, not fields"
+                error = f"{resolver.name} returned {type(fields).__name__}, not fields"
                 continue
-            if fields:
-                fields = dict(fields)
-                custom = fields.pop("custom", None)
-                if isinstance(custom, dict):
-                    report.custom = {
-                        name: value for name, value in custom.items() if name not in MODEL_OWNED
-                    }
-                    ignored = sorted(set(custom) & MODEL_OWNED)
-                    if ignored:
-                        report.notes.append(
-                            f"{resolver.name}: {', '.join(ignored)} belong to the model and "
-                            "were ignored"
-                        )
-                dropped = sorted(
-                    ((set(fields) & RESERVED) - {"type"}) | (set(fields) & MODEL_OWNED)
-                )
-                if dropped:
-                    report.notes.append(
-                        f"{resolver.name}: {', '.join(dropped)} is set by the library and "
-                        "was ignored"
-                    )
+            if not fields:
+                continue
 
-                report.fields = {
+            fields = dict(fields)
+            custom = fields.pop("custom", None)
+            extras: dict[str, Any] = {}
+            if isinstance(custom, dict):
+                extras, _foreign, ignored = split_custom({"refman": custom})
+                if ignored:
+                    notes.append(
+                        f"{resolver.name}: {', '.join(ignored)} belong to the model and "
+                        "were ignored"
+                    )
+            dropped = sorted(((set(fields) & RESERVED) - {"type"}) | (set(fields) & MODEL_OWNED))
+            if dropped:
+                notes.append(
+                    f"{resolver.name}: {', '.join(dropped)} is set by the library and was ignored"
+                )
+            return ResolutionReport(
+                identifier=identifier,
+                scheme=scheme,
+                source=resolver.name,
+                fields={
                     name: value
                     for name, value in fields.items()
                     if (name == "type" or name not in RESERVED) and name not in MODEL_OWNED
-                }
-                report.source = resolver.name
-                return report
+                },
+                custom=extras,
+                notes=tuple(notes),
+            )
 
-        report.error = report.error or f"no resolver returned fields for {value!r}"
-        return report
+        return failed(error or f"no resolver returned fields for {value!r}")
 
     def _duplicate_of(self, incoming: Reference) -> Reference | None:
         for identifier in incoming.identifiers():
@@ -723,17 +741,18 @@ class ReferenceManager:
 
         for entry in entries:
             report.warnings.extend(entry.warnings)
+            payload = entry if entry.source else replace(entry, source=importer.name)
             try:
-                reference = self.add(
-                    entry.fields,
-                    type=entry.type,
-                    key=entry.key,
-                    source=entry.source or importer.name,
+                reference = self._accept(
+                    reference_from(payload, key=entry.key, type=entry.type),
+                    requested_key=entry.key,
                 )
             except ValueError as error:
                 # A key that cannot be a directory name costs the key, not the entry.
                 report.warnings.append(f"{entry.key}: {error}; key generated instead")
-                reference = self.add(entry.fields, type=entry.type, source=importer.name)
+                reference = self._accept(
+                    reference_from(payload, key="", type=entry.type), requested_key=None
+                )
             if reference is None:
                 report.warnings.append(f"{entry.key}: nothing could be created")
                 continue

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
-from typing import Any
+from dataclasses import dataclass
+
+from .payload import FieldPayload
 
 _DOI = re.compile(r"^10\.\d{4,9}/\S+$")
 _ARXIV = re.compile(r"^(\d{4}\.\d{4,5}|[a-z-]+/\d{7})(v\d+)?$", re.IGNORECASE)
@@ -59,24 +60,17 @@ def classify(identifier: str) -> tuple[str, str]:
     return "unknown", value
 
 
-@dataclass
-class ResolutionReport:
+@dataclass(frozen=True, kw_only=True)
+class ResolutionReport(FieldPayload):
     """What happened when an identifier was looked up.
 
     Attributes
     ----------
     identifier : str
-        The bare value that was looked up.
+        The value that was looked up, as the caller wrote it.
     scheme : str
         What :func:`classify` decided it was.
-    source : str or None
-        The name of the resolver that answered, for the provenance of the fields.
-    fields : dict
-        The CSL fields it returned. Empty on failure.
-    custom : dict
-        Slots the resolver wants kept besides CSL fields — an arXiv id, for instance,
-        which CSL has no field for. Stored under ``custom.refman``.
-    notes : list of str
+    notes : tuple of str
         Anything the resolver returned that could not be honoured, said out loud.
     error : str or None
         Why the lookup failed, when it did. A resolver reports failure instead of
@@ -85,13 +79,8 @@ class ResolutionReport:
 
     identifier: str
     scheme: str
-    source: str | None = None
-    fields: dict[str, Any] = field(default_factory=dict)
-    #: Slots the resolver wants kept besides CSL fields — an arXiv id, for instance,
-    #: which CSL has no field for. Stored under ``custom.refman``.
-    custom: dict[str, Any] = field(default_factory=dict)
     #: Anything the resolver returned that could not be honoured, said out loud.
-    notes: list[str] = field(default_factory=list)
+    notes: tuple[str, ...] = ()
     error: str | None = None
 
     @property

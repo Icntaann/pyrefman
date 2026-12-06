@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import bibtexparser
+from pyrefman_bibtex import entries_from_text
 
 from pyrefman import ReferenceManager
 
@@ -130,3 +131,13 @@ def test_an_unknown_extension_is_refused(tmp_path: Path) -> None:
         assert "no importer" in str(error)
     else:
         raise AssertionError("expected a ValueError")
+
+
+def test_text_is_parsed_without_touching_a_file() -> None:
+    """A resolver that receives BibTeX over the network can reuse the format work."""
+    entries, warnings = entries_from_text("@article{k, title={X}, year={2020}}")
+
+    assert warnings == []
+    assert [entry.key for entry in entries] == ["k"]
+    assert entries[0].type == "article-journal"
+    assert entries[0].fields["title"] == "X"

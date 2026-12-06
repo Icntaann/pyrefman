@@ -36,3 +36,9 @@ counterpart is written as `@misc` rather than dropped.
 No `@string` expansion beyond what `bibtexparser` provides, no `.bib`-file watching, no
 LaTeX-to-Unicode conversion beyond the parser's own decoding. Cross-file `crossref` fields
 are read as they come and not followed.
+
+## Text, not only files
+
+`entries_from_text()` parses BibTeX that is already in memory. A resolver that receives
+BibTeX — DOI content negotiation returns exactly that — uses it instead of writing a
+throwaway file and inheriting a problem it never had.

@@ -28,10 +28,17 @@ is skipped and named in the report — the schema requires it.
 Every reference as it is stored: the CSL fields, `id`, `type`, `citation-key`, and the
 model's bookkeeping under `custom.refman`. UTF-8, two-space indent, one trailing newline.
 
-## The one asymmetry
+## Custom blocks
 
-Importing brings the bibliographic data, not the model's bookkeeping. Aliases, attachments
-and provenance live under `custom.refman`; nothing in the import channel of the core carries
-them, so the importer reports the block per item rather than dropping it in silence. Export
-writes it, so a library moving between two pyrefman installations keeps everything — and a
-future importer can take it up without changing the file format.
+An item's `custom` block is split the way the record stores it: our own slots go under
+`custom.refman`, every other tool's keys are preserved verbatim for a lossless rewrite, and
+the model-owned keys (`aliases`, `attachments`, `provenance`) are left behind with a line in
+the report — an attachment imported as managed would make a foreign file deletable here.
+
+Export writes the whole block, so a library moving between two pyrefman installations keeps
+its own slots and its identifiers.
+
+## Text, not only files
+
+`entries_from_text()` parses a document that is already in memory — for a resolver or an
+importer that received CSL-JSON over HTTP instead of from disk.

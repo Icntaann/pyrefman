@@ -11,9 +11,24 @@ separately, so one entry per package.
   `CslJsonExporter` under `pyrefman.exporters`.
 - Reads a bare array of items, an object with an `items` array, or a single item. An item
   without a `type` is skipped and named — the schema requires it.
-- Writes the record as it is stored, including `custom.refman`. Importing brings the
-  bibliographic data only, and the report says so per item: the core's import channel has no
-  slot for aliases, attachments and provenance.
+- Writes the record as it is stored, including `custom.refman`; reads our own slots and
+  other tools' keys back. Model-owned keys (aliases, attachments, provenance) are not taken
+  from a file and are reported.
+- `entries_from_text()` parses a document that is already in memory, for a resolver that
+  receives CSL-JSON over the network.
+
+## pyrefman 0.1.0a8
+
+**Changed**
+
+- Importers and resolvers now hand back the same value, `FieldPayload` (ADR-0007). One
+  function turns it into a record, so a fix reaches both channels.
+- **Fields carry the source they were read from.** `ImportedEntry.field_sources` was filled
+  by the PDF importer and read by nobody; a PDF with the title in XMP and the author in
+  DocInfo now records `pdf-xmp` and `pdf-docinfo` respectively.
+- A `custom` block survives an import: our slots go to `custom.refman`, other tools' keys are
+  preserved verbatim. Model-owned keys are dropped with a report line.
+- `ResolutionReport` is frozen; the resolver stage builds it once instead of mutating it.
 
 ## pyrefman-bibtex 0.1.0a1 — 2026-12-06
 
@@ -22,6 +37,8 @@ separately, so one entry per package.
 - BibTeX as its own distribution: `BibTeXImporter` under `pyrefman.importers` and
   `BibTeXExporter` under `pyrefman.exporters`. Moved out of the core unchanged — same
   encoding tolerance, same line-numbered warnings, same type mapping.
+- `entries_from_text()` parses BibTeX that is already text, so a resolver that receives it
+  from an HTTP response can reuse the format work.
 - Needs `pyrefman` 0.1.0a8, which is the first release with an exporter protocol.
 
 ## pyrefman 0.1.0a8 — 2026-12-06

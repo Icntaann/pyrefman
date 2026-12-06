@@ -85,22 +85,43 @@ class BibTeXImporter:
         warnings : list of str
             One line per block that failed to parse, prefixed with its line number.
         """
-        library = parse_string(_read_text(path))
-        warnings = [f"line {block.start_line}: {block.error}" for block in library.failed_blocks]
+        return entries_from_text(_read_text(path))
 
-        entries = []
-        for entry in library.entries:
-            fields = {field.key: str(field.value) for field in entry.fields}
-            csl_type, csl_fields, entry_warnings = to_csl(fields, entry.entry_type)
-            entries.append(
-                ImportedEntry(
-                    key=entry.key,
-                    type=csl_type,
-                    fields=csl_fields,
-                    warnings=tuple(f"{entry.key}: {warning}" for warning in entry_warnings),
-                )
+
+def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
+    """Parse BibTeX that is already text — from a file, or from a response body.
+
+    An importer has a path; a resolver has whatever a service sent back. The format work
+    is the same, so it lives here and both call it.
+
+    Parameters
+    ----------
+    text : str
+        The whole file, already decoded.
+
+    Returns
+    -------
+    entries : list of ImportedEntry
+        One per parsed entry, in the order the file lists them.
+    warnings : list of str
+        One line per block that failed to parse, prefixed with its line number.
+    """
+    library = parse_string(text)
+    warnings = [f"line {block.start_line}: {block.error}" for block in library.failed_blocks]
+
+    entries = []
+    for entry in library.entries:
+        fields = {field.key: str(field.value) for field in entry.fields}
+        csl_type, csl_fields, entry_warnings = to_csl(fields, entry.entry_type)
+        entries.append(
+            ImportedEntry(
+                key=entry.key,
+                type=csl_type,
+                fields=csl_fields,
+                warnings=tuple(f"{entry.key}: {warning}" for warning in entry_warnings),
             )
-        return entries, warnings
+        )
+    return entries, warnings
 
 
 class BibTeXExporter:

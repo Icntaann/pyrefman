@@ -107,14 +107,36 @@ def test_an_object_without_items_says_so(tmp_path: Path) -> None:
     assert any("no items" in warning for warning in report.warnings)
 
 
-def test_a_custom_block_is_reported_not_dropped_in_silence(tmp_path: Path) -> None:
-    item = {**ITEM, "custom": {"zotero": {"key": "ABCD"}}}
+def test_a_custom_block_comes_across(tmp_path: Path) -> None:
+    item = {
+        **ITEM,
+        "custom": {
+            "refman": {"identifiers": {"arxiv": "2101.00001"}},
+            "zotero": {"key": "ABCD"},
+        },
+    }
     manager = manager_at(tmp_path / "library")
 
     report = manager.import_from(write(tmp_path / "in.json", [item]))
 
-    assert len(report.added) == 1
-    assert any("custom block not imported" in warning for warning in report.warnings)
+    reference = manager.find("widgets")[0]
+    assert reference.refman_extra["identifiers"] == {"arxiv": "2101.00001"}
+    assert reference.foreign_custom == {"zotero": {"key": "ABCD"}}
+    assert not any("custom block" in warning for warning in report.warnings)
+
+
+def test_model_owned_custom_keys_are_not_taken_from_a_file(tmp_path: Path) -> None:
+    item = {
+        **ITEM,
+        "custom": {"refman": {"aliases": ["old2020"], "attachments": []}},
+    }
+    manager = manager_at(tmp_path / "library")
+
+    report = manager.import_from(write(tmp_path / "in.json", [item]))
+
+    reference = manager.find("widgets")[0]
+    assert reference.aliases == [], "a file may not make a record answer to other keys"
+    assert any("aliases" in warning for warning in report.warnings)
 
 
 def test_export_writes_the_array_the_schema_describes(tmp_path: Path) -> None:

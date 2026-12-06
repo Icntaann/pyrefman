@@ -95,7 +95,12 @@ class PdfImporter:
 
         return [
             ImportedEntry(
-                key="", type="article", fields=fields, warnings=tuple(warnings), source=source
+                key="",
+                type="article",
+                fields=fields,
+                source=source,
+                field_sources=sources,
+                warnings=tuple(warnings),
             )
         ], warnings
 

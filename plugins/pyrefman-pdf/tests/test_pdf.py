@@ -68,6 +68,27 @@ def test_each_field_says_it_came_from_xmp(tmp_path: Path) -> None:
     assert reference.provenance["title"]["source"] == "pdf-xmp"
 
 
+XMP_TITLE_ONLY = b"""<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF
+ xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">
+<rdf:Description rdf:about=\"\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\">
+<dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">On Widgets</rdf:li></rdf:Alt></dc:title>
+</rdf:Description></rdf:RDF></x:xmpmeta>"""
+
+
+def test_a_field_keeps_the_source_it_was_read_from(tmp_path: Path) -> None:
+    """XMP names the title, DocInfo the author: each value carries its own source."""
+    manager = manager_for(tmp_path)
+    pdf = make_pdf(tmp_path, xmp=XMP_TITLE_ONLY, docinfo={"/Author": "Smith, Jane"})
+
+    manager.import_from(pdf, enrich=False)
+
+    reference = manager.find("widgets")[0]
+    assert reference.title == "On Widgets"
+    assert reference.authors() == ["Smith, Jane"]
+    assert reference.provenance["title"]["source"] == "pdf-xmp"
+    assert reference.provenance["author"]["source"] == "pdf-docinfo"
+
+
 def test_docinfo_is_the_fallback(tmp_path: Path) -> None:
     manager = manager_for(tmp_path)
     pdf = make_pdf(

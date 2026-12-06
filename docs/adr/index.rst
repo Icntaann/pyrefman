@@ -13,4 +13,5 @@ rejected alternative.
    0004-sqlite-is-an-opt-in-store
    0005-names-come-from-a-pattern
    0006-conformance-is-its-own-question
+   0007-the-payload-is-a-value
 

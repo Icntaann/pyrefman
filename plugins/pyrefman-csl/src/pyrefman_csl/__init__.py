@@ -16,6 +16,7 @@ from typing import Any
 
 from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.model import Reference
+from pyrefman.core.payload import split_custom
 
 #: Keys an item carries that are not CSL fields: the model owns them or the schema does.
 _NOT_FIELDS = frozenset({"id", "type", "citation-key", "custom"})
@@ -58,8 +59,7 @@ class CslJsonImporter:
             One per usable item, in file order. An item without a ``type`` is skipped:
             the schema requires it, and a record without one cannot be filed.
         warnings : list of str
-            What was skipped and why, plus a note wherever a ``custom`` block was left
-            behind.
+            What was skipped and why. Empty when every item became an entry.
 
         Notes
         -----
@@ -68,24 +68,44 @@ class CslJsonImporter:
         report line, the same as any other importer.
         """
         try:
-            document = json.loads(path.read_text(encoding="utf-8-sig"))
+            text = path.read_text(encoding="utf-8-sig")
         except (OSError, UnicodeDecodeError) as error:
             return [], [f"{path.name}: unreadable file ({error})"]
-        except json.JSONDecodeError as error:
-            return [], [f"{path.name}: not JSON ({error.msg} at line {error.lineno})"]
+        return entries_from_text(text)
 
-        items, shape_warning = _items_of(document)
-        if shape_warning is not None:
-            return [], [f"{path.name}: {shape_warning}"]
 
-        entries: list[ImportedEntry] = []
-        warnings: list[str] = []
-        for position, item in enumerate(items, start=1):
-            entry, notes = _entry_of(item, position)
-            warnings.extend(notes)
-            if entry is not None:
-                entries.append(entry)
-        return entries, warnings
+def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
+    """Parse CSL-JSON that is already text — from a file, or from a response body.
+
+    Parameters
+    ----------
+    text : str
+        The whole document, already decoded.
+
+    Returns
+    -------
+    entries : list of ImportedEntry
+        One per usable item, in document order.
+    warnings : list of str
+        What was skipped and why.
+    """
+    try:
+        document = json.loads(text)
+    except json.JSONDecodeError as error:
+        return [], [f"not JSON ({error.msg} at line {error.lineno})"]
+
+    items, shape_warning = _items_of(document)
+    if shape_warning is not None:
+        return [], [shape_warning]
+
+    entries: list[ImportedEntry] = []
+    warnings: list[str] = []
+    for position, item in enumerate(items, start=1):
+        entry, notes = _entry_of(item, position)
+        warnings.extend(notes)
+        if entry is not None:
+            entries.append(entry)
+    return entries, warnings
 
 
 def _items_of(document: Any) -> tuple[list[Any], str | None]:
@@ -120,17 +140,26 @@ def _entry_of(item: Any, position: int) -> tuple[ImportedEntry | None, list[str]
 
     fields = {name: value for name, value in item.items() if name not in _NOT_FIELDS}
     notes: list[str] = []
+    extras: dict[str, Any] = {}
+    foreign: dict[str, Any] = {}
     custom = item.get("custom")
     if isinstance(custom, dict) and custom:
-        # The model's own bookkeeping (aliases, attachments, provenance) cannot enter
-        # through an import, so say what stayed behind rather than drop it silently.
-        notes.append(
-            f"{key or f'item {position}'}: custom block not imported "
-            f"({', '.join(sorted(str(name) for name in custom)) or 'empty'})"
-        )
+        extras, foreign, ignored = split_custom(custom)
+        if ignored:
+            notes.append(
+                f"{key or f'item {position}'}: {', '.join(ignored)} belong to the model "
+                "and were not taken from the file"
+            )
 
     return (
-        ImportedEntry(key=key, type=item_type.strip(), fields=fields, source="csl-json"),
+        ImportedEntry(
+            key=key,
+            type=item_type.strip(),
+            fields=fields,
+            source="csl-json",
+            custom=extras,
+            foreign_custom=foreign,
+        ),
         notes,
     )
 

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+
+from .payload import FieldPayload
 
 
-@dataclass(frozen=True)
-class ImportedEntry:
-    """One entry an importer read, already shaped for the core.
+@dataclass(frozen=True, kw_only=True)
+class ImportedEntry(FieldPayload):
+    """One entry an importer read: a payload plus the identity the file gave it.
 
     An importer returns these and stops there: it does not know the library, the layout
     or the index. Everything about deciding whether the entry is new belongs to the
@@ -22,27 +23,13 @@ class ImportedEntry:
         case the core renames it and the old key stays as an alias.
     type : str
         CSL item type.
-    fields : dict
-        CSL fields. Identity and ``custom`` are ignored if present.
     warnings : tuple of str
         What was skipped or guessed while reading this one entry.
-    source : str
-        Where the values came from, when an importer knows better than its own name —
-        ``pdf-xmp`` and ``pdf-docinfo`` are different sources with different trust.
-    field_sources : dict
-        Per-field overrides of ``source``, for an importer that read each field
-        somewhere else.
     """
 
-    key: str
-    type: str
-    fields: dict[str, Any]
+    key: str = ""
+    type: str = "article"
     warnings: tuple[str, ...] = ()
-    #: Where the values came from, when an importer knows better than its own name —
-    #: ``pdf-xmp`` and ``pdf-docinfo`` are different sources with different trust.
-    source: str = ""
-    #: Per-field overrides of ``source``, for an importer that read each field elsewhere.
-    field_sources: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
