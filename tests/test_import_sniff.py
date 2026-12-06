@@ -8,46 +8,11 @@ import.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 
-from pyrefman import ReferenceManager
-from pyrefman.core.importing import ImportedEntry
+from support import StubImporter, manager_with, write
+
 from pyrefman.core.selection import Signature
-from pyrefman.plugins import Registry
-
-
-@dataclass
-class StubImporter:
-    """An importer that declares a claim, optionally a signature and a heuristic."""
-
-    name: str
-    extensions: tuple[str, ...] = (".pdf",)
-    title: str = "record"
-    signatures: tuple[Signature, ...] = ()
-    priority: int = 0
-    sniff: Callable[[str], bool] | None = None
-
-    def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]:
-        return (
-            [ImportedEntry(key=self.name, type="article", fields={"title": self.title})],
-            [],
-        )
-
-
-def write(tmp_path: Path, name: str, body: str) -> Path:
-    path = tmp_path / name
-    path.write_text(body, encoding="utf-8")
-    return path
-
-
-def manager_with(tmp_path: Path, *importers: object) -> ReferenceManager:
-    registry = Registry()
-    for importer in importers:
-        registry.register("importers", importer)
-    return ReferenceManager(tmp_path / "library", registry=registry)
-
 
 PDF_TEXT = "Some Publisher One\nCitation export of a paper\n"
 

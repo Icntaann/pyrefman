@@ -726,7 +726,9 @@ class ReferenceManager:
         Returns
         -------
         ImportReport
-            ``added``, ``merged``, ``skipped``, ``duplicates`` and ``warnings``.
+            ``added``, ``merged``, ``skipped``, ``duplicates`` and ``warnings``. A file that
+            is empty under a contested suffix appears in ``skipped`` with the reason in
+            ``warnings``; no importer is called for it.
         """
         source = Path(path)
         notes: tuple[str, ...] = ()
@@ -742,6 +744,10 @@ class ReferenceManager:
                 )
         else:
             selection = choose(self.importers, source)
+            if selection.importer is None:
+                report = ImportReport(source=source, warnings=list(selection.warnings))
+                report.skipped.append(str(source))
+                return report
             importer = selection.importer
             notes = selection.warnings
 

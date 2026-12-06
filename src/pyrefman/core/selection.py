@@ -6,7 +6,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from .encoding import read_head
 
@@ -14,9 +14,12 @@ if TYPE_CHECKING:
     from ..ports import Importer
 
 #: The signature kinds. A fourth kind is a deliberate decision, not an extension.
-KINDS = frozenset({"prefix", "regex", "xml-root"})
+_KINDS = frozenset({"prefix", "regex", "xml-root"})
 
 _KIND_ORDER = {"xml-root": 0, "prefix": 1, "regex": 2}
+
+#: How many leading bytes the failure message shows in hexadecimal.
+_HEX_BYTES = 64
 
 _XML_LEADING = re.compile(r"^(?:\ufeff|\s)+")
 _XML_DECLARATION = re.compile(r"<\?.*?\?>", re.DOTALL)
@@ -46,10 +49,23 @@ class Signature:
     value: str
 
     def __post_init__(self) -> None:
-        if self.kind not in KINDS:
+        if self.kind not in _KINDS:
             raise ValueError(
-                f"unknown signature kind {self.kind!r}: use one of {', '.join(sorted(KINDS))}"
+                f"unknown signature kind {self.kind!r}: use one of {', '.join(sorted(_KINDS))}"
             )
+
+
+class _Rank(NamedTuple):
+    """The sort key that ranks one matching signature.
+
+    Fields are ordered by importance: the kind, the prefix length (negative so a longer
+    literal sorts first), ``priority`` and finally the importer's name.
+    """
+
+    kind: int
+    length: int
+    priority: int
+    name: str
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -58,15 +74,16 @@ class Selection:
 
     Attributes
     ----------
-    importer : Importer
-        The plugin that will read the file.
+    importer : Importer or None
+        The plugin that will read the file, or ``None`` when the file is empty and more than
+        one importer claims its suffix: there is nothing to read, so the caller skips it.
     warnings : tuple of str
-        Notes for the import report, such as the runner-up when two importers matched or a
-        heuristic that raised. Empty when the choice was uncontested and every heuristic
-        answered.
+        Notes for the import report, such as the runner-up when two importers matched, a
+        heuristic that raised, or why an empty contested file was skipped. Empty when the
+        choice was uncontested and every heuristic answered.
     """
 
-    importer: Importer
+    importer: Importer | None
     warnings: tuple[str, ...] = ()
 
 
@@ -88,7 +105,8 @@ def choose(importers: Sequence[Importer], path: Path) -> Selection:
     -------
     Selection
         The winner and any note worth reporting, such as a runner-up or a heuristic that
-        raised.
+        raised. ``importer`` is ``None`` when a contested suffix meets an empty or
+        whitespace-only file: there is nothing to read, so the file is skipped.
 
     Raises
     ------
@@ -116,6 +134,11 @@ def choose(importers: Sequence[Importer], path: Path) -> Selection:
         return Selection(importer=candidates[0])
 
     head = read_head(source)
+    if not head.strip():
+        return Selection(
+            importer=None,
+            warnings=(f"{source.name}: empty file under a contested suffix; skipped",),
+        )
     notes: list[str] = []
     matches = _ranked(candidates, head)
     if not matches:
@@ -154,7 +177,7 @@ def _sniffed(
 
 
 def _ranked(candidates: Sequence[Importer], head: str) -> list[Importer]:
-    ranked: list[tuple[tuple[int, int, int, str], Importer]] = []
+    ranked: list[tuple[_Rank, Importer]] = []
     for importer in candidates:
         rank = _best_rank(importer, head)
         if rank is not None:
@@ -163,8 +186,8 @@ def _ranked(candidates: Sequence[Importer], head: str) -> list[Importer]:
     return [importer for _, importer in ranked]
 
 
-def _best_rank(importer: Importer, head: str) -> tuple[int, int, int, str] | None:
-    best: tuple[int, int, int, str] | None = None
+def _best_rank(importer: Importer, head: str) -> _Rank | None:
+    best: _Rank | None = None
     for signature in getattr(importer, "signatures", ()):
         if not _matches(signature, head):
             continue
@@ -174,9 +197,10 @@ def _best_rank(importer: Importer, head: str) -> tuple[int, int, int, str] | Non
     return best
 
 
-def _rank(importer: Importer, signature: Signature) -> tuple[int, int, int, str]:
+def _rank(importer: Importer, signature: Signature) -> _Rank:
     length = -len(signature.value) if signature.kind == "prefix" else 0
-    return (_KIND_ORDER[signature.kind], length, *_precedence(importer))
+    priority, name = _precedence(importer)
+    return _Rank(_KIND_ORDER[signature.kind], length, priority, name)
 
 
 def _precedence(importer: Importer) -> tuple[int, str]:
@@ -187,8 +211,36 @@ def _matches(signature: Signature, head: str) -> bool:
     if signature.kind == "prefix":
         return head.startswith(signature.value)
     if signature.kind == "regex":
-        return re.compile(signature.value).match(head) is not None
+        return _regex_matches(signature.value, head)
     return _xml_root(head) == signature.value
+
+
+def _regex_matches(pattern: str, head: str) -> bool:
+    """Match a plugin's pattern at the start, or at line starts under ``(?m)``.
+
+    A plain pattern is anchored at position 0. ``(?m)`` turns ``^`` into a line start, so
+    the pattern is searched instead of matched. A malformed pattern is a plugin bug, not an
+    import failure: it matches nothing.
+
+    Parameters
+    ----------
+    pattern : str
+        The signature's regular expression, as the plugin wrote it.
+    head : str
+        The decoded head of the file.
+
+    Returns
+    -------
+    bool
+        Whether the pattern matched; ``False`` for a malformed pattern.
+    """
+    try:
+        compiled = re.compile(pattern)
+    except re.error:
+        return False
+    if compiled.flags & re.MULTILINE:
+        return compiled.search(head) is not None
+    return compiled.match(head) is not None
 
 
 def _xml_root(head: str) -> str | None:
@@ -207,8 +259,8 @@ def _xml_root(head: str) -> str | None:
     return element.group(1).rsplit(":", 1)[-1]
 
 
-def _hex_preview(path: Path, limit: int = 64) -> str:
-    """Return the first ``limit`` bytes of a file as space-separated hexadecimal.
+def _hex_preview(path: Path) -> str:
+    """Return the first :data:`_HEX_BYTES` bytes of a file as space-separated hexadecimal.
 
     The failure path reads the raw bytes separately from the decoded head, so a binary
     file and a text file in the wrong encoding cannot be mistaken for one another.
@@ -217,8 +269,6 @@ def _hex_preview(path: Path, limit: int = 64) -> str:
     ----------
     path : pathlib.Path
         The file whose head is shown.
-    limit : int, optional
-        How many bytes to include. Defaults to 64.
 
     Returns
     -------
@@ -226,4 +276,4 @@ def _hex_preview(path: Path, limit: int = 64) -> str:
         Two-digit lowercase hex groups separated by spaces; empty for an empty file.
     """
     with path.open("rb") as handle:
-        return handle.read(limit).hex(" ")
+        return handle.read(_HEX_BYTES).hex(" ")

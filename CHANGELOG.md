@@ -3,6 +3,26 @@
 All notable changes to `pyrefman` and its plugins. The core and the plugins version
 separately, so one entry per package.
 
+## pyrefman 0.1.0a9 — unreleased
+
+**Added**
+
+- Signature detection: when several importers claim one suffix, an importer's optional
+  `signatures` — a literal prefix, an anchored regex or an XML root element name — decide
+  which one reads the file (ADR-0008). Ranking is XML root, then longer prefix, then regex,
+  then `priority` and name; the runner-up is noted in the import report.
+- `sniff(head)` as the last-resort detection capability, asked only after every signature
+  failed. A heuristic that raises becomes a report line instead of failing the import.
+- `import_from(path, fmt=...)` names the importer explicitly and skips detection entirely.
+- A shared head decoder, so one signature matches a UTF-16 export and its UTF-8 twin.
+
+**Changed**
+
+- An empty file under a contested suffix is skipped with a note instead of raising a
+  selection error, so a bulk import continues.
+- A plugin's malformed regex is a non-match, never an import failure, and `(?m)` anchors `^`
+  at line starts as documented.
+
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 
 **Added**

@@ -11,28 +11,24 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from support import paper
+from support import StubImporter, paper
 
 from pyrefman.core.selection import Signature, choose
-
-
-class StubImporter:
-    """An importer that declares only what selection reads: name, suffix, signatures."""
-
-    def __init__(self, name: str, suffix: str, *signatures: Signature) -> None:
-        self.name = name
-        self.extensions = (suffix,)
-        self.signatures = signatures
-
-    def load(self, path: Path) -> tuple[list[object], list[str]]:
-        return [], []
 
 
 def xml_claimants() -> list[StubImporter]:
     """Two importers that both claim ``.xml`` but neither matches ``<ris>``."""
     return [
-        StubImporter("mods", ".xml", Signature(kind="xml-root", value="mods")),
-        StubImporter("endnote", ".xml", Signature(kind="xml-root", value="endnote")),
+        StubImporter(
+            name="mods",
+            extensions=(".xml",),
+            signatures=(Signature(kind="xml-root", value="mods"),),
+        ),
+        StubImporter(
+            name="endnote",
+            extensions=(".xml",),
+            signatures=(Signature(kind="xml-root", value="endnote"),),
+        ),
     ]
 
 
@@ -82,7 +78,11 @@ def test_an_unrecognised_file_points_at_the_explicit_fmt_argument(tmp_path: Path
 
 
 def test_an_unclaimed_suffix_lists_the_known_extensions(tmp_path: Path) -> None:
-    bibtex = StubImporter("bibtex", ".bib", Signature(kind="prefix", value="@article"))
+    bibtex = StubImporter(
+        name="bibtex",
+        extensions=(".bib",),
+        signatures=(Signature(kind="prefix", value="@article"),),
+    )
 
     message = refusal([bibtex], tmp_path / "refs.ris")
 
@@ -96,7 +96,11 @@ def test_an_unclaimed_suffix_does_not_read_the_file(
         raise AssertionError("the unclaimed-suffix path must not read the file")
 
     monkeypatch.setattr(Path, "open", refuse)
-    bibtex = StubImporter("bibtex", ".bib", Signature(kind="prefix", value="@article"))
+    bibtex = StubImporter(
+        name="bibtex",
+        extensions=(".bib",),
+        signatures=(Signature(kind="prefix", value="@article"),),
+    )
 
     message = refusal([bibtex], tmp_path / "refs.ris")
 
