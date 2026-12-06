@@ -126,7 +126,7 @@ implementations are read together.
      - Implements
    * - :class:`pyrefman_bibtex.BibTeXImporter`
      - ``pyrefman-bibtex``
-     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.bib``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.bib`` (BibTeX and BibLaTeX)
    * - :class:`pyrefman_bibtex.BibTeXExporter`
      - ``pyrefman-bibtex``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``bibtex``
