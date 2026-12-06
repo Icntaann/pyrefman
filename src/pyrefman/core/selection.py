@@ -61,8 +61,9 @@ class Selection:
     importer : Importer
         The plugin that will read the file.
     warnings : tuple of str
-        Notes for the import report, such as the runner-up when two importers matched.
-        Empty when the choice was uncontested.
+        Notes for the import report, such as the runner-up when two importers matched or a
+        heuristic that raised. Empty when the choice was uncontested and every heuristic
+        answered.
     """
 
     importer: Importer
@@ -73,8 +74,8 @@ def choose(importers: Sequence[Importer], path: Path) -> Selection:
     """Choose the importer that reads one file.
 
     A suffix narrows the field. Exactly one claimant is taken without opening the file; a
-    contested suffix reads at most :data:`pyrefman.core.encoding.HEAD_BYTES` and ranks the
-    declared signatures.
+    contested suffix reads at most :data:`pyrefman.core.encoding.HEAD_BYTES`, ranks the
+    declared signatures and, only when none matched, asks the claimants' heuristics.
 
     Parameters
     ----------
@@ -86,14 +87,16 @@ def choose(importers: Sequence[Importer], path: Path) -> Selection:
     Returns
     -------
     Selection
-        The winner and any note worth reporting.
+        The winner and any note worth reporting, such as a runner-up or a heuristic that
+        raised.
 
     Raises
     ------
     ValueError
         If no importer claims the suffix (the message lists the known extensions, and the
-        file is not opened), or if none of the claimants' signatures matches (the message
-        names them, shows the first bytes in hex and points at the ``fmt=`` argument).
+        file is not opened), or if neither a signature nor a heuristic recognises the file
+        (the message names the candidates, shows the first bytes in hex and points at the
+        ``fmt=`` argument).
     """
     source = Path(path)
     suffix = source.suffix.lower()
@@ -113,7 +116,10 @@ def choose(importers: Sequence[Importer], path: Path) -> Selection:
         return Selection(importer=candidates[0])
 
     head = read_head(source)
+    notes: list[str] = []
     matches = _ranked(candidates, head)
+    if not matches:
+        matches, notes = _sniffed(candidates, head, source)
     if not matches:
         names = ", ".join(importer.name for importer in candidates)
         preview = _hex_preview(source)
@@ -122,10 +128,29 @@ def choose(importers: Sequence[Importer], path: Path) -> Selection:
             f"first bytes (hex): {preview}; pass fmt=<importer> to choose one"
         )
 
-    warnings: tuple[str, ...] = ()
     if len(matches) > 1:
-        warnings = (f"{source.name}: also matched by {matches[1].name}",)
-    return Selection(importer=matches[0], warnings=warnings)
+        notes.append(f"{source.name}: also matched by {matches[1].name}")
+    return Selection(importer=matches[0], warnings=tuple(notes))
+
+
+def _sniffed(
+    candidates: Sequence[Importer], head: str, source: Path
+) -> tuple[list[Importer], list[str]]:
+    matched: list[Importer] = []
+    notes: list[str] = []
+    for importer in candidates:
+        sniff = getattr(importer, "sniff", None)
+        if not callable(sniff):
+            continue
+        try:
+            verdict = sniff(head)
+        except Exception as error:  # noqa: BLE001 - plugin code must not fail an import
+            notes.append(f"{source.name}: {importer.name} sniff failed: {error}")
+            continue
+        if verdict:
+            matched.append(importer)
+    matched.sort(key=_precedence)
+    return matched, notes
 
 
 def _ranked(candidates: Sequence[Importer], head: str) -> list[Importer]:
@@ -151,8 +176,11 @@ def _best_rank(importer: Importer, head: str) -> tuple[int, int, int, str] | Non
 
 def _rank(importer: Importer, signature: Signature) -> tuple[int, int, int, str]:
     length = -len(signature.value) if signature.kind == "prefix" else 0
-    priority = int(getattr(importer, "priority", 0))
-    return (_KIND_ORDER[signature.kind], length, priority, importer.name)
+    return (_KIND_ORDER[signature.kind], length, *_precedence(importer))
+
+
+def _precedence(importer: Importer) -> tuple[int, str]:
+    return (int(getattr(importer, "priority", 0)), importer.name)
 
 
 def _matches(signature: Signature, head: str) -> bool:
