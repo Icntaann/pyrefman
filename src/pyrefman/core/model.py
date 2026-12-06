@@ -21,7 +21,25 @@ KEY_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
 
 
 def validate_key(key: str) -> str:
-    """Reject a citation key that could escape the library as a path."""
+    """Check that a citation key can safely name a file.
+
+    Parameters
+    ----------
+    key : str
+        The key a caller wants to use, typically family name plus year.
+
+    Returns
+    -------
+    str
+        The key, unchanged, so the call can sit inside an expression.
+
+    Raises
+    ------
+    ValueError
+        If the key is empty, starts with punctuation, or holds anything but letters,
+        digits, ``.``, ``:``, ``-`` and ``_``. Such a key could leave the library
+        through a path separator or a ``..``.
+    """
     if not KEY_PATTERN.match(key):
         raise ValueError(
             f"invalid citation key {key!r}: letters, digits, '.', ':', '-' and '_' only"
@@ -30,6 +48,13 @@ def validate_key(key: str) -> str:
 
 
 def now() -> str:
+    """The current time as an ISO 8601 timestamp in UTC.
+
+    Returns
+    -------
+    str
+        Seconds precision, so two writes within one second compare equal.
+    """
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
@@ -37,9 +62,25 @@ def now() -> str:
 class Attachment:
     """A file belonging to a reference. Not the reference itself.
 
-    ``managed`` says whether the library copied the file into itself. Only a managed file
-    may be moved by ``organize()`` or removed by ``delete()``; an unmanaged one is somebody
-    else's file that the record merely points at.
+    ``managed`` says whether the library copied the file into itself. Only a managed
+    file may be moved by ``organize()`` or removed by ``delete()``; an unmanaged one is
+    somebody else's file that the record merely points at.
+
+    Attributes
+    ----------
+    path : str
+        Location as stored in the record: relative to the library root for a managed
+        file, otherwise whatever the caller gave.
+    sha256 : str
+        Hex digest of the bytes, taken when the file was attached. This, not the path,
+        decides whether two attachments are the same file.
+    added : str
+        Timestamp of the attach, as :func:`now` writes it.
+    source : str
+        Where the file came from: ``"manual"`` for a caller, else the name of the
+        importer that found it.
+    managed : bool
+        Whether the library owns the copy and may move or delete it.
     """
 
     path: str
@@ -55,6 +96,16 @@ class Attachment:
         A record shared with another tool may carry fields we do not know, or lack one
         we expect. Refusing it would cost the whole reference; filling in a blank costs
         an incomplete attachment.
+
+        Parameters
+        ----------
+        document : dict
+            One entry of the stored ``attachments`` list.
+
+        Returns
+        -------
+        Attachment
+            Every known key read, unknown ones dropped, missing ones defaulted.
         """
         return cls(
             path=str(document.get("path", "")),
@@ -71,6 +122,34 @@ class Reference:
 
     ``id`` is the identity and never changes. ``citation_key`` is the human-readable
     alias and may change later, which is why they are separate fields.
+
+    Attributes
+    ----------
+    id : str
+        The identity. Minted by :meth:`create`, carried through merges, never shown to
+        a reader.
+    type : str
+        The CSL item type, such as ``"article-journal"``. Deliberately unchecked
+        against a list: CSL grows, and a record from another tool may use a type we do
+        not know.
+    citation_key : str
+        The readable handle. Must satisfy :func:`validate_key`.
+    fields : dict
+        CSL fields, spelled as CSL spells them. Everything that is not a field lives
+        beside this dict, not in it.
+    aliases : list of str
+        Keys this reference used to answer to. A lookup tries the key, then the aliases.
+    attachments : list of Attachment
+        Files that belong to the work.
+    provenance : dict
+        Per field, where the value came from and when, so a merge can prefer a better
+        source and a reader can see why a value is what it is.
+    foreign_custom : dict
+        Everything other tools left under ``custom`` that is not ours. Kept so a
+        rewrite stays lossless for records shared with other applications.
+    refman_extra : dict
+        Our own extra slots under ``custom.refman`` — identifiers CSL has no field for,
+        and whatever a resolver wants remembered. Model-owned keys always win.
     """
 
     id: str
@@ -80,11 +159,7 @@ class Reference:
     aliases: list[str] = field(default_factory=list)
     attachments: list[Attachment] = field(default_factory=list)
     provenance: dict[str, dict[str, str]] = field(default_factory=dict)
-    #: Everything other tools left under ``custom`` that is not ours. Kept so a
-    #: rewrite stays lossless for records shared with other applications.
     foreign_custom: dict[str, Any] = field(default_factory=dict)
-    #: Our own extra slots under ``custom.refman`` — identifiers CSL has no field for, and
-    #: whatever a resolver wants remembered. Model-owned keys always win over these.
     refman_extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
@@ -97,6 +172,29 @@ class Reference:
         source: str = "manual",
         field_sources: dict[str, str] | None = None,
     ) -> Reference:
+        """Mint a new reference.
+
+        Parameters
+        ----------
+        type : str
+            CSL item type.
+        citation_key : str
+            The key to start with. Uniqueness is the caller's business: the library
+            adjusts the key before it writes.
+        fields : dict
+            CSL fields. Reserved names are dropped rather than raised about, because an
+            importer may hand over everything it read.
+        source : str, default: "manual"
+            Recorded as the provenance of every accepted field.
+        field_sources : dict, optional
+            Per field overrides of ``source``, for an importer that read each field
+            somewhere else.
+
+        Returns
+        -------
+        Reference
+            With a fresh :attr:`id` and a provenance entry per field.
+        """
         accepted = {name: value for name, value in fields.items() if name not in RESERVED}
         reference = cls(id=str(uuid.uuid4()), type=type, citation_key=citation_key, fields=accepted)
         overrides = field_sources or {}
@@ -105,7 +203,14 @@ class Reference:
         return reference
 
     def identifiers(self) -> list[tuple[str, str]]:
-        """Every identifier this reference carries, CSL fields and our extras alike."""
+        """Every identifier this reference carries, CSL fields and our extras alike.
+
+        Returns
+        -------
+        list of tuple of (str, str)
+            Scheme and value, lowercased. Empty values are left out, so every pair is
+            worth comparing.
+        """
         found: list[tuple[str, str]] = []
         for name in ("DOI", "ISBN", "arXiv"):
             value = self.fields.get(name)
@@ -120,7 +225,13 @@ class Reference:
 
     # --- keys ----------------------------------------------------------------
     def all_keys(self) -> list[str]:
-        """The current citation key followed by every alias."""
+        """The current citation key followed by every alias.
+
+        Returns
+        -------
+        list of str
+            In lookup order, not checked for duplicates.
+        """
         return [self.citation_key, *self.aliases]
 
     def with_key(self, new_key: str) -> Reference:
@@ -129,6 +240,22 @@ class Reference:
         Returns a new object rather than mutating: the caller can write the record
         before the index learns about it, so a failed write leaves the index stale
         instead of the data.
+
+        Parameters
+        ----------
+        new_key : str
+            The key to carry from now on.
+
+        Returns
+        -------
+        Reference
+            A copy. The previous key becomes an alias, and ``new_key`` is removed from
+            the aliases so it cannot answer twice.
+
+        Raises
+        ------
+        ValueError
+            If ``new_key`` is not a valid citation key.
         """
         validate_key(new_key)
         if new_key == self.citation_key:
@@ -140,6 +267,16 @@ class Reference:
 
     # --- CSL serialisation ---------------------------------------------------
     def to_csl(self) -> dict[str, Any]:
+        """Write the reference as a CSL-JSON item.
+
+        Returns
+        -------
+        dict
+            The fields, then the identity, then ``custom``. The order matters:
+            identity comes last among the flat keys so no field can shadow it, and the
+            model's own ``custom.refman`` block comes last inside ``custom`` so a
+            plugin cannot forge it.
+        """
         document: dict[str, Any] = dict(self.fields)
         # Written last, so a field of the same name can never shadow the identity.
         document["id"] = self.id
@@ -161,6 +298,25 @@ class Reference:
 
     @classmethod
     def from_csl(cls, document: dict[str, Any]) -> Reference:
+        """Read a CSL-JSON item back into a reference.
+
+        Parameters
+        ----------
+        document : dict
+            One item, as :meth:`to_csl` writes it or as another tool wrote it.
+
+        Returns
+        -------
+        Reference
+            Keys this model does not know stay as fields, unknown ``custom`` keys are
+            kept for a lossless rewrite, and anything missing is defaulted rather than
+            refused.
+
+        Raises
+        ------
+        KeyError
+            If the document carries no ``id``: without identity it cannot be stored.
+        """
         custom = dict(document.get("custom") or {})
         ours = dict(custom.pop("refman", {}))
         extra = {name: value for name, value in ours.items() if name not in MODEL_OWNED}
@@ -181,15 +337,38 @@ class Reference:
     # --- convenience ---------------------------------------------------------
     @property
     def title(self) -> str:
+        """The title, or an empty string when the record has none.
+
+        Returns
+        -------
+        str
+            The raw title as stored. Never ``None``, so callers need no guard.
+        """
         return str(self.fields.get("title", ""))
 
     @property
     def year(self) -> str:
+        """The year of ``issued``, or an empty string when it is missing or open-ended.
+
+        Returns
+        -------
+        str
+            The first date part as text, so a year range or a partial date still
+            yields the year the record claims.
+        """
         parts = (self.fields.get("issued") or {}).get("date-parts") or [[]]
         first = parts[0][0] if parts and parts[0] else None
         return str(first) if first else ""
 
     def authors(self) -> list[str]:
+        """The author family names, in the order the record lists them.
+
+        Returns
+        -------
+        list of str
+            One name per author. A corporate author contributes its ``literal``; an
+            entry with neither family nor literal is dropped rather than shown blank.
+        """
         names = []
         for name in self.fields.get("author") or []:
             if isinstance(name, dict):
@@ -197,7 +376,19 @@ class Reference:
         return [name for name in names if name]
 
     def matches(self, query: str) -> bool:
-        """Whether the query occurs in the title, a key or an author name."""
+        """Whether a search term occurs in this reference.
+
+        Parameters
+        ----------
+        query : str
+            Case-insensitive substring, matched against the title, every key and every
+            author name. Not a word search: a fragment is enough.
+
+        Returns
+        -------
+        bool
+            ``True`` on the first hit.
+        """
         needle = query.lower()
         return (
             needle in self.title.lower()

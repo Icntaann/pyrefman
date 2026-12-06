@@ -100,40 +100,101 @@ class Repository(Protocol):
     The core never assumes a file layout: everything to do with storage goes through
     this port. A question a repository cannot answer yields ``None`` or an empty
     collection rather than an exception.
+
+    Notes
+    -----
+    A repository is the only thing that knows where bytes live. The core never turns a
+    reference into a path, so a database-backed or remote store fits behind the same
+    interface.
     """
 
     def save(self, reference: Reference) -> None:
-        """Store a reference, replacing what is stored under the same identity."""
+        """Store a reference, replacing what is stored under the same identity.
+
+        Parameters
+        ----------
+        reference : Reference
+            The record to write. The whole record is written, not a patch.
+        """
 
         ...
 
     def all(self) -> list[Reference]:
-        """Return every stored reference."""
+        """Return every stored reference.
+
+        Returns
+        -------
+        list of Reference
+            In no particular order. A record that cannot be read is reported by
+            :meth:`reconcile`, not raised here.
+        """
 
         ...
 
     def get(self, reference_id: str) -> Reference | None:
-        """Return one reference by identity, or ``None`` if there is none."""
+        """Return one reference by identity.
+
+        Parameters
+        ----------
+        reference_id : str
+            The identity, as :attr:`Reference.id` holds it.
+
+        Returns
+        -------
+        Reference or None
+            ``None`` when no record carries that identity.
+        """
 
         ...
 
     def delete(self, reference: Reference) -> None:
-        """Remove a reference. Removing what is not stored is not an error."""
+        """Remove a reference.
+
+        Parameters
+        ----------
+        reference : Reference
+            The record to remove. Removing what was never stored is not an error, so a
+            caller can delete twice without checking first.
+        """
 
         ...
 
     def find_by_key(self, key: str) -> Reference | None:
-        """Return the reference a citation key or alias names, or ``None``."""
+        """Return the reference a citation key or alias names.
+
+        Parameters
+        ----------
+        key : str
+            A current key or an alias.
+
+        Returns
+        -------
+        Reference or None
+            ``None`` when no reference answers to that key.
+        """
 
         ...
 
     def keys(self) -> set[str]:
-        """Return every key and alias in use, so a new key can avoid them."""
+        """Return every key and alias in use.
+
+        Returns
+        -------
+        set of str
+            So a new key can be derived without colliding.
+        """
 
         ...
 
     def reconcile(self) -> ReconcileReport:
-        """Report where the stored records and this repository disagree."""
+        """Report where the stored records and this repository disagree.
+
+        Returns
+        -------
+        ReconcileReport
+            What is missing, changed, adopted or orphaned. Nothing is deleted on the
+            strength of it.
+        """
 
         ...
 
@@ -144,6 +205,11 @@ class Organizer(Protocol):
 
     Kept apart from ``Repository`` on purpose: a remote or database-backed
     repository has no paths to hand out, so it simply does not implement this.
+
+    Notes
+    -----
+    An adapter that can move its records implements this on top of ``Repository``; the
+    core asks for it with ``isinstance`` and does nothing when it is absent.
     """
 
     def organize(self, reference: Reference) -> tuple[Path, Path] | None:
@@ -171,6 +237,11 @@ class AttachmentLayout(Protocol):
 
     Separate from ``Layout`` so an existing layout implementation keeps working: a
     layout that does not place attachments simply does not implement this.
+
+    Notes
+    -----
+    The core checks for this port before asking it for a name, so a layout written
+    against the older contract stays usable as it is.
     """
 
     def attachment_for(self, reference: Reference, source: Path) -> Path:
@@ -207,11 +278,33 @@ class Layout(Protocol):
     root: Path
 
     def directory_for(self, reference: Reference) -> Path:
-        """Return the directory that belongs to one record."""
+        """Return the directory that belongs to one record.
+
+        Parameters
+        ----------
+        reference : Reference
+            The record to place.
+
+        Returns
+        -------
+        pathlib.Path
+            Beneath :attr:`root`. The directory need not exist yet.
+        """
 
         ...
 
     def record_for(self, reference: Reference) -> Path:
-        """Return the file that holds one record."""
+        """Return the file that holds one record.
+
+        Parameters
+        ----------
+        reference : Reference
+            The record to place.
+
+        Returns
+        -------
+        pathlib.Path
+            Inside :meth:`directory_for`, so a record and its files stay together.
+        """
 
         ...

@@ -13,6 +13,17 @@ def author_year(reference: Reference) -> str:
 
     The shape follows the usual convention: one name, two names joined, three or more
     collapsed — the reader needs a handle, not a list.
+
+    Parameters
+    ----------
+    reference : Reference
+        The work to cite.
+
+    Returns
+    -------
+    str
+        Name and year. Without authors the title stands in, and without a year ``n.d.``;
+        a citation is never left blank.
     """
     families = reference.authors()
     if not families:
@@ -27,11 +38,44 @@ def author_year(reference: Reference) -> str:
 
 
 def numeric(position: int) -> str:
-    """``[3]`` — the reference's place in the library's key order."""
+    """``[3]`` — the reference's place in the library's key order.
+
+    Parameters
+    ----------
+    position : int
+        One-based place in the key order, as :meth:`ReferenceManager.cite` counts it.
+
+    Returns
+    -------
+    str
+        The marker, in brackets.
+    """
     return f"[{position}]"
 
 
 def render(reference: Reference, style: str, position: int) -> str:
+    """Cite a reference in one of the styles the core knows.
+
+    Parameters
+    ----------
+    reference : Reference
+        The work to cite.
+    style : str
+        One of :data:`STYLES`.
+    position : int
+        One-based place in the key order. Only the numeric style reads it.
+
+    Returns
+    -------
+    str
+        The in-text marker.
+
+    Raises
+    ------
+    ValueError
+        If the style is not one of :data:`STYLES`. Named in the message, because a
+        typo should say what is allowed.
+    """
     if style == "author-year":
         return author_year(reference)
     if style == "numeric":

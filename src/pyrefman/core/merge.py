@@ -29,8 +29,22 @@ UNKNOWN_SOURCE = 9
 class FieldDecision:
     """What happened to one field during a merge.
 
-    Both values are kept: a conflict the reader cannot reconstruct is no better than
-    a silently dropped one.
+    Both values are kept: a conflict the reader cannot reconstruct is no better than a
+    silently dropped one.
+
+    Attributes
+    ----------
+    name : str
+        The CSL field.
+    outcome : str
+        ``"added"`` when only the folded reference had it, ``"replaced"`` when the
+        folded value won, ``"kept"`` when the surviving record's value won.
+    source : str
+        Where the value that ended up in the record came from.
+    value : Any
+        That value.
+    rejected : Any
+        The value that lost, when there was a conflict.
     """
 
     name: str
@@ -42,7 +56,23 @@ class FieldDecision:
 
 @dataclass
 class MergeReport:
-    """The account of a merge: which reference survived, and what was decided."""
+    """The account of a merge: which reference survived, and what was decided.
+
+    Attributes
+    ----------
+    kept_id : str
+        Identity of the reference that survived.
+    folded_id : str
+        Identity of the reference that was folded into it. That identity is gone.
+    fields : list of FieldDecision
+        One entry per field the fold touched: added, replaced or kept.
+    attachments_added : int
+        How many files the folded reference brought that were not already there.
+    aliases_added : list of str
+        Keys of the folded reference that are now aliases of the survivor.
+    aliases_dropped : list of str
+        Aliases the folded reference brought that another reference already owns.
+    """
 
     kept_id: str
     folded_id: str
@@ -54,7 +84,13 @@ class MergeReport:
 
     @property
     def conflicts(self) -> list[FieldDecision]:
-        """Decisions where the two sources disagreed, whichever value won."""
+        """The decisions where the two sources disagreed, whichever value won.
+
+        Returns
+        -------
+        list of FieldDecision
+            Every ``replaced`` and ``kept`` entry, but not plain additions.
+        """
         return [decision for decision in self.fields if decision.outcome in {"replaced", "kept"}]
 
 
@@ -85,6 +121,28 @@ def merge(keep: Reference, other: Reference) -> tuple[Reference, MergeReport]:
     before the index replaces its object, so a failed write leaves the index stale
     instead of the data. Precedence is decided per field, not per reference — a PDF may
     lose the title and win the page range.
+
+    Parameters
+    ----------
+    keep : Reference
+        The record that survives. Its identity, key and aliases are the starting point.
+    other : Reference
+        The record that is folded in. It is not modified.
+
+    Returns
+    -------
+    merged : Reference
+        A new record carrying both sets of fields, the union of both sets of files, the
+        surviving key plus the folded one as an alias, and the provenance of whichever
+        value won each field.
+    report : MergeReport
+        What was decided, so a caller can show the user what a fold changed.
+
+    Notes
+    -----
+    Precedence comes from :data:`PRECEDENCE`, read through the provenance scheme: a
+    resolver ranks by the scheme it answered for, so a plugin called ``crossref`` ranks
+    like a DOI, not like a stranger.
     """
     merged = replace(
         keep,

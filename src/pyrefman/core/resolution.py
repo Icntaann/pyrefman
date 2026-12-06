@@ -17,8 +17,25 @@ SCHEMES = ("doi", "arxiv", "isbn")
 def classify(identifier: str) -> tuple[str, str]:
     """Guess the scheme of an identifier and return ``(scheme, bare_value)``.
 
-    ``doi:10.1234/x``, ``https://doi.org/10.1234/x`` and ``10.1234/x`` all mean the
-    same thing; a resolver only ever sees the bare value.
+    ``doi:10.1234/x``, ``https://doi.org/10.1234/x`` and ``10.1234/x`` all mean the same
+    thing; a resolver only ever sees the bare value.
+
+    Parameters
+    ----------
+    identifier : str
+        Whatever the caller typed: prefixed, pasted as a URL, or bare.
+
+    Returns
+    -------
+    scheme : str
+        One of :data:`SCHEMES`, or ``"unknown"`` when nothing recognised the shape.
+    value : str
+        The identifier with its prefix or URL removed.
+
+    Notes
+    -----
+    Reading a prefix is not validating the value: a wrong DOI still resolves to
+    ``"doi"``, and the resolver is the one that reports it as unresolvable.
     """
     value = identifier.strip()
     lowered = value.lower()
@@ -44,7 +61,27 @@ def classify(identifier: str) -> tuple[str, str]:
 
 @dataclass
 class ResolutionReport:
-    """What happened when an identifier was looked up."""
+    """What happened when an identifier was looked up.
+
+    Attributes
+    ----------
+    identifier : str
+        The bare value that was looked up.
+    scheme : str
+        What :func:`classify` decided it was.
+    source : str or None
+        The name of the resolver that answered, for the provenance of the fields.
+    fields : dict
+        The CSL fields it returned. Empty on failure.
+    custom : dict
+        Slots the resolver wants kept besides CSL fields — an arXiv id, for instance,
+        which CSL has no field for. Stored under ``custom.refman``.
+    notes : list of str
+        Anything the resolver returned that could not be honoured, said out loud.
+    error : str or None
+        Why the lookup failed, when it did. A resolver reports failure instead of
+        raising, because an unresolvable identifier is normal.
+    """
 
     identifier: str
     scheme: str
@@ -59,4 +96,12 @@ class ResolutionReport:
 
     @property
     def ok(self) -> bool:
+        """Whether the lookup produced something to store.
+
+        Returns
+        -------
+        bool
+            No error and at least one field. A resolver that answered with an empty
+            dict counts as a failure: there is nothing to write.
+        """
         return self.error is None and bool(self.fields)

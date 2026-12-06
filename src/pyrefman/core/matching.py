@@ -17,6 +17,17 @@ def identifiers_of(fields: dict[str, Any]) -> list[tuple[str, str]]:
     """Every identifier present, normalised — not just the first.
 
     A work with a DOI and an ISBN is still the same work when only one of them matches.
+
+    Parameters
+    ----------
+    fields : dict
+        CSL fields to inspect. Values that are not non-blank strings are ignored, so a
+        half-read record cannot produce a match.
+
+    Returns
+    -------
+    list of tuple of (str, str)
+        Scheme and lowercased value, in :data:`IDENTIFIERS` order.
     """
     found = []
     for name in IDENTIFIERS:
@@ -31,6 +42,16 @@ def normalise_title(title: str) -> str:
 
     Lowercased, transliterated, punctuation dropped, whitespace collapsed — so that
     ``On Widgets`` and ``on widgets.`` are the same work.
+
+    Parameters
+    ----------
+    title : str
+        The title as stored, in any spelling.
+
+    Returns
+    -------
+    str
+        The folded form, safe to compare with ``==``.
     """
     folded = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode()
     folded = _PUNCTUATION.sub(" ", folded.lower())

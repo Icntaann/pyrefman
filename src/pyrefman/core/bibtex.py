@@ -74,7 +74,21 @@ _PEOPLE = re.compile(r"\s+and\s+", re.IGNORECASE)
 
 
 def csl_type(entry_type: str) -> tuple[str, str | None]:
-    """The CSL type for a BibTeX entry type, plus a warning when it had to fall back."""
+    """The CSL type for a BibTeX entry type, plus a warning when it had to fall back.
+
+    Parameters
+    ----------
+    entry_type : str
+        The type as written after the ``@``, in any case.
+
+    Returns
+    -------
+    type : str
+        A CSL item type. ``"article"`` when the BibTeX type is not in
+        :data:`BIBTEX_TO_CSL`, because refusing the entry would cost the whole work.
+    warning : str or None
+        What was guessed, for the import report. ``None`` when the type was known.
+    """
     key = entry_type.lower()
     if key in BIBTEX_TO_CSL:
         return BIBTEX_TO_CSL[key], None
@@ -86,6 +100,18 @@ def people(raw: str) -> list[dict[str, str]]:
 
     A value wrapped in braces is one corporate name: BibTeX itself would read
     ``{Barnes and Noble}`` as a single author, and splitting it would invent two.
+
+    Parameters
+    ----------
+    raw : str
+        The field value as the file wrote it.
+
+    Returns
+    -------
+    list of dict
+        One CSL name per author. ``Family, Given`` becomes ``family`` and ``given``; a
+        name without a comma becomes ``literal``, because guessing which part is the
+        family name would sometimes guess wrong.
     """
     value = raw.strip()
     if value.startswith("{") and value.endswith("}"):
@@ -109,6 +135,24 @@ def to_csl(fields: dict[str, str], entry_type: str) -> tuple[str, dict[str, Any]
 
     Field names arrive in whatever case the file used; BibTeX treats them as
     case-insensitive, so we do too.
+
+    Parameters
+    ----------
+    fields : dict
+        The entry's fields as the parser read them.
+    entry_type : str
+        The type after the ``@``, used to pick the CSL type.
+
+    Returns
+    -------
+    type : str
+        The CSL item type.
+    fields : dict
+        CSL fields. Mapped names are renamed, ``author`` and ``editor`` become name
+        objects, and ``year`` becomes ``issued``. Fields with no CSL counterpart are
+        dropped rather than renamed to something invented.
+    warnings : list of str
+        What was guessed, empty when nothing was.
     """
     csl, warning = csl_type(entry_type)
     warnings = [warning] if warning else []

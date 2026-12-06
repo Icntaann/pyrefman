@@ -7,15 +7,45 @@ from typing import Any
 
 
 class PatternError(ValueError):
-    """A pattern that cannot produce a name."""
+    """A pattern that cannot produce a name.
+
+    Raised at the site that renders the pattern, naming the field that was missing or
+    the argument the callable refused. A pattern that silently produced a wrong name
+    would be found much later, in a directory listing.
+
+    Notes
+    -----
+    Subclasses :class:`ValueError`, so a caller that catches ``ValueError`` around a
+    user-supplied name still works.
+    """
 
 
 def render(pattern: str | Callable[..., str], /, **fields: Any) -> str:
     """Resolve a pattern with the fields a site has to offer.
 
-    A format string is rendered against exactly those fields — never against the caller's
-    namespace — so a template cannot reach attributes it was not given. A callable is
-    called with the same fields as keywords.
+    A format string is rendered against exactly those fields — never against the
+    caller's namespace — so a template cannot reach attributes it was not given. A
+    callable is called with the same fields as keywords.
+
+    Parameters
+    ----------
+    pattern : str or callable
+        A format string such as ``"{key}/{year}"``, or a callable taking the same
+        fields as keyword arguments. Positional-only: the field names are the keyword
+        arguments, so one of them may legitimately be called ``pattern``.
+    **fields : Any
+        What the site can offer, by the names the pattern uses.
+
+    Returns
+    -------
+    str
+        The rendered name.
+
+    Raises
+    ------
+    PatternError
+        If the pattern uses a field that was not passed, is malformed, or the callable
+        does not accept the fields it was given.
     """
     if callable(pattern):
         try:
