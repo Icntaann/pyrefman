@@ -64,7 +64,6 @@ def test_an_unmanaged_attachment_is_never_moved(tmp_path: Path) -> None:
     external = tmp_path / "external.pdf"
     external.write_bytes(b"not copied by the library")
 
-
     from pyrefman.core.model import Attachment
 
     reference.attachments.append(

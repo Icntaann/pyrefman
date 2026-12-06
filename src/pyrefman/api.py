@@ -498,11 +498,16 @@ class ReferenceManager:
                         report.unknown.append(entry)
         return report
 
-    def import_from(self, path: str | Path) -> ImportReport:
+    def import_from(self, path: str | Path, *, enrich: bool = True) -> ImportReport:
         """Read a file through the importer that claims its extension.
 
         An entry that duplicates a reference already in the library folds into it, so
-        importing the same file twice adds nothing the second time.
+        importing the same file twice adds nothing the second time. A file whose bytes are
+        already attached resolves to that reference.
+
+        With ``enrich`` a DOI found in the imported fields is looked up through the resolver
+        stage and merged in; ``enrich=False`` keeps what the file itself said. The importer
+        never reaches the network — this does, which is why it can be switched off.
         """
         source = Path(path)
         importer = next(
@@ -519,11 +524,24 @@ class ReferenceManager:
         entries, warnings = importer.load(source)
         report = ImportReport(source=source, warnings=list(warnings))
 
+        if not entries:
+            report.skipped.append(str(source))
+            return report
+
+        attached = self._attached_reference(source)
+        if attached is not None:
+            report.merged.append(attached.id)
+            report.warnings.append(f"{source.name} is already attached to {attached.citation_key}")
+            return report
+
         for entry in entries:
             report.warnings.extend(entry.warnings)
             try:
                 reference = self.add(
-                    entry.fields, type=entry.type, key=entry.key, source=importer.name
+                    entry.fields,
+                    type=entry.type,
+                    key=entry.key,
+                    source=entry.source or importer.name,
                 )
             except ValueError as error:
                 # A key that cannot be a directory name costs the key, not the entry.
@@ -537,7 +555,26 @@ class ReferenceManager:
             else:
                 report.added.append(reference.id)
 
+            doi = reference.fields.get("DOI")
+            if enrich and isinstance(doi, str) and doi.strip():
+                resolved = self.add(identifier=doi, type=reference.type)
+                if resolved is not None and resolved.id == reference.id:
+                    report.warnings.extend(
+                        self.last_resolution.notes if self.last_resolution else []
+                    )
+
         return report
+
+    def _attached_reference(self, path: Path) -> Reference | None:
+        """The reference whose attachment already holds these bytes, if any."""
+        try:
+            digest = _file_digest(path)
+        except OSError:
+            return None
+        for reference in self.repository.all():
+            if any(attachment.sha256 == digest for attachment in reference.attachments):
+                return reference
+        return None
 
     def export_to(self, path: str | Path, fmt: str = "bibtex") -> Path:
         """Write the whole library in one format."""

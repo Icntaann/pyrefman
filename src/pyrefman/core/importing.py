@@ -15,6 +15,9 @@ class ImportedEntry:
     type: str
     fields: dict[str, Any]
     warnings: tuple[str, ...] = ()
+    #: Where the values came from, when an importer knows better than its own name —
+    #: ``pdf-xmp`` and ``pdf-docinfo`` are different sources with different trust.
+    source: str = ""
 
 
 @dataclass
@@ -24,6 +27,8 @@ class ImportReport:
     source: Path
     added: list[str] = field(default_factory=list)
     merged: list[str] = field(default_factory=list)
+    #: Files that carried nothing usable, with the reason in ``warnings``.
+    skipped: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
     @property

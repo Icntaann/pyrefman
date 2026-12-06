@@ -4,7 +4,7 @@
 # swept it into a commit; this is the deterministic guard against that class.
 set -eu
 
-allowed='^(src/|tests/|pyrefman-crossref/|pyrefman-arxiv/|docs/|\.github/|\.githooks/|AGENTS\.md$|CODING_STANDARDS\.md$|CHANGELOG\.md$|GLOSSARY\.md$|README\.md$|pyproject\.toml$|\.gitignore$|LICENSE)'
+allowed='^(src/|tests/|pyrefman-crossref/|pyrefman-arxiv/|pyrefman-pdf/|docs/|\.github/|\.githooks/|AGENTS\.md$|CODING_STANDARDS\.md$|CHANGELOG\.md$|GLOSSARY\.md$|README\.md$|pyproject\.toml$|\.gitignore$|LICENSE)'
 
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
 [ -z "$staged" ] && exit 0
