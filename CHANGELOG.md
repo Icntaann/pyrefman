@@ -15,6 +15,9 @@ separately, so one entry per package.
   failed. A heuristic that raises becomes a report line instead of failing the import.
 - `import_from(path, fmt=...)` names the importer explicitly and skips detection entirely.
 - A shared head decoder, so one signature matches a UTF-16 export and its UTF-8 twin.
+- A whole-file reader, `pyrefman.core.encoding.read_text`: an importer decodes UTF-8, a
+  byte-order mark, UTF-16 with or without one and Windows-1252 with a single policy, and
+  bad bytes never raise. `pyrefman-bibtex` reads through it.
 
 **Changed**
 
@@ -22,6 +25,15 @@ separately, so one entry per package.
   selection error, so a bulk import continues.
 - A plugin's malformed regex is a non-match, never an import failure, and `(?m)` anchors `^`
   at line starts as documented.
+
+## pyrefman-bibtex 0.1.0a2 — unreleased
+
+**Changed**
+
+- Reads a file through `pyrefman.core.encoding.read_text` instead of carrying its own
+  encoding guess, so BibTeX decodes UTF-8, a byte-order mark, UTF-16 and Windows-1252 the
+  same way every other importer does. The behaviour is unchanged.
+- Needs `pyrefman` 0.1.0a9, the first release with that reader.
 
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 
