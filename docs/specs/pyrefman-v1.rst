@@ -215,6 +215,15 @@ the same pattern rule as every other name (ADR-0005): inside the record’s dire
 at; an ``Attachment`` remembers whether the library manages the file or merely references one
 outside it, and only managed files are moved by ``organize()`` and removed by ``delete()``.
 
+**Detection is a signature.** A suffix can be claimed by several importers, so the file
+decides: an importer declares ``signatures`` — a literal ``prefix``, an anchored ``regex`` or
+an ``xml-root`` element name — and the library reads at most 8 KiB of decoded head and picks
+the claimant whose signature matches (ADR-0008). Ranking: an XML root beats a literal prefix,
+a longer prefix a shorter one, both beat a regex; ties fall to ``priority`` (lower wins) and
+then to the importer's name. A second match is noted in the import report. A unique extension
+selects without reading the file at all, and an importer that declares no signature keeps
+working as before.
+
 Enrichment is on by default: ``import_from(path, enrich=True)`` resolves an identifier found in
 the imported fields before the record settles; ``enrich=False`` turns it off. Importers
 themselves read local files — the network belongs to Resolvers.

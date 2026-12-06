@@ -26,6 +26,21 @@ class Importer(Protocol):
         names a source per field.
     extensions : tuple of str
         Suffixes this importer answers for, such as ``(".pdf",)``.
+
+    Notes
+    -----
+    An importer may also declare how its format is recognised. These are optional
+    capabilities, read structurally and never required by this port:
+
+    ``signatures``
+        A tuple of :class:`Signature <pyrefman.core.selection.Signature>` values: a
+        literal prefix, an anchored regex or an XML root element name.
+    ``priority``
+        An integer tie-breaker among equally specific signatures; lower wins. Absent
+        means ``0``.
+
+    An importer that declares neither keeps working: a unique extension selects it
+    without the file being opened.
     """
 
     name: str

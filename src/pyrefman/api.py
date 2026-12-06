@@ -38,6 +38,7 @@ from .core.patterns import render
 from .core.payload import FieldPayload, reference_from
 from .core.reconcile import ReconcileReport
 from .core.resolution import ResolutionReport, classify
+from .core.selection import choose
 from .plugins import Registry, default_registry
 from .ports import AttachmentLayout, Exporter, Importer, Layout, Organizer, Repository
 
@@ -712,7 +713,8 @@ class ReferenceManager:
         Parameters
         ----------
         path : str or pathlib.Path
-            The file. Its suffix picks the importer unless ``fmt`` names one.
+            The file. Its suffix narrows the field; when several importers claim it, the
+            file's head selects among them. Ignored when ``fmt`` names an importer.
         fmt : str, optional
             Import with the importer registered under this name, skipping suffix and
             signature detection entirely. Defaults to ``None``, which detects the format
@@ -727,6 +729,7 @@ class ReferenceManager:
             ``added``, ``merged``, ``skipped``, ``duplicates`` and ``warnings``.
         """
         source = Path(path)
+        notes: tuple[str, ...] = ()
         if fmt is not None:
             importer = next(
                 (candidate for candidate in self.importers if candidate.name == fmt),
@@ -738,19 +741,12 @@ class ReferenceManager:
                     f"no importer named {fmt!r}: known importers are {known or 'none installed'}"
                 )
         else:
-            importer = next(
-                (
-                    candidate
-                    for candidate in self.importers
-                    if source.suffix.lower() in candidate.extensions
-                ),
-                None,
-            )
-            if importer is None:
-                raise ValueError(f"no importer for {source.suffix!r}")
+            selection = choose(self.importers, source)
+            importer = selection.importer
+            notes = selection.warnings
 
         entries, warnings = importer.load(source)
-        report = ImportReport(source=source, warnings=list(warnings))
+        report = ImportReport(source=source, warnings=[*notes, *warnings])
 
         if not entries:
             report.skipped.append(str(source))
