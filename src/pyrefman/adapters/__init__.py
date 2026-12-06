@@ -267,6 +267,17 @@ class DirectoryRepository:
             self._remember(reference, path)
 
     def save(self, reference: Reference) -> None:
+        """Write a record, moving what has to move first.
+
+        The file is written next to its destination and renamed into place, so a crash
+        leaves either the old record or the new one, never half of either.
+
+        Parameters
+        ----------
+        reference : Reference
+            The record to write. Its key may have changed since it was read; managed
+            files follow it to the new directory before the old one is removed.
+        """
         path = self.layout.record_for(reference)
         previous = self._paths.get(reference.id)
         if previous is not None and previous != path:
@@ -309,9 +320,29 @@ class DirectoryRepository:
         return self._paths.get(reference.id)
 
     def all(self) -> list[Reference]:
+        """Every record this repository holds in memory.
+
+        Returns
+        -------
+        list of Reference
+            A copy of the list, not the store, so a caller can sort or filter it without
+            disturbing the library.
+        """
         return list(self._items.values())
 
     def get(self, reference_id: str) -> Reference | None:
+        """One record, by identity.
+
+        Parameters
+        ----------
+        reference_id : str
+            The identity to look up.
+
+        Returns
+        -------
+        Reference or None
+            ``None`` when the library holds nothing under that identity.
+        """
         return self._items.get(reference_id)
 
     def _relocate(self, reference: Reference, old_dir: Path, new_dir: Path) -> Reference:
@@ -707,12 +738,37 @@ class DirectoryRepository:
                 pass  # attachments still live there; the directory stays
 
     def find_by_key(self, key: str) -> Reference | None:
+        """The record a citation key or alias names.
+
+        Parameters
+        ----------
+        key : str
+            A current key or an alias.
+
+        Returns
+        -------
+        Reference or None
+            ``None`` when no record answers to it.
+
+        Notes
+        -----
+        Scans the in-memory records rather than an index. The record count is what a
+        person maintains by hand, not a scraped corpus, so the linear walk is cheaper
+        than keeping a second structure in step.
+        """
         for reference in self._items.values():
             if key in reference.all_keys():
                 return reference
         return None
 
     def keys(self) -> set[str]:
+        """Every key and alias in use.
+
+        Returns
+        -------
+        set of str
+            So a caller deriving a new key can avoid the ones already taken.
+        """
         collected: set[str] = set()
         for reference in self._items.values():
             collected.update(reference.all_keys())

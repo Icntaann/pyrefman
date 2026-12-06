@@ -60,6 +60,15 @@ class SqliteRepository:
 
     # --- Repository ----------------------------------------------------------
     def save(self, reference: Reference) -> None:
+        """Write a record and its keys in one transaction.
+
+        Parameters
+        ----------
+        reference : Reference
+            The record to write. An existing row with the same identity is replaced, and
+            the key table is rewritten, so a renamed record stops answering to its old
+            key only if that key is no longer in ``all_keys()``.
+        """
         with self._connection:
             self._connection.execute(
                 "INSERT INTO bib_references (id, citation_key, type, document) "
@@ -85,26 +94,73 @@ class SqliteRepository:
                 )
 
     def all(self) -> list[Reference]:
+        """Every stored record.
+
+        Returns
+        -------
+        list of Reference
+            A row whose document no longer parses is skipped here and reported by
+            :meth:`reconcile` instead of taking the whole call down.
+        """
         rows = self._connection.execute("SELECT document FROM bib_references").fetchall()
         return [reference for reference in map(self._decode, rows) if reference is not None]
 
     def get(self, reference_id: str) -> Reference | None:
+        """One record, by identity, from a single row.
+
+        Parameters
+        ----------
+        reference_id : str
+            The identity to look up.
+
+        Returns
+        -------
+        Reference or None
+            ``None`` when no row carries that identity or its document no longer parses.
+        """
         row = self._connection.execute(
             "SELECT document FROM bib_references WHERE id = ?", (reference_id,)
         ).fetchone()
         return self._decode(row) if row else None
 
     def find_by_key(self, key: str) -> Reference | None:
+        """The record a citation key or alias names.
+
+        Parameters
+        ----------
+        key : str
+            A current key or an alias.
+
+        Returns
+        -------
+        Reference or None
+            ``None`` when the key table has no row for it.
+        """
         row = self._connection.execute(
             "SELECT reference_id FROM bib_reference_keys WHERE key = ?", (key,)
         ).fetchone()
         return self.get(row[0]) if row else None
 
     def keys(self) -> set[str]:
+        """Every key and alias in use, from the key table alone.
+
+        Returns
+        -------
+        set of str
+            Without reading a single document, which is why the table exists.
+        """
         rows = self._connection.execute("SELECT key FROM bib_reference_keys").fetchall()
         return {row[0] for row in rows}
 
     def delete(self, reference: Reference) -> None:
+        """Remove a record and its keys in one transaction.
+
+        Parameters
+        ----------
+        reference : Reference
+            The record to remove. Removing one that is not stored is not an error, so a
+            caller can delete twice without checking first.
+        """
         with self._connection:
             self._connection.execute("DELETE FROM bib_references WHERE id = ?", (reference.id,))
             self._connection.execute(
@@ -139,6 +195,14 @@ class SqliteRepository:
             return None
 
     def close(self) -> None:
+        """Close the connection.
+
+        Returns
+        -------
+        None
+            Called for you when the repository is used as a context manager. A second
+            close is harmless.
+        """
         self._connection.close()
 
     def __enter__(self) -> Self:

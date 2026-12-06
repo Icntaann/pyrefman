@@ -27,6 +27,10 @@ Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
   pattern in `.githooks/pre-commit` rather than skipping the hook.
 - Shared test helpers live in `tests/support.py`; a helper copied into a second test file
   breaks twice when the layout changes.
+- Every public class, function and method carries NumPy-style documentation;
+  `tests/test_docstring_contract.py` fails for a new one that has none, and for one whose
+  docstring has no `Parameters`/`Returns`/`Attributes` section. Write what this
+  implementation does, not a restatement of the port it satisfies.
 
 ## Publishing
 
