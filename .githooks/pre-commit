@@ -1,7 +1,12 @@
 #!/bin/sh
-# Refuses a commit that stages files outside the places this project keeps them.
-# A review sub-agent once wrote a scratch library into the repo and `git add -A`
-# swept it into a commit; this is the deterministic guard against that class.
+# Two deterministic guards, both for mistakes that have actually happened here.
+#
+# 1. Refuses a commit that stages files outside the places this project keeps them. A review
+#    sub-agent once wrote a scratch library into the repo and `git add -A` swept it into a
+#    commit.
+# 2. Runs the same four checks CI runs. Twice a green local run hid a red one, because
+#    `ruff check` passes while `ruff format --check` fails; a commit that cannot pass CI
+#    should not be made.
 set -eu
 
 allowed='^(src/|tests/|pyrefman-crossref/|pyrefman-arxiv/|pyrefman-pdf/|docs/|\.github/|\.githooks/|AGENTS\.md$|CODING_STANDARDS\.md$|CHANGELOG\.md$|GLOSSARY\.md$|README\.md$|pyproject\.toml$|\.gitignore$|LICENSE)'
@@ -14,5 +19,30 @@ if [ -n "$offside" ]; then
   echo "Refusing to commit files outside src/, tests/ and the package directories:" >&2
   printf '  %s\n' $offside >&2
   echo "If the file belongs, add its pattern to .githooks/pre-commit." >&2
+  exit 1
+fi
+
+# The checks need the project environment; without it the hook still guards the paths.
+[ -x .venv/bin/python ] || exit 0
+
+echo "pre-commit: ruff format --check, ruff check, mypy, pytest" >&2
+if ! .venv/bin/ruff format --check . >/dev/null 2>&1; then
+  echo "ruff format --check failed — run .venv/bin/ruff format ." >&2
+  .venv/bin/ruff format --check . >&2
+  exit 1
+fi
+if ! .venv/bin/ruff check . >/dev/null 2>&1; then
+  echo "ruff check failed — run .venv/bin/ruff check --fix ." >&2
+  .venv/bin/ruff check . >&2
+  exit 1
+fi
+if ! .venv/bin/mypy >/dev/null 2>&1; then
+  echo "mypy failed" >&2
+  .venv/bin/mypy >&2
+  exit 1
+fi
+if ! .venv/bin/python -m pytest -q >/dev/null 2>&1; then
+  echo "tests failed" >&2
+  .venv/bin/python -m pytest -q >&2
   exit 1
 fi

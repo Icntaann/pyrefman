@@ -5,30 +5,16 @@ from __future__ import annotations
 from pathlib import Path
 
 import yaml
+from support import WIDGETS, record_of
 
 from pyrefman import ReferenceManager
 from pyrefman.adapters import RECORD_NAME
-
-WIDGETS = {
-    "title": "On Widgets",
-    "author": [{"family": "Smith", "given": "Jane"}],
-    "issued": {"date-parts": [[2020]]},
-}
 
 DOE = {
     "title": "Widgets at Scale",
     "author": [{"family": "Doe", "given": "John"}],
     "issued": {"date-parts": [[2021]]},
 }
-
-
-def record_of(root: Path, key: str) -> Path:
-    """Find a record by the key inside it — directories are named by identity now."""
-    for path in root.rglob(RECORD_NAME):
-        document = yaml.safe_load(path.read_text(encoding="utf-8"))
-        if document.get("citation-key") == key:
-            return path
-    raise AssertionError(f"no record for {key}")
 
 
 def test_a_deleted_record_is_reported_missing_and_kept_in_the_library(tmp_path: Path) -> None:

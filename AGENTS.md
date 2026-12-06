@@ -9,12 +9,24 @@ Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
 ## Working here
 
 - Checks: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`,
-  `uv run pytest`. CI runs them for both distributions on every push; there is no reason to guess.
+  `uv run pytest`. The pre-commit hook runs the same four, so a commit that cannot pass CI
+  cannot be made locally either.
+- **After every push, look at the result**: `gh run list --limit 1`. CI has failed twice while
+  the local loop looked green, and nobody noticed until much later.
 - Long files: write a skeleton under 40 lines, then extend it with `edit` in blocks under
   150. A single `write` carrying a few hundred lines fails at the provider and costs a turn.
+- **Text with quotes or backticks goes into a file under `.tmp/`, not into `python3 -c`.** A
+  single `'` in the payload ends the shell string; a backtick runs a command. Both have
+  silently mangled a script here.
+- **Installing a plugin replaces the editable core.** `uv pip install -e ./pyrefman-pdf`
+  resolves `pyrefman>=…` from PyPI and overwrites the working tree's install, so tests then
+  run against a release. Install plugins first and the core last (`uv pip install -e .`), and
+  `tests/test_documentation_contract.py` fails if the imported package is not the tree.
 - The pre-commit hook refuses files outside `src/`, `tests/`, `docs/`, `.github/`,
   `.githooks/` and the root documents. If a file genuinely belongs somewhere else, widen the
   pattern in `.githooks/pre-commit` rather than skipping the hook.
+- Shared test helpers live in `tests/support.py`; a helper copied into a second test file
+  breaks twice when the layout changes.
 
 ## Publishing
 
@@ -33,8 +45,9 @@ uv publish
 ```
 
 To cut a release: bump `version` in each package's `pyproject.toml`, add a `CHANGELOG.md` entry,
-run `uv build` in each directory, then upload `dist/`, `pyrefman-crossref/dist/` and `pyrefman-arxiv/dist/`. A
-published version is immutable — fix forward with a new version.
+run `uv build` in each directory, then upload `dist/`, `pyrefman-crossref/dist/`,
+`pyrefman-arxiv/dist/` and `pyrefman-pdf/dist/`. A published version is immutable — fix
+forward with a new version.
 
 ## Agent skills
 

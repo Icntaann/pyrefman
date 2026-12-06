@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from support import paper
 
 from pyrefman import ReferenceManager
 from pyrefman.adapters import DefaultLayout
@@ -14,12 +15,6 @@ WIDGETS = {
     "author": [{"family": "Smith", "given": "Jane"}],
     "issued": {"date-parts": [[2020]]},
 }
-
-
-def paper(tmp_path: Path, name: str = "widgets.pdf", body: bytes = b"%PDF widgets") -> Path:
-    path = tmp_path / name
-    path.write_bytes(body)
-    return path
 
 
 def test_a_renamed_key_takes_the_attachment_along(tmp_path: Path) -> None:
