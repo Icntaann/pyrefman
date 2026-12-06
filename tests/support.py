@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
 
+from pyrefman import ReferenceManager
 from pyrefman.adapters import RECORD_NAME
+from pyrefman.core.importing import ImportedEntry
+from pyrefman.core.selection import Signature
+from pyrefman.plugins import Registry
 
 WIDGETS = {
     "title": "On Widgets",
@@ -28,3 +34,73 @@ def paper(tmp_path: Path, name: str = "widgets.pdf", body: bytes = b"%PDF widget
     path = tmp_path / name
     path.write_bytes(body)
     return path
+
+
+def write(tmp_path: Path, name: str, body: str) -> Path:
+    path = tmp_path / name
+    path.write_text(body, encoding="utf-8")
+    return path
+
+
+def manager_with(tmp_path: Path, *importers: object) -> ReferenceManager:
+    registry = Registry()
+    for importer in importers:
+        registry.register("importers", importer)
+    return ReferenceManager(tmp_path / "library", registry=registry)
+
+
+@dataclass
+class StubImporter:
+    """An importer that declares a claim and hands back what the test set up.
+
+    Parameters
+    ----------
+    name : str
+        The registered name and the key of the entry it yields by default.
+    extensions : tuple of str, optional
+        Suffixes it answers for. Defaults to ``(".pdf",)``.
+    title : str, optional
+        Title of the default entry. Defaults to ``"record"``.
+    signatures : tuple of Signature, optional
+        Declared detection signatures; empty when it declares none.
+    priority : int, optional
+        Tie-breaker among equally specific signatures; lower wins. Defaults to ``0``.
+    sniff : callable or None, optional
+        Heuristic asked when no signature matched. Defaults to ``None``.
+    entries : list of ImportedEntry or None, optional
+        Entries to return. ``None`` (the default) yields one entry from ``name`` and
+        ``title``; an empty list yields none, as a file with nothing usable would.
+    warnings : tuple of str, optional
+        Warnings returned alongside the entries. Empty by default.
+    loads : list of pathlib.Path, optional
+        Every path ``load`` was called with, so a test can prove no read ran.
+    """
+
+    name: str
+    extensions: tuple[str, ...] = (".pdf",)
+    title: str = "record"
+    signatures: tuple[Signature, ...] = ()
+    priority: int = 0
+    sniff: Callable[[str], bool] | None = None
+    entries: list[ImportedEntry] | None = None
+    warnings: tuple[str, ...] = ()
+    loads: list[Path] = field(default_factory=list)
+
+    def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]:
+        self.loads.append(path)
+        if self.entries is not None:
+            return list(self.entries), list(self.warnings)
+        return (
+            [ImportedEntry(key=self.name, type="article", fields={"title": self.title})],
+            list(self.warnings),
+        )
+
+
+class LegacyImporter:
+    """An importer written before signatures existed: name, extensions, load."""
+
+    name = "plain"
+    extensions: tuple[str, ...] = (".bib",)
+
+    def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]:
+        return [ImportedEntry(key="plain", type="article", fields={"title": "Plain"})], []

@@ -32,6 +32,34 @@ The protocols a plugin implements. A plugin depends on these, never on an adapte
    pyrefman.ports.Repository
    pyrefman.ports.Organizer
 
+Selection
+---------
+
+How ``import_from`` decides which importer reads a file: a Signature is what a plugin
+claims, and ``choose`` applies the claims without running the plugin.
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+
+   pyrefman.core.selection.Signature
+   pyrefman.core.selection.Selection
+   pyrefman.core.selection.choose
+
+Head decoding
+-------------
+
+Selection matches signatures against text, so the head of a file has to be decoded whatever
+encoding wrote it. These helpers own that guess for the first 8 KiB; parsing stays with the
+importer, which still reads and decodes the whole file itself.
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+
+   pyrefman.core.encoding.decode_head
+   pyrefman.core.encoding.read_head
+
 Reports
 -------
 

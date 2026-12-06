@@ -81,6 +81,24 @@ A Record that was valid and complete but unknown to the Index — left there by 
 machine, a sync tool or a hand copy. `Reconcile` takes it into the Library instead of
 treating it as foreign.
 
+## Head
+
+The first few kilobytes of a file, decoded to text, that detection may read. A Head is a
+sample, not the file: only the choice of Importer is decided from it.
+
+## Signature
+
+What an Importer claims its format looks like at the start of a file: a literal prefix, an
+anchored regex or an XML root element name. A Signature is data, not code, so detection runs
+without the plugin. Several matching Signatures are resolved by a fixed ranking, and the
+runner-up is still reported.
+
+## Selection
+
+The choice of which Importer reads one file and what that choice had to say: the winner, a
+runner-up, a heuristic that failed, or no Importer at all when a contested file was empty. A
+Selection is a value, not an action.
+
 ## Plugin
 
 A replaceable building block at the edge of the system: an Importer, a Resolver, an

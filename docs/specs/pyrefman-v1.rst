@@ -215,6 +215,20 @@ the same pattern rule as every other name (ADR-0005): inside the record’s dire
 at; an ``Attachment`` remembers whether the library manages the file or merely references one
 outside it, and only managed files are moved by ``organize()`` and removed by ``delete()``.
 
+**Detection is a signature.** A suffix can be claimed by several importers, so the file
+decides. An importer may declare optional detection capabilities: ``signatures`` — a literal
+``prefix``, an anchored ``regex`` (``(?m)`` makes ``^`` a line start) or an ``xml-root``
+element name — a ``priority`` integer, and a ``sniff(head) -> bool`` heuristic for what no
+signature can express. The library reads at most 8 KiB of decoded head and picks the claimant
+whose signature matches (ADR-0008). Ranking: an XML root beats a literal prefix, a longer
+prefix a shorter one, both beat a regex; ties fall to ``priority`` (lower wins) and then to
+the importer's name. ``sniff`` is the last resort: it runs only when no signature matched,
+and never once one has. A malformed regex matches nothing rather than failing the import. A
+second match is noted in the import report. A unique extension selects without reading the
+file at all, an empty file under a contested suffix is skipped with a note instead of being
+treated as a detection failure, and an importer that declares no signature keeps working as
+before.
+
 Enrichment is on by default: ``import_from(path, enrich=True)`` resolves an identifier found in
 the imported fields before the record settles; ``enrich=False`` turns it off. Importers
 themselves read local files — the network belongs to Resolvers.
@@ -232,7 +246,7 @@ copied without it reports its records once rather than losing them.
 **API contract.** Eleven methods on ``ReferenceManager``, all returning domain objects or
 reports, never raw data:
 
-``add(fields=None, *, type, key, source, identifier)`` · ``import_from(path)`` · ``export_to(path, fmt)`` ·
+``add(fields=None, *, type, key, source, identifier)`` · ``import_from(path, fmt=None)`` · ``export_to(path, fmt)`` ·
 ``find(query)`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path)`` ·
 ``rename(current_key, new_key)`` · ``organize(dry_run=False)`` · ``reconcile()`` · ``check()``
 
