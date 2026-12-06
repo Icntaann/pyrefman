@@ -7,6 +7,8 @@ import json
 import os
 import shutil
 import time
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import yaml
@@ -19,6 +21,7 @@ except ImportError:  # pragma: no cover - depends on how PyYAML was built
     from yaml import SafeLoader as _Loader  # type: ignore[assignment]
 
 from ..core.model import Reference
+from ..core.patterns import render
 from ..core.reconcile import Finding, ReconcileReport
 from ..ports import Layout
 
@@ -31,6 +34,9 @@ INDEX_NAME = ".refman-index.json"
 #: Saves append one line here instead of rewriting the whole index: at a few thousand
 #: records the rewrite dominated the cost of ``add()``. Compacted on reconcile.
 JOURNAL_NAME = ".refman-index.log"
+
+#: Files the library keeps for itself. An attachment may not take their names.
+RESERVED_NAMES = frozenset({RECORD_NAME, INDEX_NAME, JOURNAL_NAME})
 
 
 #: A record whose mtime is this close to now may still be mid-write; hash it anyway.
@@ -62,14 +68,43 @@ def _unchanged(path: Path, entry: dict[str, str]) -> bool:
 
 
 class DefaultLayout:
-    """One directory per record: ``<root>/<year>-<key>/refman.csl.yaml``."""
+    """One directory per record: ``<root>/<pattern>/refman.csl.yaml``.
 
-    def __init__(self, root: str | Path, pattern: str = "{year}-{key}") -> None:
+    Both the directory and the attachment name follow ADR-0005: a format string over the
+    record's fields, or a callable taking them as keywords.
+    """
+
+    def __init__(
+        self,
+        root: str | Path,
+        pattern: str | Callable[..., str] = "{year}-{key}",
+        *,
+        attachment_pattern: str | Callable[..., str] = "{key}{ext}",
+        rename_attachments: bool = True,
+    ) -> None:
         self.root = Path(root)
         self.pattern = pattern
+        self.attachment_pattern = attachment_pattern
+        self.rename_attachments = rename_attachments
+
+    def fields_for(self, reference: Reference) -> dict[str, str]:
+        return {"year": reference.year, "key": reference.citation_key, "type": reference.type}
 
     def directory_for(self, reference: Reference) -> Path:
-        return self.root / self.pattern.format(year=reference.year, key=reference.citation_key)
+        return self.root / render(self.pattern, **self.fields_for(reference))
+
+    def attachment_for(self, reference: Reference, source: Path) -> Path:
+        """Where an attachment's file goes, before collision handling.
+
+        The file lives in the record's own directory, so a layout change carries it along.
+        """
+        source = Path(source)
+        if not self.rename_attachments:
+            name = source.name
+        else:
+            fields = self.fields_for(reference) | {"original": source.stem, "ext": source.suffix}
+            name = render(self.attachment_pattern, **fields)
+        return self.directory_for(reference) / name
 
     def record_for(self, reference: Reference) -> Path:
         return self.directory_for(reference) / RECORD_NAME
@@ -101,6 +136,11 @@ class DirectoryRepository:
 
     def save(self, reference: Reference) -> None:
         path = self.layout.record_for(reference)
+        previous = self._paths.get(reference.id)
+        if previous is not None and previous != path:
+            # A key change moves the directory; the library's own files move with it.
+            reference = self._relocate(reference, previous.parent, path.parent)
+
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".tmp")
         temporary.write_text(
@@ -108,7 +148,7 @@ class DirectoryRepository:
             encoding="utf-8",
         )
         os.replace(temporary, path)
-        previous = self._paths.get(reference.id)
+
         if previous is not None and previous != path and previous.exists():
             previous.unlink()
             try:
@@ -126,6 +166,27 @@ class DirectoryRepository:
     def get(self, reference_id: str) -> Reference | None:
         return self._items.get(reference_id)
 
+    def _relocate(self, reference: Reference, old_dir: Path, new_dir: Path) -> Reference:
+        """Move a record's managed files with it and rewrite their paths.
+
+        An unmanaged attachment points at a file the library does not own, so it stays
+        where it is.
+        """
+        if old_dir == new_dir:
+            return reference
+        attachments = []
+        for attachment in reference.attachments:
+            if not attachment.managed:
+                attachments.append(attachment)
+                continue
+            source = old_dir / Path(attachment.path).name
+            target = new_dir / source.name
+            if source.exists():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(source), str(target))
+            attachments.append(replace(attachment, path=self._store(target)))
+        return replace(reference, attachments=attachments)
+
     def organize(self, reference: Reference) -> tuple[Path, Path] | None:
         """Move a record onto its layout path. Returns ``(old, new)`` when it moved.
 
@@ -138,14 +199,16 @@ class DirectoryRepository:
             return None
 
         target.parent.mkdir(parents=True, exist_ok=True)
+        relocated = self._relocate(reference, current.parent, target.parent)
         shutil.move(str(current), str(target))
         try:
             current.parent.rmdir()
         except OSError:
-            pass  # attachments still live there; the directory stays
-        self._paths[reference.id] = target
-        self._digests[reference.id] = _digest(target)
-        self._note(reference.id)
+            pass  # something else still lives there; the directory stays
+        self._items[relocated.id] = relocated
+        self._paths[relocated.id] = target
+        self._digests[relocated.id] = _digest(target)
+        self._note(relocated.id)
         return current, target
 
     def reconcile(self) -> ReconcileReport:
@@ -379,6 +442,10 @@ class DirectoryRepository:
         path = self._paths.pop(reference.id, None)
         self._items.pop(reference.id, None)
         self._digests.pop(reference.id, None)
+        if path is not None:
+            for attachment in reference.attachments:
+                if attachment.managed:
+                    (path.parent / Path(attachment.path).name).unlink(missing_ok=True)
         # A merged-away reference must not be reported missing for the rest of time.
         self._known.pop(reference.id, None)
         self._compact()

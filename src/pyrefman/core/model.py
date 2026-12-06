@@ -35,12 +35,18 @@ def now() -> str:
 
 @dataclass(frozen=True)
 class Attachment:
-    """A file belonging to a reference. Not the reference itself."""
+    """A file belonging to a reference. Not the reference itself.
+
+    ``managed`` says whether the library copied the file into itself. Only a managed file
+    may be moved by ``organize()`` or removed by ``delete()``; an unmanaged one is somebody
+    else's file that the record merely points at.
+    """
 
     path: str
     sha256: str
     added: str
     source: str = "manual"
+    managed: bool = False
 
     @classmethod
     def from_dict(cls, document: dict[str, Any]) -> Attachment:
@@ -55,6 +61,7 @@ class Attachment:
             sha256=str(document.get("sha256", "")),
             added=str(document.get("added", "")),
             source=str(document.get("source", "manual")),
+            managed=bool(document.get("managed", False)),
         )
 
 

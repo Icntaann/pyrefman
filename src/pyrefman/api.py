@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import shutil
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from .adapters import DefaultLayout, DirectoryRepository
+from .adapters import RESERVED_NAMES, DefaultLayout, DirectoryRepository
 from .core.citation import STYLES
 from .core.citation import render as render_citation
 from .core.importing import ImportReport
-from .core.keys import KeyFn, default_key, ensure_unique
+from .core.keys import KeyFn, default_key, ensure_unique, family_name
 from .core.matching import normalise_title
 from .core.merge import MergeReport
 from .core.merge import merge as merge_references
@@ -25,10 +27,28 @@ from .core.model import (
     validate_key,
 )
 from .core.organize import Move, OrganizeReport
+from .core.patterns import render
 from .core.reconcile import ReconcileReport
 from .core.resolution import ResolutionReport, classify
 from .plugins import BibTeXExporter, Registry, default_registry
-from .ports import Importer, Layout, Organizer, Repository
+from .ports import AttachmentLayout, Importer, Layout, Organizer, Repository
+
+
+def _as_key_fn(spec: KeyFn | str) -> KeyFn:
+    """A key rule may be a callable or a format string (ADR-0005)."""
+    if callable(spec):
+        return spec
+
+    def from_template(reference: Reference, taken: frozenset[str]) -> str:
+        return render(spec, family=family_name(reference), year=reference.year)
+
+    return from_template
+
+
+def _file_digest(path: Path) -> str:
+    """sha256 of a file, read in chunks so a large PDF never lands in memory."""
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
 class ReferenceManager:
@@ -46,7 +66,7 @@ class ReferenceManager:
         repository: Repository | None = None,
     ) -> None:
         self.layout: Layout = layout or DefaultLayout(root)
-        self.key_fn = key_fn
+        self.key_fn = _as_key_fn(key_fn)
         self.unique_keys = unique_keys
         self.registry = registry if registry is not None else default_registry()
         #: An explicit list wins over discovery — the seam tests need that.
@@ -185,7 +205,9 @@ class ReferenceManager:
                             f"{resolver.name}: {', '.join(ignored)} belong to the model and "
                             "were ignored"
                         )
-                dropped = sorted(((set(fields) & RESERVED) - {"type"}) | (set(fields) & MODEL_OWNED))
+                dropped = sorted(
+                    ((set(fields) & RESERVED) - {"type"}) | (set(fields) & MODEL_OWNED)
+                )
                 if dropped:
                     report.notes.append(
                         f"{resolver.name}: {', '.join(dropped)} is set by the library and "
@@ -287,43 +309,67 @@ class ReferenceManager:
         return report
 
     def attach(self, key: str, path: str | Path, source: str = "manual") -> Attachment:
-        """Record a file as belonging to a reference.
+        """Copy a file into the library and record it as belonging to a reference.
 
-        The same bytes are attached once: the hash decides, not the path, so a copy
-        under another name does not duplicate the attachment.
+        The same bytes are attached once: the hash decides, not the path, so a copy under
+        another name does not duplicate the attachment. The copy is what makes the record
+        own the file — an attachment the library did not copy is marked unmanaged and left
+        where it lies.
         """
         reference = self.repository.find_by_key(key)
         if reference is None:
             raise KeyError(key)
+        if not isinstance(self.layout, AttachmentLayout):
+            raise NotImplementedError("this layout does not place attachments")
 
         location = Path(path)
-        stored = self._stored_path(location)
-        attachment = Attachment(
-            path=stored,
-            sha256=hashlib.sha256(location.read_bytes()).hexdigest(),
-            added=now(),
-            source=source,
-        )
+        digest = _file_digest(location)
         for existing in reference.attachments:
-            if existing.sha256 == attachment.sha256:
+            if existing.sha256 == digest:
                 return existing
 
+        destination = self._attachment_target(reference, location, digest)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        partial = destination.with_name(destination.name + ".part")
+        try:
+            with location.open("rb") as source_file, partial.open("wb") as target:
+                shutil.copyfileobj(source_file, target, length=1 << 20)
+            os.replace(partial, destination)
+        finally:
+            partial.unlink(missing_ok=True)
+
+        attachment = Attachment(
+            path=self._relative_to_library(destination),
+            sha256=digest,
+            added=now(),
+            source=source,
+            managed=True,
+        )
         updated = replace(reference, attachments=[*reference.attachments, attachment])
         self.repository.save(updated)
         return attachment
 
-    def _stored_path(self, location: Path) -> str:
-        """A path relative to the library root when the file sits inside it.
+    def _attachment_target(self, reference: Reference, location: Path, digest: str) -> Path:
+        """Where the copy goes, with the library's own names refused and collisions broken."""
+        assert isinstance(self.layout, AttachmentLayout)
+        target = self.layout.attachment_for(reference, location)
+        if target.name in RESERVED_NAMES:
+            raise ValueError(
+                f"{target.name!r} is the library's own file and cannot be used for an attachment"
+            )
+        root = self.layout.root.resolve()
+        if not target.resolve().is_relative_to(root) and target.resolve() != root / target.name:
+            raise ValueError(f"attachment target {target} escapes the library at {root}")
+        if target.exists() and _file_digest(target) != digest:
+            target = target.with_name(f"{target.stem}-{digest[:8]}{target.suffix}")
+        return target
 
-        A library that stores absolute paths cannot be moved to another machine or
-        synced through a folder — the layout owns where things live, not the caller's
-        working directory.
-        """
+    def _relative_to_library(self, path: Path) -> str:
         root = self.layout.root.resolve()
         try:
-            return location.resolve().relative_to(root).as_posix()
+            return path.resolve().relative_to(root).as_posix()
         except ValueError:
-            return str(location)
+            return str(path)
 
     def organize(self) -> OrganizeReport:
         """Move every record onto the layout currently in force."""

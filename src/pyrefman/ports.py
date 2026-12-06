@@ -65,6 +65,17 @@ class Organizer(Protocol):
     def organize(self, reference: Reference) -> tuple[Path, Path] | None: ...
 
 
+@runtime_checkable
+class AttachmentLayout(Protocol):
+    """A layout that can place attachment files, not only records.
+
+    Separate from ``Layout`` so an existing layout implementation keeps working: a layout
+    that does not place attachments simply does not implement this.
+    """
+
+    def attachment_for(self, reference: Reference, source: Path) -> Path: ...
+
+
 class Layout(Protocol):
     """Where a record sits and what its files are called.
 

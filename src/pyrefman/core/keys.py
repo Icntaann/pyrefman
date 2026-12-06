@@ -10,16 +10,20 @@ from .model import Reference
 KeyFn = Callable[[Reference, frozenset[str]], str]
 
 
+def family_name(reference: Reference) -> str:
+    """The first author's family name, transliterated and stripped."""
+    family = (reference.authors()[0] if reference.authors() else "anon").lower()
+    ascii_family = unicodedata.normalize("NFKD", family).encode("ascii", "ignore").decode()
+    return "".join(character for character in ascii_family if character.isalnum())
+
+
 def default_key(reference: Reference, taken: frozenset[str]) -> str:
     """Family name plus year, lowercased and stripped to ASCII letters and digits.
 
     Transliterates first, so ``Müller`` becomes ``muller`` rather than ``müller``:
     a citation key ends up in filenames and shell commands.
     """
-    family = (reference.authors()[0] if reference.authors() else "anon").lower()
-    ascii_family = unicodedata.normalize("NFKD", family).encode("ascii", "ignore").decode()
-    family = "".join(character for character in ascii_family if character.isalnum())
-    return f"{family}{reference.year}"
+    return f"{family_name(reference)}{reference.year}"
 
 
 def ensure_unique(key: str, taken: Iterable[str]) -> tuple[str, str | None]:
