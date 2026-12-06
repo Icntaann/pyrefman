@@ -71,6 +71,7 @@ IMPLEMENTATIONS = {
         "pyrefman_bibtex.BibTeXImporter",
         "pyrefman_csl.CslJsonImporter",
         "pyrefman_csl.CslYamlImporter",
+        "pyrefman_hayagriva.HayagrivaImporter",
         "pyrefman_pdf.PdfImporter",
         "pyrefman_ris.RisImporter",
     ],

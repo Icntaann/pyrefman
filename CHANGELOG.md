@@ -82,6 +82,24 @@ separately, so one entry per package.
 - Reads through `pyrefman.core.encoding.read_text`, and declares a line-start signature on
   `TY  - ` so a file is claimed by its content. Needs `pyrefman` 0.1.0a9.
 
+## pyrefman-hayagriva 0.1.0a1 — unreleased
+
+**Added**
+
+- Hayagriva as its own distribution: `HayagrivaImporter` under `pyrefman.importers`, so a
+  Typst bibliography imports without a converter. `Article`, `Book`, `Chapter`, `Web`,
+  `Report`, `Thesis` and `Software` map onto CSL; an unknown type becomes `article` with a
+  report line.
+- Titles, name lists (`{given-name, name}` and `"Family, Given"`), dates, URLs, DOI/ISBN/ISSN
+  from `serial-number`, notes, places, editions, volumes, issues and page ranges are read; a
+  `parent` block yields the container title and publisher. An unknown field is named and the
+  entry is kept.
+- Declares a signature for a column-zero citation key followed by an indented `type:`
+  mapping that does not match a CSL YAML export, with `priority = -1` so the two `.yaml`
+  claimants never tie. A CSL YAML file is named as such when this plugin is installed alone,
+  and a `.yaml` that is neither dialect is reported, not raised over. Reads through
+  `pyrefman.core.encoding.read_text`; needs `pyrefman` 0.1.0a9.
+
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 
 **Added**
