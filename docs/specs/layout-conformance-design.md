@@ -54,7 +54,63 @@ makes this a design question rather than a cleanup.
 6. **Cheap for the common case.** A default `{id}` library should not pay for conformance
    checking it cannot fail.
 
-## Decisions to make
+## Investigations — what the three actually do
+
+### JabRef: five separate cleanup jobs
+
+`CleanupWorker` dispatches one job per concern, and the concerns are deliberately kept apart:
+
+| Job | Concern |
+|---|---|
+| `FIX_FILE_LINKS` (`FileLinksCleanup`) | only normalises the *format* of the `file` field — it does not check existence |
+| `MOVE_PDF` (`MoveFilesCleanup`) | "Moves the file into the default file directory. Does *not* rename the file." |
+| `RENAME_PDF` / `RENAME_PDF_ONLY_RELATIVE_PATHS` (`RenamePdfCleanup`) | renames to the name the configured pattern suggests |
+| `MAKE_PATHS_RELATIVE` (`RelativePathsCleanup`) | absolute → relative |
+| `CLEAN_UP_DELETED_LINKED_FILES` (`RemoveLinksToNotExistentFiles`) | a link to a missing file is **removed** |
+
+Two conclusions: moving and renaming are separate jobs (D4 has an answer in practice), and a
+missing file costs the *link*, never the entry.
+
+### Calibre: a taxonomy with two permissions per category
+
+`check_library.CHECKS` lists twelve categories, each with "can be deleted" and "can be
+fixed":
+
+```python
+('missing_formats', _('Missing book formats'), False, True),
+('extra_files',     _('Unknown files in books'),  True,  False),
+('malformed_paths', _('Malformed book paths'),    False, True),
+```
+
+So Calibre distinguishes *unknown files* (deletable) from *missing formats* and *malformed
+paths* (fixable, never deleted), and lets the user tick the categories in a dialog
+(`gui2/dialogs/check_library.py`).
+
+### Papis: fifteen checks, none of them about paths
+
+`doctor` registers checks for files, missing keys, duplicated keys and values, BibTeX and
+BibLaTeX types, `refs`, HTML codes and tags, field types, empty fields and string cleaning.
+`files_check` is explicit: "Check whether the files of a document actually exist in the
+filesystem", one error per missing file, with a fixer that removes the missing file from the
+document.
+
+**Nothing checks that a folder's name matches its `ref`.** Papis accepts the drift and leaves
+the repair to `papis mv`.
+
+### What that settles
+
+| Case | JabRef | Calibre | Papis | → worth detecting here |
+|---|---|---|---|---|
+| missing file | yes (drops link) | yes | yes | **yes** |
+| file in wrong directory | yes (move) | yes (malformed path) | no | **yes** |
+| name not matching the pattern | yes (rename job) | yes | no | **yes** |
+| foreign file in the library | no | yes (`extra_files`) | no | **yes**, reported only |
+| folder name vs. metadata | n/a (key is identity) | yes | **no** | only for key-derived layouts |
+
+One case no project repairs: two records claiming the same identity. It stays a finding, not
+a repair.
+
+## Decisions still to make
 
 - **D1** Which shape (A, B, C or D), and what the word for it is: *check*, *verify*,
   *conform*, *doctor*. A good name states the question; `doctor` states the metaphor.
@@ -82,9 +138,9 @@ Facts still to gather, each from a primary source:
 The point is not to copy their shape but to know which of D3's cases they consider worth
 detecting — a case nobody detects is likely not worth detecting.
 
-## Proposed sequence
+## Sequence
 
-1. Gather the three investigations above; record them in the spec's Further Notes.
+1. ~~Gather the three investigations~~ — done, above.
 2. Decide D1–D2 with the criteria, write an ADR (the shape is hard to reverse: it becomes
    the command users learn).
 3. Settle D3–D5 as a spec paragraph plus a ticket with acceptance criteria, including the
