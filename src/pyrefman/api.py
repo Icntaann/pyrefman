@@ -704,7 +704,9 @@ class ReferenceManager:
                         report.unknown.append(entry)
         return report
 
-    def import_from(self, path: str | Path, *, enrich: bool | None = None) -> ImportReport:
+    def import_from(
+        self, path: str | Path, *, fmt: str | None = None, enrich: bool | None = None
+    ) -> ImportReport:
         """
         Import records from a file.
 
@@ -712,7 +714,11 @@ class ReferenceManager:
         ----------
         path : str or pathlib.Path
             The file. Its suffix narrows the field; when several importers claim it, the
-            file's head selects among them.
+            file's head selects among them. Ignored when ``fmt`` names an importer.
+        fmt : str, optional
+            Import with the importer registered under this name, skipping suffix and
+            signature detection entirely. Defaults to ``None``, which detects the format
+            from the file. An unknown name raises and lists the available names.
         enrich : bool, optional
             Resolve an identifier found in the fields and merge the result. Defaults to what the
             importer asks for — true for PDF, false otherwise.
@@ -723,11 +729,24 @@ class ReferenceManager:
             ``added``, ``merged``, ``skipped``, ``duplicates`` and ``warnings``.
         """
         source = Path(path)
-        selection = choose(self.importers, source)
-        importer = selection.importer
+        notes: tuple[str, ...] = ()
+        if fmt is not None:
+            importer = next(
+                (candidate for candidate in self.importers if candidate.name == fmt),
+                None,
+            )
+            if importer is None:
+                known = ", ".join(sorted(candidate.name for candidate in self.importers))
+                raise ValueError(
+                    f"no importer named {fmt!r}: known importers are {known or 'none installed'}"
+                )
+        else:
+            selection = choose(self.importers, source)
+            importer = selection.importer
+            notes = selection.warnings
 
         entries, warnings = importer.load(source)
-        report = ImportReport(source=source, warnings=[*selection.warnings, *warnings])
+        report = ImportReport(source=source, warnings=[*notes, *warnings])
 
         if not entries:
             report.skipped.append(str(source))
