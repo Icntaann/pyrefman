@@ -1,8 +1,9 @@
 # pyrefman-hayagriva
 
-Reads [Hayagriva](https://github.com/typst/hayagriva) bibliographies for
-[pyrefman](https://github.com/Icntaann/pyrefman): one `pyrefman.importers` entry point named
-`hayagriva`. This is the bibliography format [Typst](https://typst.app) reads.
+Reads and writes [Hayagriva](https://github.com/typst/hayagriva) bibliographies for
+[pyrefman](https://github.com/Icntaann/pyrefman): a `pyrefman.importers` entry point and a
+`pyrefman.exporters` entry point, both named `hayagriva`. This is the bibliography format
+[Typst](https://typst.app) reads.
 
 ```sh
 pip install pyrefman pyrefman-hayagriva
@@ -14,6 +15,7 @@ from pyrefman import ReferenceManager
 manager = ReferenceManager("library")
 report = manager.import_from("references.yml")
 print(report.added, report.warnings)
+manager.export_to("references.yml", fmt="hayagriva")
 ```
 
 ## What it reads
@@ -77,12 +79,48 @@ the entry's own fields describe the work. A field outside the table is named in 
 and not guessed into a CSL field, so a file with `affiliated` or `organization` still
 imports its bibliographic data.
 
+## What it writes
+
+`export_to(path, fmt="hayagriva")` writes the library back as a Hayagriva mapping: one
+top-level entry per record, keyed by its citation key, in library order. The file is UTF-8,
+the entry keys have a fixed order, and a title with a colon, a hash, a quote or non-ASCII
+text is quoted by the YAML writer so the file stays valid without losing a character.
+
+The CSL type becomes the Hayagriva type of the same name:
+
+| CSL | Hayagriva | CSL | Hayagriva |
+|---|---|---|---|
+| `article`, `article-journal`, `paper-conference` | `Article` | `report` | `Report` |
+| `book`, `collection` | `Book` | `thesis` | `Thesis` |
+| `chapter`, `entry` | `Chapter` | `software` | `Software` |
+| `webpage`, `post` | `Web` | anything else | `Misc` |
+
+The fields it writes are the inverse of the import table: `title`, `author` and `editor` as
+`"Family, Given"` strings (a corporate name as its literal text), `date`, `page-range`,
+`serial-number` for DOI, ISBN and ISSN, `url`, `note`, `location`, `edition`, `volume` and
+`issue`. A page range takes Hayagriva's double hyphen, so CSL's `2309-2327` is written
+`2309--2327`. A date keeps the record's precision: a year is an integer, a year and month an
+`YYYY-MM` string, and a full date a YAML date. A `number` with no DOI, ISBN or ISSN is
+written as the bare `serial-number` the importer reads back.
+
+A record with a `container-title` writes a `parent` block: the container becomes its
+title, the record's publisher moves into it, and its type follows the work (`Periodical`
+for an article, `Book` for a chapter, `Proceedings` for a conference paper). A record
+without a container keeps its publisher at the top level.
+
 ## What it deliberately does not do
 
-No exporter: `export_to(..., fmt="hayagriva")` needs a plugin that is not this one.
+CSL types that share one Hayagriva name collapse on the way back: `article-journal` and
+`paper-conference` write `Article`, which the importer reads as `article`. A type outside
+the table writes `Misc`, which the importer reports as unknown and keeps as `article`. If a
+record's exact type has to survive, use one of `article`, `book`, `chapter`, `webpage`,
+`report`, `thesis` and `software`.
+
 Hayagriva's `affiliated` roles, `organization`, `runtime`, `genre`, totals and other
 presentation fields are not mapped — they are named in the report rather than guessed into
-a CSL field. A `serial-number` part other than `doi`, `isbn` and `issn` is named too.
+a CSL field. A `serial-number` part other than `doi`, `isbn` and `issn` is named too. An
+abstract, a keyword list and the library's own bookkeeping are not written: the table
+above is the whole mapping.
 
 ## Detection
 

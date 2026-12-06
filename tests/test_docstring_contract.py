@@ -20,6 +20,7 @@ PACKAGES = (
     ROOT / "plugins" / "pyrefman-crossref" / "src" / "pyrefman_crossref",
     ROOT / "plugins" / "pyrefman-arxiv" / "src" / "pyrefman_arxiv",
     ROOT / "plugins" / "pyrefman-pdf" / "src" / "pyrefman_pdf",
+    ROOT / "plugins" / "pyrefman-hayagriva" / "src" / "pyrefman_hayagriva",
 )
 
 #: A docstring counts as written in the house style when it carries one of these.

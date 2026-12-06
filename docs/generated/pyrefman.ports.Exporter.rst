@@ -35,6 +35,14 @@ CsvExporter
 .. autoclass:: CsvExporter
    :members:
 
+.. currentmodule:: pyrefman_hayagriva
+
+HayagrivaExporter
+-----------------
+
+.. autoclass:: HayagrivaExporter
+   :members:
+
 .. currentmodule:: pyrefman_ris
 
 RisExporter

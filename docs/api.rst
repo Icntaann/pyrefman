@@ -163,3 +163,6 @@ implementations are read together.
    * - :class:`pyrefman_hayagriva.HayagrivaImporter`
      - ``pyrefman-hayagriva``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.yaml``
+   * - :class:`pyrefman_hayagriva.HayagrivaExporter`
+     - ``pyrefman-hayagriva``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``hayagriva``
