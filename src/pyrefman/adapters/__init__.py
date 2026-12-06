@@ -49,6 +49,24 @@ def _digest(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
+def free_path(target: Path, digest: str) -> Path:
+    """A path that does not hold a *different* file.
+
+    Returns ``target`` when it is free or already holds these bytes; otherwise appends the
+    digest and, if that is taken too, a counter. The previous single retry could still land
+    on an occupied name and overwrite it.
+    """
+    candidate = target
+    attempt = 1
+    while candidate.exists() and _digest(candidate) != digest:
+        suffix = f"-{digest[:8]}" if attempt == 1 else f"-{digest[:8]}-{attempt}"
+        candidate = target.with_name(f"{target.stem}{suffix}{target.suffix}")
+        attempt += 1
+        if attempt > 100:  # pragma: no cover - a library this dense has other problems
+            raise OSError(f"cannot find a free name for {target}")
+    return candidate
+
+
 def _unchanged(path: Path, entry: dict[str, str]) -> bool:
     """Whether the cached digest can be trusted without reading the file.
 
@@ -79,7 +97,9 @@ class DefaultLayout:
         root: str | Path,
         pattern: str | Callable[..., str] = "{id}",
         *,
-        attachment_pattern: str | Callable[..., str] = "{key}{ext}",
+        #: The file keeps the name it arrived with: a key-derived name would reintroduce
+        #: drift into a layout that is otherwise built on identity.
+        attachment_pattern: str | Callable[..., str] = "{original}{ext}",
         rename_attachments: bool = True,
     ) -> None:
         self.root = Path(root)
@@ -205,13 +225,13 @@ class DirectoryRepository:
 
     def rename_attachment(self, reference: Reference, attachment: Attachment) -> Attachment:
         """Give a managed attachment the name the current layout asks for."""
-        assert isinstance(self.layout, AttachmentLayout)
-        current = self.layout.root / Path(attachment.path)
-        target = self.layout.attachment_for(reference, current)
-        if target == current or not current.exists():
+        if not attachment.managed or not isinstance(self.layout, AttachmentLayout):
             return attachment
-        if target.exists() and _digest(target) != attachment.sha256:
-            target = target.with_name(f"{target.stem}-{attachment.sha256[:8]}{target.suffix}")
+        current = self.layout.root / Path(attachment.path)
+        proposed = self.layout.attachment_for(reference, current)
+        if proposed == current or not current.exists():
+            return attachment
+        target = free_path(proposed, attachment.sha256)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(current), str(target))
         return replace(attachment, path=self._store(target))
@@ -222,9 +242,12 @@ class DirectoryRepository:
         Used when a reference is folded into another: the survivor must own the file before
         the folded record's directory is removed.
         """
-        target_dir = self.layout.directory_for(reference)
-        target = target_dir / Path(attachment.path).name
-        source = self.layout.root / attachment.path
+        source = self.layout.root / Path(attachment.path)
+        if isinstance(self.layout, AttachmentLayout):
+            proposed = self.layout.attachment_for(reference, source)
+        else:  # pragma: no cover - a layout without attachments cannot have produced one
+            proposed = self.layout.directory_for(reference) / source.name
+        target = free_path(proposed, attachment.sha256)
         if source.exists() and source != target:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(source), str(target))
@@ -499,6 +522,8 @@ class DirectoryRepository:
         self._items.pop(reference.id, None)
         self._digests.pop(reference.id, None)
         if path is not None:
+            # The record went first: a leftover file is reported by check(), a record
+            # pointing at deleted files would be a lie.
             for attachment in reference.attachments:
                 if attachment.managed:
                     (path.parent / Path(attachment.path).name).unlink(missing_ok=True)

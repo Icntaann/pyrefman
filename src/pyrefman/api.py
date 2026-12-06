@@ -9,7 +9,13 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from .adapters import RECORD_NAME, RESERVED_NAMES, DefaultLayout, DirectoryRepository
+from .adapters import (
+    RECORD_NAME,
+    RESERVED_NAMES,
+    DefaultLayout,
+    DirectoryRepository,
+    free_path,
+)
 from .core.citation import STYLES
 from .core.citation import render as render_citation
 from .core.conformance import ConformanceReport, Misplaced
@@ -304,7 +310,8 @@ class ReferenceManager:
         renamed = reference.with_key(new_key)
         self.repository.save(renamed)
         self._rebuild_lookups()
-        return renamed
+        # save() may have relocated the record and its files; return the stored object.
+        return self.repository.get(renamed.id) or renamed
 
     def merge(self, keep_key: str, other_key: str) -> MergeReport:
         """Fold one reference into another that describes the same work."""
@@ -377,11 +384,9 @@ class ReferenceManager:
                 f"{target.name!r} is the library's own file and cannot be used for an attachment"
             )
         root = self.layout.root.resolve()
-        if not target.resolve().is_relative_to(root) and target.resolve() != root / target.name:
+        if not target.resolve().is_relative_to(root):
             raise ValueError(f"attachment target {target} escapes the library at {root}")
-        if target.exists() and _file_digest(target) != digest:
-            target = target.with_name(f"{target.stem}-{digest[:8]}{target.suffix}")
-        return target
+        return free_path(target, digest)
 
     def _relative_to_library(self, path: Path) -> str:
         root = self.layout.root.resolve()
@@ -401,11 +406,21 @@ class ReferenceManager:
 
         report = OrganizeReport()
         if dry_run:
+            layout = self.layout
             for reference in self.repository.all():
                 current = getattr(self.repository, "path_of", lambda _ref: None)(reference)
                 target = self.layout.record_for(reference)
                 if current is not None and current != target:
                     report.moves.append(Move(old=current, new=target))
+                if not isinstance(layout, AttachmentLayout):
+                    continue
+                for attachment in reference.attachments:
+                    if not attachment.managed:
+                        continue
+                    actual = layout.root / attachment.path
+                    proposed = layout.attachment_for(reference, actual)
+                    if proposed != actual:
+                        report.renames.append(Move(old=actual, new=proposed))
             return report
 
         for reference in self.repository.all():
@@ -438,8 +453,6 @@ class ReferenceManager:
         Nothing is moved here; ``organize()`` is what repairs. A layout built on the
         identity cannot fail this check, which is why the default one does.
         """
-        if not isinstance(self.layout, AttachmentLayout):
-            raise NotImplementedError("this layout does not place attachments")
         path_of = getattr(self.repository, "path_of", None)
         if path_of is None:
             raise NotImplementedError("this repository keeps no files to check")
@@ -459,11 +472,12 @@ class ReferenceManager:
                 )
 
             record_dir = (current or expected).parent
+            layout = self.layout
             for attachment in reference.attachments:
-                if not attachment.managed:
+                if not attachment.managed or not isinstance(layout, AttachmentLayout):
                     continue
-                actual = self.layout.root / attachment.path
-                expected_file = self.layout.attachment_for(reference, actual)
+                actual = layout.root / attachment.path
+                expected_file = layout.attachment_for(reference, actual)
                 if actual.parent != record_dir:
                     report.misplaced.append(
                         Misplaced(reference.id, record_dir / actual.name, actual, "outside-record")

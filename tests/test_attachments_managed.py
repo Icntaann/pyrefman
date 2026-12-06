@@ -32,9 +32,7 @@ def test_a_renamed_key_takes_the_attachment_along(tmp_path: Path) -> None:
     manager.rename("smith2020", "smith-widgets-2020")
 
     moved = manager.find("smith-widgets-2020")[0].attachments[0]
-    assert moved.path == "2020-smith-widgets-2020/smith-widgets-2020.pdf", (
-        "name follows the pattern"
-    )
+    assert moved.path == "2020-smith-widgets-2020/widgets.pdf", "name follows the pattern"
     assert (tmp_path / moved.path).exists(), "the file moved with the record"
     assert not (tmp_path / attachment.path).exists()
 
@@ -70,8 +68,10 @@ def test_a_file_named_like_the_record_is_refused(tmp_path: Path) -> None:
 def test_two_files_with_one_name_get_a_hash_suffix(tmp_path: Path) -> None:
     manager = ReferenceManager(tmp_path)
     manager.add(WIDGETS, type="article-journal", key="smith2020")
-    first = manager.attach("smith2020", paper(tmp_path, "a.pdf", b"first"))
-    second = manager.attach("smith2020", paper(tmp_path, "b.pdf", b"second"))
+    (tmp_path / "one").mkdir()
+    (tmp_path / "two").mkdir()
+    first = manager.attach("smith2020", paper(tmp_path / "one", "paper.pdf", b"first"))
+    second = manager.attach("smith2020", paper(tmp_path / "two", "paper.pdf", b"second"))
 
     assert first.path != second.path
     assert second.path.endswith(".pdf")

@@ -39,7 +39,7 @@ def test_an_attachment_is_copied_into_the_record_directory(tmp_path: Path) -> No
 
     attachment = manager.attach("smith2020", paper)
 
-    assert attachment.path == "2020-smith2020/smith2020.pdf", "named by the layout pattern"
+    assert attachment.path == "2020-smith2020/widgets.pdf", "the file keeps its own name"
     assert attachment.managed is True
     assert (tmp_path / attachment.path).read_bytes() == paper.read_bytes()
     assert paper.exists(), "the source file is copied, not moved"
@@ -71,9 +71,7 @@ def test_an_attachment_survives_a_reopen(tmp_path: Path) -> None:
     reopened = ReferenceManager(tmp_path)
     stored = reopened.find("widgets")[0]
 
-    assert [attachment.path for attachment in stored.attachments] == [
-        "2020-smith2020/smith2020.pdf"
-    ]
+    assert [attachment.path for attachment in stored.attachments] == ["2020-smith2020/widgets.pdf"]
 
 
 def test_an_unknown_attachment_field_does_not_cost_the_record(tmp_path: Path) -> None:
@@ -142,7 +140,7 @@ def test_organizing_keeps_every_reference_and_its_attachments(tmp_path: Path) ->
 
     found = reorganised.find("widgets")
     assert [reference.id for reference in found] == [created.id]
-    assert [attachment.path for attachment in found[0].attachments] == ["smith2020/smith2020.pdf"]
+    assert [attachment.path for attachment in found[0].attachments] == ["smith2020/widgets.pdf"]
 
 
 def test_the_record_on_disk_lists_the_attachment(tmp_path: Path) -> None:
@@ -155,6 +153,6 @@ def test_the_record_on_disk_lists_the_attachment(tmp_path: Path) -> None:
 
     document = yaml.safe_load(next(tmp_path.rglob(RECORD_NAME)).read_text(encoding="utf-8"))
     (attachment,) = document["custom"]["refman"]["attachments"]
-    assert attachment["path"] == "2020-smith2020/smith2020.pdf"
+    assert attachment["path"] == "2020-smith2020/widgets.pdf"
     assert attachment["source"] == "download"
     assert len(attachment["sha256"]) == 64

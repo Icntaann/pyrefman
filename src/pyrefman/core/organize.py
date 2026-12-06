@@ -19,6 +19,8 @@ class OrganizeReport:
     """What ``organize()`` did — empty when every record already sat where it belongs."""
 
     moves: list[Move] = field(default_factory=list)
+    #: Attachments given the name the layout asks for — planned, then carried out.
+    renames: list[Move] = field(default_factory=list)
 
     @property
     def moved(self) -> int:

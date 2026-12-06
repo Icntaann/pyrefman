@@ -31,8 +31,8 @@ every connection to the outside world — importer, resolver, file layout — is
 plugin.
 
 Callers get domain objects instead of field dictionaries: `manager.add(...)` returns a
-Reference, `manager.find("widgets")` a list of them. Ten methods cover the lifecycle:
-create, import, export, find, merge, cite, attach, rename, organise, reconcile.
+Reference, `manager.find("widgets")` a list of them. Eleven methods cover the lifecycle:
+create, import, export, find, merge, cite, attach, rename, organise, reconcile, check.
 
 ## User Stories
 
@@ -189,6 +189,12 @@ with `reconcile()` reporting what is missing or changed first. Neither guesses: 
 whose path no longer matches its layout is moved, an attachment the library does not manage
 is left alone, and nothing is deleted.
 
+**Conformance is its own question (ADR-0006).** `check()` reports what exists but does
+not follow the layout — `misplaced` with a reason of `record`, `outside-record` or
+`attachment-name`, and `unknown` for files inside a record's directory that the library
+never wrote. `organize(dry_run=True)` shows the plan, `organize()` carries it out. Nothing
+in this path deletes a file.
+
 **Attachments belong to the record.** A Layout decides where an attachment file lives, using
 the same pattern rule as every other name (ADR-0005): inside the record's directory, default
 `{key}{ext}`. `attach()` copies the file into the library, so a record owns what it points
@@ -209,12 +215,12 @@ too — `missing` or `changed`, reported on the next run. The cache is a memo, n
 truth: deleting it costs one round of `adopted` reports and nothing else, and a library
 copied without it reports its records once rather than losing them.
 
-**API contract.** Ten methods on `ReferenceManager`, all returning domain objects or
+**API contract.** Eleven methods on `ReferenceManager`, all returning domain objects or
 reports, never raw data:
 
 `add(fields=None, *, type, key, source, identifier)` · `import_from(path)` · `export_to(path, fmt)` ·
 `find(query)` · `merge(keep_key, other_key)` · `cite(key, style)` · `attach(key, path)` ·
-`rename(current_key, new_key)` · `organize()` · `reconcile()`
+`rename(current_key, new_key)` · `organize(dry_run=False)` · `reconcile()` · `check()`
 
 `rename` was added when the identity work showed that user stories 14–15 (rename without
 losing identity, old key still findable) had no entry point in the API.
