@@ -18,3 +18,7 @@ dist/
 # Library cache (see INDEX_NAME)
 .refman-index.json
 .refman-index.log
+
+# graphify output
+.graphify-cache/
+graphify-out/
