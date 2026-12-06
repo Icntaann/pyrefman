@@ -115,15 +115,32 @@ class ReferenceManager:
         source: str = "manual",
         identifier: str | None = None,
     ) -> Reference | None:
-        """Create a reference, or fold it into the one that already describes the work.
+        """
+        Create a reference, or fold it into the one that already describes the work.
 
-        With ``identifier`` the fields come from a resolver instead of the caller. An
-        identifier no resolver can answer is not an error: the call returns ``None``
-        and ``last_resolution`` carries the reason.
+        Parameters
+        ----------
+        fields : dict, optional
+            CSL fields of the work. Required unless ``identifier`` is given.
+        type : str, optional
+            CSL type, default ``"article"``. A resolver may override it.
+        key : str, optional
+            Citation key. Derived from author and year when omitted.
+        source : str, optional
+            Where the values came from, recorded in their provenance. Default ``"manual"``.
+        identifier : str, optional
+            A DOI, ISBN or arXiv id, resolved through the resolver stage.
 
-        Duplicates are recognised by identifier first and by normalised title second.
-        Two references sharing a key would share a record path, and the second write
-        would destroy the first, so uniqueness is enforced unless switched off.
+        Returns
+        -------
+        Reference or None
+            The new reference, the one it folded into, or ``None`` when the identifier could not
+            be resolved — the reason is on ``last_resolution``.
+
+        Examples
+        --------
+        >>> manager.add({"title": "On Widgets"}, type="article-journal").citation_key
+        'smith2020'
         """
         self.last_collision = None
         self.last_merge = None
@@ -289,14 +306,43 @@ class ReferenceManager:
         return merged, report
 
     def find(self, query: str) -> list[Reference]:
-        """References whose title, any key or an author matches the query."""
+        """
+        Search the library.
+
+        Parameters
+        ----------
+        query : str
+            Matched against keys, aliases, titles, authors, year and identifiers.
+
+        Returns
+        -------
+        list of Reference
+            Every reference that matches, most specific match first.
+        """
         return [reference for reference in self.repository.all() if reference.matches(query)]
 
     def rename(self, current_key: str, new_key: str) -> Reference:
-        """Change a reference's citation key, keeping the old one as an alias.
+        """
+        Give a reference a new citation key, keeping the old one as an alias.
 
-        Refuses a key another reference already holds: silently suffixing what the
-        caller typed would hide that the request could not be honoured.
+        Parameters
+        ----------
+        current_key : str
+            Key or alias the reference is known by now.
+        new_key : str
+            The key it should be known by.
+
+        Returns
+        -------
+        Reference
+            The stored reference, with attachments already moved if the layout asked for it.
+
+        Raises
+        ------
+        KeyError
+            If no reference carries ``current_key``.
+        ValueError
+            If ``new_key`` is taken or malformed.
         """
         reference = self.repository.find_by_key(current_key)
         if reference is None:
@@ -314,7 +360,26 @@ class ReferenceManager:
         return self.repository.get(renamed.id) or renamed
 
     def merge(self, keep_key: str, other_key: str) -> MergeReport:
-        """Fold one reference into another that describes the same work."""
+        """
+        Fold one reference into another.
+
+        Parameters
+        ----------
+        keep_key : str
+            Key of the reference that survives.
+        other_key : str
+            Key of the reference that is folded in and deleted.
+
+        Returns
+        -------
+        MergeReport
+            What was taken over, what was kept, and which aliases were added.
+
+        Raises
+        ------
+        ValueError
+            If both keys name the same reference.
+        """
         keep = self.repository.find_by_key(keep_key)
         other = self.repository.find_by_key(other_key)
         if keep is None:
@@ -425,10 +490,20 @@ class ReferenceManager:
             return str(path)
 
     def organize(self, dry_run: bool = False) -> OrganizeReport:
-        """Move every record onto the layout currently in force.
+        """
+        Move every record onto the layout currently in force.
 
-        The repair half of ``reconcile()``: run with ``dry_run=True`` to see what would
-        move before anything does.
+        The repair half of ``reconcile()`` and ``check()``.
+
+        Parameters
+        ----------
+        dry_run : bool, optional
+            Plan only: report the moves and renames without performing them.
+
+        Returns
+        -------
+        OrganizeReport
+            ``moves`` for records, ``renames`` for attachments.
         """
         if not isinstance(self.repository, Organizer):
             raise NotImplementedError("this repository has no records to move")
@@ -549,15 +624,21 @@ class ReferenceManager:
         return report
 
     def import_from(self, path: str | Path, *, enrich: bool | None = None) -> ImportReport:
-        """Read a file through the importer that claims its extension.
+        """
+        Import records from a file.
 
-        An entry that duplicates a reference already in the library folds into it, so
-        importing the same file twice adds nothing the second time. A file whose bytes are
-        already attached resolves to that reference.
+        Parameters
+        ----------
+        path : str or pathlib.Path
+            The file. Its suffix picks the importer.
+        enrich : bool, optional
+            Resolve an identifier found in the fields and merge the result. Defaults to what the
+            importer asks for — true for PDF, false otherwise.
 
-        With ``enrich`` a DOI found in the imported fields is looked up through the resolver
-        stage and merged in; ``enrich=False`` keeps what the file itself said. The importer
-        never reaches the network — this does, which is why it can be switched off.
+        Returns
+        -------
+        ImportReport
+            ``added``, ``merged``, ``skipped``, ``duplicates`` and ``warnings``.
         """
         source = Path(path)
         importer = next(
@@ -630,16 +711,40 @@ class ReferenceManager:
         return None
 
     def export_to(self, path: str | Path, fmt: str = "bibtex") -> Path:
-        """Write the whole library in one format."""
+        """
+        Write the library in a format a plugin provides.
+
+        Parameters
+        ----------
+        path : str or pathlib.Path
+            Destination file; its suffix picks the exporter.
+        fmt : str, optional
+            Format name when the suffix does not say it. Default ``"bibtex"``.
+
+        Returns
+        -------
+        pathlib.Path
+            The file written.
+        """
         if fmt != "bibtex":
             raise ValueError(f"unknown export format {fmt!r}")
         return BibTeXExporter().write(self.repository.all(), Path(path))
 
     def cite(self, key: str, style: str = "author-year") -> str:
-        """Render one reference as an in-text citation.
+        """
+        Render one reference as a citation.
 
-        A numeric style needs an order, and the order is the library's own: sorted by
-        citation key, so the same library always numbers the same way.
+        Parameters
+        ----------
+        key : str
+            Key or alias of the reference.
+        style : str, optional
+            ``"author-year"`` (default) or ``"numeric"``.
+
+        Returns
+        -------
+        str
+            The rendered citation.
         """
         reference = self.repository.find_by_key(key)
         if reference is None:
