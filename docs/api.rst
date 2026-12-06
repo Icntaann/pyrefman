@@ -136,6 +136,9 @@ implementations are read together.
    * - :class:`pyrefman_csl.CslJsonExporter`
      - ``pyrefman-csl``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``csl-json``
+   * - :class:`pyrefman_csv.CsvExporter`
+     - ``pyrefman-csv``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``csv``
    * - :class:`pyrefman_crossref.CrossrefResolver`
      - ``pyrefman-crossref``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``doi``

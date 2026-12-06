@@ -75,6 +75,7 @@ IMPLEMENTATIONS = {
     "pyrefman.ports.Exporter": [
         "pyrefman_bibtex.BibTeXExporter",
         "pyrefman_csl.CslJsonExporter",
+        "pyrefman_csv.CsvExporter",
     ],
 }
 
