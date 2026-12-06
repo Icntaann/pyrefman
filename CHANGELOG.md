@@ -27,6 +27,39 @@ covers both.
 **Note:** this needs `pyrefman` 0.1.0a4 (below) — a resolver may return a `custom`
 payload, and the library reports what it had to ignore instead of dropping it silently.
 
+## pyrefman-pdf 0.1.0a1 — 2026-12-06
+
+**Added**
+
+- A PDF importer that reads what the file says about itself: XMP first, the document
+  information dictionary for whatever XMP left empty, merged field by field. Each field
+  records `pdf-xmp` or `pdf-docinfo`, and precedence now ranks them (3 and 4).
+- A file with no title is reported in `ImportReport.skipped`; an unreadable or hostile PDF is
+  reported too, never raised.
+- A DOI found in the file is resolved through the resolver stage by default
+  (`enrich_by_default`); a failing resolver becomes a line in the report instead of silence.
+- A PDF whose bytes are already attached resolves to the reference that owns it.
+
+**Deliberately absent:** text extraction, and `issued` from `/CreationDate` — that date says
+when the file was written, not when the work was published.
+
+## 0.1.0a7 — 2026-12-06
+
+**Added** — what the PDF importer needed from the core
+
+- `ImportedEntry.field_sources`: an importer may say where *each* field came from, not only
+  the entry as a whole.
+- `ImportReport.duplicates`: a file whose bytes the library already holds.
+- `import_from(path, enrich=…)` defers to the importer's `enrich_by_default` when not given.
+
+**Fixed** — found by reviewing the PDF work before releasing it
+
+- `import_from` checked "already attached" after parsing, so a metadata-less file never
+  reached that check.
+- A second reference created by enrichment was persisted and reported nowhere; a failing
+  resolver's reason was discarded.
+- Warnings were added twice when an importer returned them on both the entry and the result.
+
 ## 0.1.0a6 — 2026-12-06
 
 **Added**
