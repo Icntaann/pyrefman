@@ -49,6 +49,19 @@ separately, so one entry per package.
 - `entries_from_text()` parses a document that is already in memory, for a resolver that
   receives CSL-JSON over the network.
 
+## pyrefman-csv 0.1.0a1 — 2026-12-06
+
+**Added**
+
+- CSV as its own distribution, exporter only: `CsvExporter` under `pyrefman.exporters`,
+  answering `fmt="csv"`.
+- A fixed column order with an English header: `citation-key`, `type`, `title`, `author`,
+  `year`, `container-title`, `publisher`, `volume`, `issue`, `page`, `DOI`, `URL`, `id`.
+  Authors share one cell joined with `; `, a missing field is an empty cell, and `year` comes
+  from the record's issued date.
+- RFC 4180 quoting through the standard `csv` module, so a comma, a quote or a newline in a
+  cell cannot break the table. UTF-8, one header line.
+
 ## pyrefman 0.1.0a8 — 2026-12-06
 
 **Changed**
