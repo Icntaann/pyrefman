@@ -341,6 +341,35 @@ class ReferenceManager:
         another name does not duplicate the attachment. The copy is what makes the record
         own the file — an attachment the library did not copy is marked unmanaged and left
         where it lies.
+
+        Parameters
+        ----------
+        key : str
+            Citation key or alias of the reference the file belongs to.
+        path : str or pathlib.Path
+            The file to copy. It is read, never moved or modified.
+        source : str, optional
+            How the file arrived, recorded in its provenance. Default ``"manual"``.
+
+        Returns
+        -------
+        Attachment
+            The new attachment, or the existing one when these bytes are already attached.
+
+        Raises
+        ------
+        KeyError
+            If no reference carries ``key``.
+        ValueError
+            If the destination would take a name the library keeps for itself, such as
+            ``refman.csl.yaml``.
+        NotImplementedError
+            If the layout in force cannot place attachments.
+
+        Examples
+        --------
+        >>> manager.attach("smith2020", "/tmp/widgets.pdf").path
+        '2020-smith2020/widgets.pdf'
         """
         reference = self.repository.find_by_key(key)
         if reference is None:
@@ -442,13 +471,34 @@ class ReferenceManager:
     def reconcile(self) -> ReconcileReport:
         """Report what happened while nobody looked: missing, changed, adopted, orphaned.
 
-        This answers "what happened?". Whether the library still follows its own layout is a
-        different question — ask ``check()``.
+        The comparison is against what the last run saw, so a record deleted while the tool
+        was closed is a difference too. Nothing is repaired here and nothing is deleted;
+        ``organize()`` is the repair.
+
+        Returns
+        -------
+        ReconcileReport
+            Four lists of findings, plus ``total`` and ``clean``.
+
+        See Also
+        --------
+        check : whether the library still follows its layout.
+        organize : the repair for both questions.
         """
         return self.repository.reconcile()
 
     def check(self) -> ConformanceReport:
         """Report files that exist and are unchanged but do not follow the layout.
+
+        A layout named by identity cannot fail this check, which is why that is the default.
+        Nothing is moved here: ``organize(dry_run=True)`` shows the plan, ``organize()``
+        carries it out.
+
+        Returns
+        -------
+        ConformanceReport
+            ``misplaced`` for files at the wrong path or under the wrong name, ``unknown``
+            for files inside a record's directory that the library never wrote.
 
         Nothing is moved here; ``organize()`` is what repairs. A layout built on the
         identity cannot fail this check, which is why the default one does.
