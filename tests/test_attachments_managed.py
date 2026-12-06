@@ -119,3 +119,22 @@ def test_a_pattern_with_an_unknown_field_says_so(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="surname"):
         manager.add(WIDGETS, type="article-journal")
+
+
+def test_merging_takes_the_folded_attachments_along(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+    manager.add(
+        {"title": "Widgets, extended", "DOI": "10.1234/widgets"},
+        type="article-journal",
+        key="smith-extended",
+    )
+    manager.attach("smith-extended", paper(tmp_path))
+
+    manager.merge("smith2020", "smith-extended")
+
+    survivor = manager.find("widgets")[0]
+    (attachment,) = survivor.attachments
+    assert attachment.managed is True
+    assert (tmp_path / attachment.path).exists(), "the file survived the fold"
+    assert attachment.path.startswith("2020-smith2020/")

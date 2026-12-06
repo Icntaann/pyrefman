@@ -252,6 +252,22 @@ class ReferenceManager:
         if title:
             self._by_title[title] = reference.id
 
+    def _adopt_files(self, merged: Reference, folded: Reference) -> Reference:
+        """Move a folded reference's managed attachments into the survivor's directory."""
+        adopt = getattr(self.repository, "adopt", None)
+        if adopt is None or not folded.attachments:
+            return merged
+
+        known = {attachment.sha256 for attachment in merged.attachments} - {
+            attachment.sha256 for attachment in folded.attachments
+        }
+        attachments = []
+        for attachment in merged.attachments:
+            if attachment.managed and attachment.sha256 not in known:
+                attachment = adopt(merged, attachment)
+            attachments.append(attachment)
+        return replace(merged, attachments=attachments)
+
     def _fold(self, keep: Reference, other: Reference) -> tuple[Reference, MergeReport]:
         """Merge and drop aliases another reference already holds."""
         merged, report = merge_references(keep, other)
@@ -301,6 +317,8 @@ class ReferenceManager:
             raise ValueError("cannot merge a reference into itself")
 
         merged, report = self._fold(keep, other)
+        # The survivor must own the folded reference's files before its directory goes.
+        merged = self._adopt_files(merged, other)
         # Record first, then forget the folded one: a crash leaves a duplicate, not a gap.
         self.repository.save(merged)
         self.repository.delete(other)

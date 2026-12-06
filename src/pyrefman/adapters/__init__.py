@@ -20,7 +20,7 @@ except ImportError:  # pragma: no cover - depends on how PyYAML was built
     from yaml import SafeDumper as _Dumper  # type: ignore[assignment]
     from yaml import SafeLoader as _Loader  # type: ignore[assignment]
 
-from ..core.model import Reference
+from ..core.model import Attachment, Reference
 from ..core.patterns import render
 from ..core.reconcile import Finding, ReconcileReport
 from ..ports import Layout
@@ -186,6 +186,20 @@ class DirectoryRepository:
                 shutil.move(str(source), str(target))
             attachments.append(replace(attachment, path=self._store(target)))
         return replace(reference, attachments=attachments)
+
+    def adopt(self, reference: Reference, attachment: Attachment) -> Attachment:
+        """Move one attachment's file into this reference's directory.
+
+        Used when a reference is folded into another: the survivor must own the file before
+        the folded record's directory is removed.
+        """
+        target_dir = self.layout.directory_for(reference)
+        target = target_dir / Path(attachment.path).name
+        source = self.layout.root / attachment.path
+        if source.exists() and source != target:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(source), str(target))
+        return replace(attachment, path=self._store(target))
 
     def organize(self, reference: Reference) -> tuple[Path, Path] | None:
         """Move a record onto its layout path. Returns ``(old, new)`` when it moved.
