@@ -1,7 +1,7 @@
 # pyrefman-bibtex
 
-Reads and writes BibTeX for [pyrefman](https://github.com/Icntaann/pyrefman): one
-`pyrefman.importers` entry point and one `pyrefman.exporters` entry point, both named
+Reads BibTeX and BibLaTeX, writes BibLaTeX, for [pyrefman](https://github.com/Icntaann/pyrefman):
+one `pyrefman.importers` entry point and one `pyrefman.exporters` entry point, both named
 `bibtex`.
 
 ```sh
@@ -45,8 +45,29 @@ with its line number and skipped, so one broken entry does not cost the file.
 
 ## What it writes
 
-Every reference becomes an entry under its current citation key. A CSL type with no BibTeX
-counterpart is written as `@misc` rather than dropped.
+BibLaTeX. Every reference becomes an entry under its current citation key, and the
+fields go out under their BibLaTeX spellings:
+
+- `@online`, `@software`, `@report` and `@thesis` keep the names BibLaTeX gives them; a
+  CSL type with no BibLaTeX counterpart is written as `@misc` rather than dropped.
+- A journal container is `journaltitle`; any other container — a chapter's book, a
+  proceedings — is `booktitle`.
+- `date` carries the issued date with the precision the record has (`2020`, `2020-05`
+  or `2020-05-01`), and `urldate` carries the accessed date.
+- `location` is the publisher place, `pages` the page range, `number` the issue;
+  `version`, `doi`, `url`, `edition`, `series`, `pagetotal`, `shorttitle` and the rest
+  of the plain-string fields use their BibLaTeX names too.
+- `title`, `author` and `editor` keep their structured handling.
+
+Two things do not come back as they went in, because the record does not keep what a
+lossless reverse would need. `subtitle` is folded into the title on import, so export
+writes one `title`; `eprint` is turned into a `url` and a `note` on import, so export
+writes those and not `eprint`. Inventing a split or an identifier back from the stored
+value would be guessing.
+
+Both directions read the same table: one declaration per field and per entry type says
+which spellings the importer accepts and which single spelling the exporter writes, so
+the two cannot drift apart.
 
 ## What it deliberately does not do
 

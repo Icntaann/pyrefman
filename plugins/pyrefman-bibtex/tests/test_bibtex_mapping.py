@@ -51,7 +51,7 @@ def test_export_uses_the_entry_type_that_matches(tmp_path: Path) -> None:
     types = {entry.key: entry.entry_type for entry in bibtexparser.parse_file(str(written)).entries}
     assert types == {
         "book2020": "book",
-        "thesis2020": "phdthesis",
+        "thesis2020": "thesis",
         "paper2020": "article",
         "chapter2020": "inbook",
     }
@@ -76,7 +76,7 @@ def test_export_names_the_container_by_entry_type(tmp_path: Path) -> None:
         entry.key: {field.key for field in entry.fields}
         for entry in bibtexparser.parse_file(str(written)).entries
     }
-    assert "journal" in fields["paper2020"]
+    assert "journaltitle" in fields["paper2020"]
     assert "booktitle" in fields["chapter2020"]
 
 
