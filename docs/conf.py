@@ -4,20 +4,16 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from sphinx.application import Sphinx
+if TYPE_CHECKING:
+    from sphinx.application import Sphinx
 
 ROOT = Path(__file__).resolve().parent.parent
 # The core and every plugin ship from this repository; each keeps its own source tree.
-for package in (
-    "src",
-    "plugins/pyrefman-bibtex/src",
-    "plugins/pyrefman-csl/src",
-    "plugins/pyrefman-crossref/src",
-    "plugins/pyrefman-arxiv/src",
-    "plugins/pyrefman-pdf/src",
-):
-    sys.path.insert(0, str(ROOT / package))
+# Globbing the plugins tree means a new directory is importable without an entry here.
+SOURCES = [ROOT / "src", *sorted((ROOT / "plugins").glob("*/src"))]
+sys.path[:0] = [str(source) for source in SOURCES]
 
 project = "pyrefman"
 author = "Icntaann"
