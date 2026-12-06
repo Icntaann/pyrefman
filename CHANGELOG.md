@@ -53,6 +53,22 @@ separately, so one entry per package.
   same way every other importer does. The behaviour is unchanged.
 - Needs `pyrefman` 0.1.0a9, the first release with that reader.
 
+## pyrefman-ris 0.1.0a1 — unreleased
+
+**Added**
+
+- RIS as its own distribution: `RisImporter` under `pyrefman.importers`, so a catalogue
+  export imports without a converter.
+- Record types `JOUR`, `BOOK`, `CHAP`, `CONF`/`CPAPER`, `THES`, `RPRT` and `GEN` map onto
+  their nearest CSL types; an unknown type becomes `article` with a report line.
+- Author, editor, title, container title, publisher, place, year, volume, issue, pages,
+  DOI, URL, abstract, keywords and notes are read; an unknown tag is named in the report
+  and the record is kept.
+- RIS dates in the forms catalogues emit — `2020`, `2020///`, `2020/05/01/` — become a
+  CSL `issued` date instead of a string.
+- Reads through `pyrefman.core.encoding.read_text`, and declares a line-start signature on
+  `TY  - ` so a file is claimed by its content. Needs `pyrefman` 0.1.0a9.
+
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 
 **Added**
@@ -66,6 +82,19 @@ separately, so one entry per package.
   from a file and are reported.
 - `entries_from_text()` parses a document that is already in memory, for a resolver that
   receives CSL-JSON over the network.
+
+## pyrefman-csv 0.1.0a1 — 2026-12-06
+
+**Added**
+
+- CSV as its own distribution, exporter only: `CsvExporter` under `pyrefman.exporters`,
+  answering `fmt="csv"`.
+- A fixed column order with an English header: `citation-key`, `type`, `title`, `author`,
+  `year`, `container-title`, `publisher`, `volume`, `issue`, `page`, `DOI`, `URL`, `id`.
+  Authors share one cell joined with `; `, a missing field is an empty cell, and `year` comes
+  from the record's issued date.
+- RFC 4180 quoting through the standard `csv` module, so a comma, a quote or a newline in a
+  cell cannot break the table. UTF-8, one header line.
 
 ## pyrefman 0.1.0a8 — 2026-12-06
 
