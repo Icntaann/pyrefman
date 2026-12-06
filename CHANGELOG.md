@@ -89,6 +89,16 @@ separately, so one entry per package.
   CSL `issued` date instead of a string.
 - Reads through `pyrefman.core.encoding.read_text`, and declares a line-start signature on
   `TY  - ` so a file is claimed by its content. Needs `pyrefman` 0.1.0a9.
+- `RisExporter` under `pyrefman.exporters`, so `export_to(path, fmt="ris")` writes the
+  library as RIS. One `TY  - ` … `ER  - ` block per record, in library order.
+- Each block carries `AU` per author, `TI`, `T2` for the container, `PY`, `VL`, `IS`,
+  `SP`/`EP`, `DO`, `UR`, `AB` and `KW`; a field the record does not have omits its tag.
+- A value that would break the line format — a newline, a tag-like line, `ER  - ` inside a
+  value — is rewritten so every word survives rather than truncated.
+- CSL types map back through the importer's own table (`article-journal` to `JOUR`, and so
+  on); a type RIS has no counterpart for is written as `GEN`.
+- A round-trip test proves that export then import returns the same type, year, container
+  title and pages.
 
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 
