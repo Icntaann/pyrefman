@@ -49,9 +49,9 @@ claims, and ``choose`` applies the claims without running the plugin.
 Head decoding
 -------------
 
-Selection matches signatures against text, so the head of a file has to be decoded whatever
-encoding wrote it. These helpers own that guess for the first 8 KiB; parsing stays with the
-importer, which still reads and decodes the whole file itself.
+Selection matches signatures against decoded text, so the head of a file has to be decoded
+whatever encoding wrote it. The whole-file reader applies the same policy for an importer,
+which parses the text but does not guess its encoding.
 
 .. autosummary::
    :toctree: generated
@@ -59,6 +59,7 @@ importer, which still reads and decodes the whole file itself.
 
    pyrefman.core.encoding.decode_head
    pyrefman.core.encoding.read_head
+   pyrefman.core.encoding.read_text
 
 Reports
 -------

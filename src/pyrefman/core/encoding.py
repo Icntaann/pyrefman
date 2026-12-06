@@ -1,8 +1,8 @@
-"""Decoding the first kilobytes of a file in whatever encoding wrote it.
+"""Decoding a file in whatever encoding wrote it.
 
-Selection matches signatures against text, so an old UTF-16 export and a modern UTF-8 file
-must decode to the same characters. One decoder owns that guess for the head; parsing is
-untouched, and an importer still reads and decodes its whole file itself.
+Selection matches signatures against the decoded head, so an old UTF-16 export and a modern
+UTF-8 file must decode to the same characters. The same policy decodes a whole file for an
+importer: one decoder owns the guess, and parsing stays with the plugin.
 """
 
 from __future__ import annotations
@@ -74,6 +74,28 @@ def read_head(path: Path) -> str:
     """
     with Path(path).open("rb") as handle:
         return decode_head(handle.read(HEAD_BYTES))
+
+
+def read_text(path: Path) -> str:
+    """Read a whole file and decode it with the same tolerance as :func:`read_head`.
+
+    A byte-order mark selects UTF-8 or UTF-16 and is not part of the text; NULL-byte parity
+    recognises UTF-16 without a mark; UTF-8 is tried next and Windows-1252 with replacement
+    is the fallback. An importer reads a file people already own through this function
+    instead of carrying its own guess, so every format treats those files alike.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        The file to read. It is opened in binary mode and read to the end.
+
+    Returns
+    -------
+    str
+        The decoded file, with a leading byte-order mark removed. Invalid or truncated
+        bytes become ``\ufffd``; this function never raises for the bytes it reads.
+    """
+    return decode_head(Path(path).read_bytes())
 
 
 def _utf16_order(data: bytes) -> str | None:
