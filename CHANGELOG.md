@@ -27,6 +27,34 @@ covers both.
 **Note:** this needs `pyrefman` 0.1.0a4 (below) — a resolver may return a `custom`
 payload, and the library reports what it had to ignore instead of dropping it silently.
 
+## 0.1.0a6 — 2026-12-06
+
+**Added**
+
+- Attachments become the library's own files: `attach()` copies the file into the record's
+  directory and marks it `managed`. Only managed files are moved by `organize()`, by a key
+  change or by a merge, and removed by `delete()`.
+- Names come from a pattern — a format string or a callable (ADR-0005) — for the citation
+  key, the record directory and an attachment's file name.
+- The default record directory is `{id}`: the record's identity, not its citation key. A
+  default library therefore never moves, and `organize()` is the only thing that moves
+  anything. Key-derived layouts stay available; the spec states what they cost.
+- `check()` reports what exists but does not follow the layout (`misplaced`, `unknown`), and
+  `organize(dry_run=True)` shows the plan before anything moves (ADR-0006).
+- `reconcile()` also reports attachments: a deleted PDF is `missing`, a replaced one
+  `changed`.
+
+**Fixed** — found by reviewing this work before releasing it
+
+- A collision suffix could still land on an occupied name and overwrite the file, in `attach`
+  and in the rename repair. Both now search for a free name.
+- Merging two references with same-named attachments replaced one of them; both survive now.
+- `rename_attachment` would move a file the library does not own.
+- `delete()` removed the files before the record, the inverse of the documented write order.
+- `organize(dry_run=True)` announced record moves but not attachment renames.
+- The default attachment name is `{original}{ext}` — a key-derived name would have
+  reintroduced drift into the layout that is supposed to have none.
+
 ## 0.1.0a5 — 2026-12-05
 
 **Fixed** — found by the same review
