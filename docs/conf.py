@@ -77,6 +77,7 @@ IMPLEMENTATIONS = {
         "pyrefman_bibtex.BibTeXExporter",
         "pyrefman_csl.CslJsonExporter",
         "pyrefman_csv.CsvExporter",
+        "pyrefman_ris.RisExporter",
     ],
 }
 

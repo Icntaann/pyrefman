@@ -30,8 +30,8 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - reads a PDF's XMP and DocInfo metadata
      - :class:`pyrefman_pdf.PdfImporter`
    * - ``pyrefman-ris``
-     - reads RIS exports from library catalogues
-     - :class:`pyrefman_ris.RisImporter`
+     - reads and writes RIS exports from library catalogues
+     - :class:`pyrefman_ris.RisImporter`, :class:`pyrefman_ris.RisExporter`
 
 The notes each package ships with
 ---------------------------------

@@ -28,3 +28,11 @@ CsvExporter
 
 .. autoclass:: CsvExporter
    :members:
+
+.. currentmodule:: pyrefman_ris
+
+RisExporter
+-----------
+
+.. autoclass:: RisExporter
+   :members:

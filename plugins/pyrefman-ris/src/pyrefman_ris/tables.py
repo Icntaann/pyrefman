@@ -22,6 +22,16 @@ TYPE_TO_CSL: dict[str, str] = {
 #: What an unknown record type becomes. It is imported, not dropped.
 FALLBACK_TYPE = "article"
 
+#: CSL item type -> the RIS record type written for it. Derived from :data:`TYPE_TO_CSL`,
+#: so the two directions cannot disagree. Where two RIS types share a CSL type, the first
+#: in that table wins: ``paper-conference`` is written as ``CONF``, not ``CPAPER``.
+CSL_TO_TYPE: dict[str, str] = {}
+for _ris_type, _csl_type in TYPE_TO_CSL.items():
+    CSL_TO_TYPE.setdefault(_csl_type, _ris_type)
+
+#: The RIS type a CSL type without a counterpart is written as.
+FALLBACK_RIS_TYPE = CSL_TO_TYPE[FALLBACK_TYPE]
+
 #: CSL field -> the RIS tags that carry it, best first. A field takes the first tag of
 #: its list that the block actually has, so a catalogue's ``T2`` and a hand-written
 #: ``JF`` do not fight over the container title.

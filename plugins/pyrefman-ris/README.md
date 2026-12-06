@@ -1,8 +1,8 @@
 # pyrefman-ris
 
-Reads RIS for [pyrefman](https://github.com/Icntaann/pyrefman): one `pyrefman.importers`
-entry point named `ris`. This is what library catalogues, Scopus, Web of Science and
-publisher sites hand out.
+Reads and writes RIS for [pyrefman](https://github.com/Icntaann/pyrefman): a
+`pyrefman.importers` entry point and a `pyrefman.exporters` entry point, both named `ris`.
+This is what library catalogues, Scopus, Web of Science and publisher sites hand out.
 
 ```sh
 pip install pyrefman pyrefman-ris
@@ -14,6 +14,8 @@ from pyrefman import ReferenceManager
 manager = ReferenceManager("library")
 report = manager.import_from("export.ris")
 print(report.added, report.warnings)
+
+manager.export_to("share.ris", fmt="ris")
 ```
 
 ## What it reads
@@ -50,17 +52,40 @@ A tag outside the table is named in the report and the rest of the record is sti
 imported. A block without a `TY` line costs only itself; the file's other records are
 unaffected. RIS has no citation key, so the manager derives one.
 
+## What it writes
+
+One `TY  - ` … `ER  - ` block per record, in the order the library lists them. The type is
+mapped back through the same table the importer reads: `article-journal` is `JOUR`, `book`
+is `BOOK`, `chapter` is `CHAP`, `paper-conference` is `CONF`, `thesis` is `THES`, `report`
+is `RPRT`, and `article` is `GEN`. A CSL type RIS has no counterpart for is written as
+`GEN` rather than dropped.
+
+A block carries `AU` per author — `Family, Given`, or a literal for a corporate author —
+then `TI`, `T2` for the container, `PY`, `VL`, `IS`, `SP`/`EP`, `DO`, `UR`, `AB` and `KW`.
+A field the record does not have is omitted, never written as an empty tag. A page range is
+split at its hyphen, and a single page is written as `SP` only. A date keeps the parts it
+has: `2020`, `2020/05/` or `2020/05/01/`. The `keyword` string is written as one `KW` line
+and imports back joined the same way.
+
+RIS has no quoting and no escaping, so a value that would break the line format is
+rewritten rather than truncated: a newline becomes a space, and a tag-like run inside a
+value is spaced differently (`ER  - ` becomes `ER - `). Every word of the original survives.
+
+Export then import returns the same type, year, container title and pages, and the same
+title, authors, volume, issue, DOI, URL, abstract and keywords wherever the record had them.
+
 ## What it deliberately does not do
 
-No exporter: `export_to(..., fmt="ris")` needs a plugin that is not this one. No Zotero's
-RIS extensions, no site scrapers, and no attempt at tags or record types beyond what
-catalogues actually emit. An unmapped tag is reported, not guessed into a field.
+The exporter writes the catalogue tags above, not every field a record may hold: editor,
+publisher, place and notes stay in the library. There is no Zotero RIS extension, no site
+scraper, and no attempt at tags or record types beyond what catalogues actually emit. An
+unmapped tag is reported on import, not guessed into a field.
 
 ## Encoding
 
 The file is read through `pyrefman.core.encoding.read_text`, the same reader BibTeX uses:
 UTF-8, a byte-order mark, UTF-16 with or without one, and Windows-1252 all import the same
-way, and bad bytes never raise.
+way, and bad bytes never raise. The exporter writes UTF-8.
 
 ## Detection
 
