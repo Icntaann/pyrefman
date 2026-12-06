@@ -232,7 +232,7 @@ copied without it reports its records once rather than losing them.
 **API contract.** Eleven methods on ``ReferenceManager``, all returning domain objects or
 reports, never raw data:
 
-``add(fields=None, *, type, key, source, identifier)`` · ``import_from(path)`` · ``export_to(path, fmt)`` ·
+``add(fields=None, *, type, key, source, identifier)`` · ``import_from(path, fmt=None)`` · ``export_to(path, fmt)`` ·
 ``find(query)`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path)`` ·
 ``rename(current_key, new_key)`` · ``organize(dry_run=False)`` · ``reconcile()`` · ``check()``
 
