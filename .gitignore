@@ -22,3 +22,4 @@ dist/
 # graphify output
 .graphify-cache/
 graphify-out/
+site/

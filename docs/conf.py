@@ -1,0 +1,51 @@
+"""Sphinx configuration for the pyrefman documentation."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+project = "pyrefman"
+author = "Icntaann"
+copyright = "2026, Icntaann"
+
+extensions = [
+    "sphinx.ext.autodoc",
+    "sphinx.ext.autosummary",
+    "sphinx.ext.napoleon",
+    "sphinx.ext.viewcode",
+    "sphinx.ext.intersphinx",
+    "sphinx_autodoc_typehints",
+    "myst_parser",
+]
+
+autosummary_generate = True
+autodoc_member_order = "bysource"
+autodoc_typehints = "description"
+
+# Docstrings are written in the NumPy style (see the SciPy developer guide).
+napoleon_numpy_docstring = True
+napoleon_google_docstring = False
+napoleon_include_init_with_doc = True
+napoleon_use_param = True
+napoleon_use_rtype = True
+
+intersphinx_mapping = {"python": ("https://docs.python.org/3", None)}
+
+myst_enable_extensions = ["colon_fence", "deflist"]
+suppress_warnings = ["myst.xref_missing"]
+
+templates_path = ["_templates"]
+exclude_patterns = ["_build", "agents"]
+
+html_theme = "pydata_sphinx_theme"
+html_static_path = ["_static"]
+html_title = "pyrefman"
+html_theme_options = {
+    "github_url": "https://github.com/Icntaann/pyrefman",
+    "use_edit_page_button": False,
+    "show_toc_level": 2,
+    "navigation_with_keys": True,
+}

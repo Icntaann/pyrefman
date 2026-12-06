@@ -1,6 +1,6 @@
 """pyrefman — reference management as a Python library."""
 
 from .api import ReferenceManager
-from .core.model import Reference
+from .core.model import Attachment, Reference
 
-__all__ = ["Reference", "ReferenceManager"]
+__all__ = ["Attachment", "Reference", "ReferenceManager"]
