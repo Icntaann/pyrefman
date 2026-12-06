@@ -17,6 +17,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-csl``
      - reads and writes CSL-JSON
      - :class:`pyrefman_csl.CslJsonImporter`, :class:`pyrefman_csl.CslJsonExporter`
+   * - ``pyrefman-csv``
+     - writes a CSV table
+     - :class:`pyrefman_csv.CsvExporter`
    * - ``pyrefman-crossref``
      - resolves a DOI through the Crossref API
      - :class:`pyrefman_crossref.CrossrefResolver`
@@ -38,6 +41,7 @@ The notes each package ships with
 
    plugin-bibtex
    plugin-csl
+   plugin-csv
    plugin-crossref
    plugin-arxiv
    plugin-pdf

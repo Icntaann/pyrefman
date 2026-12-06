@@ -20,3 +20,11 @@ CslJsonExporter
 
 .. autoclass:: CslJsonExporter
    :members:
+
+.. currentmodule:: pyrefman_csv
+
+CsvExporter
+-----------
+
+.. autoclass:: CsvExporter
+   :members:
