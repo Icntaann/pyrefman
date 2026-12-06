@@ -1,5 +1,5 @@
-Selection
-====================================
+﻿Selection
+=================================
 
 .. currentmodule:: pyrefman.core.selection
 

@@ -1,5 +1,5 @@
-Signature
-====================================
+﻿Signature
+=================================
 
 .. currentmodule:: pyrefman.core.selection
 
