@@ -12,7 +12,7 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - What it does
      - Reference
    * - ``pyrefman-bibtex``
-     - reads BibTeX and BibLaTeX, writes BibTeX
+     - reads BibTeX and BibLaTeX, writes BibLaTeX
      - :class:`pyrefman_bibtex.BibTeXImporter`, :class:`pyrefman_bibtex.BibTeXExporter`
    * - ``pyrefman-csl``
      - reads and writes CSL-JSON

@@ -129,7 +129,7 @@ implementations are read together.
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.bib`` (BibTeX and BibLaTeX)
    * - :class:`pyrefman_bibtex.BibTeXExporter`
      - ``pyrefman-bibtex``
-     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``bibtex``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``bibtex`` (writes BibLaTeX)
    * - :class:`pyrefman_csl.CslJsonImporter`
      - ``pyrefman-csl``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.json``
