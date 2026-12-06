@@ -17,7 +17,7 @@ copyright = "2026, Icntaann"
 extensions = [
     "sphinx.ext.autodoc",
     "sphinx.ext.autosummary",
-    "sphinx.ext.napoleon",
+    "numpydoc",
     "sphinx.ext.viewcode",
     "sphinx.ext.intersphinx",
     "sphinx_autodoc_typehints",
@@ -25,15 +25,15 @@ extensions = [
 ]
 
 autosummary_generate = True
+# Members are documented where they belong: inside the class page, not in a summary table.
+autodoc_default_options = {"members": True, "show-inheritance": True}
 autodoc_member_order = "bysource"
 autodoc_typehints = "description"
 
-# Docstrings are written in the NumPy style (see the SciPy developer guide).
-napoleon_numpy_docstring = True
-napoleon_google_docstring = False
-napoleon_include_init_with_doc = True
-napoleon_use_param = True
-napoleon_use_rtype = True
+# Docstrings are written in the NumPy style, parsed by the extension SciPy itself uses.
+numpydoc_show_class_members = True
+numpydoc_class_members_toctree = False
+numpydoc_validation_checks = set()
 
 intersphinx_mapping = {"python": ("https://docs.python.org/3", None)}
 
