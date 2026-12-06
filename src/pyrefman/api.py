@@ -59,7 +59,50 @@ def _file_digest(path: Path) -> str:
 
 
 class ReferenceManager:
-    """A library of references under one root directory."""
+    """A library of references under one root directory.
+
+    This is the whole public surface: add, find, rename, merge, attach, organize,
+    reconcile, check, import, export and cite. Everything below it is a port or an
+    adapter, so a different store or layout is a matter of what you pass in.
+
+    Parameters
+    ----------
+    root : str or pathlib.Path
+        The library's root. Created on first write, not on construction.
+    layout : Layout, optional
+        Where records and their files sit. Defaults to :class:`DefaultLayout`, one
+        directory per record named after its identity.
+    key_fn : callable, default: ``default_key``
+        Derives a citation key when the caller names none. Takes the reference and the
+        keys already taken.
+    unique_keys : bool, default: True
+        Whether to rename a colliding key automatically. ``False`` lets two references
+        keep the same key, which only makes sense if the store can hold both.
+    importers : list of Importer, optional
+        Use exactly these, instead of what the registry discovers. The seam tests rely
+        on it.
+    registry : Registry, optional
+        Where importers and resolvers come from. Defaults to the registry built from
+        installed entry points.
+    repository : Repository, optional
+        Where records live. Defaults to a directory store on ``layout``.
+
+    Attributes
+    ----------
+    layout : Layout
+        The layout in force. Assigning a new one does not move files; ``organize()``
+        does that.
+    registry : Registry
+        The plugin registry this manager resolves and imports through.
+    repository : Repository
+        The store in use.
+    last_collision : tuple of (str, str) or None
+        ``(requested, used)`` when the last ``add()`` had to change a key.
+    last_merge : MergeReport or None
+        What the last fold into an existing record decided.
+    last_resolution : ResolutionReport or None
+        What the last identifier lookup produced, including its error.
+    """
 
     def __init__(
         self,
@@ -96,14 +139,27 @@ class ReferenceManager:
 
     @property
     def importers(self) -> list[Importer]:
-        """The importers this manager will use — read live, so late registration counts."""
+        """The importers this manager will use.
+
+        Returns
+        -------
+        list of Importer
+            Read live, so a plugin registered after construction still counts.
+        """
         if self._importers is not None:
             return self._importers
         return list(self.registry.importers.values())
 
     @property
     def plugin_warnings(self) -> list[str]:
-        """Plugins that failed to load, for a caller who wants to know."""
+        """Plugins that failed to load.
+
+        Returns
+        -------
+        list of str
+            One message per plugin that raised while being discovered. A broken plugin
+            must not stop the library from opening, so it is reported here instead.
+        """
         return list(self.registry.warnings)
 
     def add(

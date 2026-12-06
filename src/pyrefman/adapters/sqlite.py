@@ -30,7 +30,26 @@ CREATE TABLE IF NOT EXISTS bib_reference_keys (
 
 
 class SqliteRepository:
-    """References as rows. The whole CSL document is the payload, so nothing is lost."""
+    """References as rows. The whole CSL document is the payload, so nothing is lost.
+
+    The same ``Repository`` port as the directory store, for a library that is a single
+    file: no per-record paths, no attachments on disk, and no drift to reconcile.
+
+    Parameters
+    ----------
+    path : str or pathlib.Path
+        The database file. Its directory is created when missing, and the schema is
+        brought up to date on open.
+
+    Attributes
+    ----------
+    path : pathlib.Path
+        The database file this repository writes to.
+
+    Notes
+    -----
+    Keys live in their own table, so a lookup by key does not read every document.
+    """
 
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
@@ -93,10 +112,17 @@ class SqliteRepository:
             )
 
     def reconcile(self) -> ReconcileReport:
-        """A store cannot drift from itself, but a row can stop being readable.
+        """Report rows that no longer parse.
 
-        ``missing``/``changed``/``adopted`` have no meaning without files; what does
+        A store cannot drift from itself, but a row can stop being readable.
+        ``missing``, ``changed`` and ``adopted`` have no meaning without files; what does
         occur is a document that no longer parses, and that is reported as orphaned.
+
+        Returns
+        -------
+        ReconcileReport
+            With at most ``orphaned`` filled: one finding per unreadable row, pointing
+            at the database file.
         """
         report = ReconcileReport()
         rows = self._connection.execute("SELECT id, document FROM bib_references").fetchall()

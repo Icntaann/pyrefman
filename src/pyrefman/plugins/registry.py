@@ -19,7 +19,21 @@ GROUPS = {
 
 @dataclass
 class Registry:
-    """What the library can actually do, assembled at startup."""
+    """What the library can actually do, assembled at startup.
+
+    A plugin is anything that satisfies one of the ports and advertises itself under
+    the matching entry-point group. The registry is the one place that knows which
+    names are taken, so the core can ask for a resolver by scheme without knowing
+    which package provided it.
+
+    Attributes
+    ----------
+    plugins : dict
+        Kind to ``{name: instance}``, with an entry for every kind in :data:`GROUPS`
+        even when it is empty.
+    warnings : list of str
+        Plugins that could not be loaded. Startup continues; the caller is told.
+    """
 
     plugins: dict[str, dict[str, Any]] = field(
         default_factory=lambda: {kind: {} for kind in GROUPS}
@@ -33,13 +47,44 @@ class Registry:
 
         Registered explicitly rather than discovered: the path a test takes when
         nothing is installed, and the path a caller takes who wants no discovery.
+
+        Parameters
+        ----------
+        kind : str
+            One of the keys of :data:`GROUPS`.
+        plugin : Any
+            The instance. Its ``name`` is the name it will answer to, so a second
+            registration under that name replaces the first.
+
+        Raises
+        ------
+        ValueError
+            If the kind is not one of :data:`GROUPS`. Named in the message, because a
+            typo here would otherwise register a plugin nobody could find.
         """
         if kind not in GROUPS:
             raise ValueError(f"unknown plugin kind {kind!r}: try one of {', '.join(GROUPS)}")
         self.plugins[kind][plugin.name] = plugin
 
     def of(self, kind: str) -> dict[str, Any]:
-        """The plugins of one kind, keyed by the name they answer to."""
+        """The plugins of one kind.
+
+        Parameters
+        ----------
+        kind : str
+            One of the keys of :data:`GROUPS`.
+
+        Returns
+        -------
+        dict
+            Name to instance. The live dict, not a copy, so a caller can inspect what
+            was discovered.
+
+        Raises
+        ------
+        ValueError
+            If the kind is not one of :data:`GROUPS`.
+        """
         if kind not in GROUPS:
             raise ValueError(f"unknown plugin kind {kind!r}: try one of {', '.join(GROUPS)}")
         return self.plugins[kind]
@@ -47,19 +92,46 @@ class Registry:
     # --- convenience views ----------------------------------------------------
     @property
     def importers(self) -> dict[str, Any]:
+        """The importers, keyed by the name each answers to.
+
+        Returns
+        -------
+        dict
+            The live mapping for the ``importers`` kind.
+        """
         return self.plugins["importers"]
 
     @property
     def renderers(self) -> dict[str, Any]:
+        """The renderers, keyed by the name each answers to.
+
+        Returns
+        -------
+        dict
+            The live mapping for the ``renderers`` kind.
+        """
         return self.plugins["renderers"]
 
     # --- discovery ------------------------------------------------------------
     def discover(self, loader: Callable[[str], Any] | None = None) -> Registry:
         """Add every plugin the installed distributions advertise.
 
-        ``loader`` is injectable so a test can supply entry points without installing
-        anything. A plugin that raises while loading is recorded and skipped: one
-        broken package must not keep the library from starting.
+        Parameters
+        ----------
+        loader : callable, optional
+            Takes an entry-point group name and returns its entries. Injectable so a
+            test can supply entry points without installing anything; defaults to
+            ``importlib.metadata.entry_points``.
+
+        Returns
+        -------
+        Registry
+            This registry, so discovery can be chained onto construction.
+
+        Notes
+        -----
+        A plugin that raises while loading is recorded in :attr:`warnings` and skipped:
+        one broken package must not keep the library from starting.
         """
         from importlib.metadata import entry_points
 

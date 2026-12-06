@@ -27,7 +27,23 @@ DEFAULT_TYPE = "article"
 
 
 class ArxivResolver:
-    """Looks an identifier up in the arXiv API."""
+    """Looks an identifier up in the arXiv API.
+
+    Parameters
+    ----------
+    fetch : callable, optional
+        Takes an identifier and returns one :class:`arxiv.Result`. Injectable so a test
+        can answer without the network; defaults to a real query.
+    page_size : int, default: 1
+        How many results the default query asks for. Ignored when ``fetch`` is given.
+
+    Attributes
+    ----------
+    name : str
+        ``"arxiv"``, recorded as the provenance source of the fields.
+    schemes : tuple of str
+        ``("arxiv",)`` — the only scheme it answers for.
+    """
 
     name = "arxiv"
     schemes: tuple[str, ...] = ("arxiv",)
@@ -40,7 +56,28 @@ class ArxivResolver:
         self._fetch = fetch or (lambda identifier: _fetch(identifier, page_size))
 
     def resolve(self, identifier: str) -> tuple[dict[str, Any] | None, str | None]:
-        """Return CSL fields for an arXiv id, or a reason why there are none."""
+        """Look an arXiv id up and return CSL fields, or a reason why there are none.
+
+        Parameters
+        ----------
+        identifier : str
+            The bare id, such as ``2101.00001`` or ``hep-th/9901001``, with or without
+            a version suffix.
+
+        Returns
+        -------
+        fields : dict or None
+            CSL fields plus ``custom.refman.identifiers.arxiv``, because CSL has no
+            field for an arXiv id. ``None`` when arXiv does not know the id.
+        error : str or None
+            A sentence the caller can show the user: no such entry, an HTTP status, or
+            a record in a shape not understood. ``None`` on success.
+
+        Notes
+        -----
+        Nothing raises. The blanket ``except`` is deliberate: a plugin must not take the
+        caller down because a library changed its API.
+        """
         try:
             result = self._fetch(identifier)
         except StopIteration:
@@ -59,7 +96,22 @@ class ArxivResolver:
 
 
 def to_csl(result: arxiv.Result) -> dict[str, Any]:
-    """One arXiv result as CSL fields plus the identifier CSL cannot hold."""
+    """One arXiv result as CSL fields plus the identifier CSL cannot hold.
+
+    Parameters
+    ----------
+    result : arxiv.Result
+        One entry as the API returned it. Attributes are read defensively, because the
+        library is pinned but not ours.
+
+    Returns
+    -------
+    dict
+        CSL fields. A title with hard-wrapped lines is unfolded; authors become
+        ``literal`` names, since arXiv gives no family/given split; ``journal_ref``
+        becomes ``note`` because free text is not a container title; the arXiv id goes
+        to ``custom.refman.identifiers``.
+    """
     title = _SPACES.sub(" ", getattr(result, "title", "") or "").strip()
     fields: dict[str, Any] = {"title": title} if title else {}
 

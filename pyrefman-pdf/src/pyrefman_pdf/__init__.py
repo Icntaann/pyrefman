@@ -26,7 +26,23 @@ DOCINFO = "pdf-docinfo"
 
 
 class PdfImporter:
-    """Reads the metadata a PDF carries about itself."""
+    """Reads the metadata a PDF carries about itself.
+
+    XMP first, the DocInfo dictionary second, merged field by field, with each value
+    remembering which of the two it came from. Nothing is guessed from the text, and
+    an identifier found here is left for the manager to resolve — which the caller can
+    switch off.
+
+    Attributes
+    ----------
+    name : str
+        ``"pdf"``, the fallback provenance source.
+    extensions : tuple of str
+        ``(".pdf",)``.
+    enrich_by_default : bool
+        Whether a record made from a PDF should have its DOI looked up. A PDF record is
+        thin, so the answer is yes; the manager decides whether the network is used.
+    """
 
     name = "pdf"
     extensions: tuple[str, ...] = (".pdf",)
@@ -34,6 +50,26 @@ class PdfImporter:
     enrich_by_default = True
 
     def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]:
+        """Read one PDF's embedded metadata.
+
+        Parameters
+        ----------
+        path : pathlib.Path
+            The file to read. Opened read-only; never modified.
+
+        Returns
+        -------
+        entries : list of ImportedEntry
+            One entry, or none when the file is unreadable or names no title — a record
+            without a title is not worth creating.
+        warnings : list of str
+            Why nothing came out, when nothing did. Empty on success.
+
+        Notes
+        -----
+        Nothing raises. The blanket ``except`` is deliberate: pypdf raises for oversized
+        or recursive structures, and a hostile file must not take the import down.
+        """
         try:
             reader = PdfReader(str(path))
             xmp_fields, _, _ = _from_xmp(reader)

@@ -52,12 +52,38 @@ def _read_text(path: Path) -> str:
 
 
 class BibTeXImporter:
-    """Reads a ``.bib`` file and hands the core CSL-shaped entries."""
+    """Reads a ``.bib`` file and hands the core CSL-shaped entries.
+
+    The file's encoding is whatever the tool that wrote it used; see
+    :func:`_read_text`. A block that does not parse is reported by its line number and
+    skipped, so one broken entry does not cost the rest of the file.
+
+    Attributes
+    ----------
+    name : str
+        ``"bibtex"``, recorded as the provenance source of every field it produces.
+    extensions : tuple of str
+        ``(".bib",)``.
+    """
 
     name = "bibtex"
     extensions: tuple[str, ...] = (".bib",)
 
     def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]:
+        """Read one ``.bib`` file.
+
+        Parameters
+        ----------
+        path : pathlib.Path
+            The file to read. Opened read-only, in whatever encoding it carries.
+
+        Returns
+        -------
+        entries : list of ImportedEntry
+            One per parsed entry, in file order.
+        warnings : list of str
+            One line per block that failed to parse, prefixed with its line number.
+        """
         library = parse_string(_read_text(path))
         warnings = [f"line {block.start_line}: {block.error}" for block in library.failed_blocks]
 
@@ -77,12 +103,37 @@ class BibTeXImporter:
 
 
 class BibTeXExporter:
-    """Writes references as BibTeX, keeping each reference's current citation key."""
+    """Writes references as BibTeX, keeping each reference's current citation key.
+
+    A type BibTeX has no name for is written as ``@misc`` rather than dropped: the
+    entry is still worth exporting, and the reader will see the fields.
+
+    Attributes
+    ----------
+    name : str
+        ``"bibtex"``, the name this exporter answers to.
+    extensions : tuple of str
+        ``(".bib",)``.
+    """
 
     name = "bibtex"
     extensions: tuple[str, ...] = (".bib",)
 
     def write(self, references: list[Reference], path: Path) -> Path:
+        """Write references to a ``.bib`` file.
+
+        Parameters
+        ----------
+        references : list of Reference
+            The records to export, written in the order given.
+        path : pathlib.Path
+            The file to write. Overwritten if it exists.
+
+        Returns
+        -------
+        pathlib.Path
+            The path that was written, so a caller can chain or assert on it.
+        """
         library = Library()
         for reference in references:
             library.add(

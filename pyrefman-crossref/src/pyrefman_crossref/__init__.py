@@ -48,7 +48,23 @@ DATE_FIELDS = ("issued", "published-print", "published-online", "published", "cr
 
 
 class CrossrefResolver:
-    """Looks a DOI up in the Crossref REST API."""
+    """Looks a DOI up in the Crossref REST API.
+
+    Parameters
+    ----------
+    fetch : callable, optional
+        Takes a URL and returns the parsed JSON body. Injectable so a test can answer
+        without the network; defaults to a real request with ``timeout``.
+    timeout : float, default: 15.0
+        Seconds before a request is given up on. Ignored when ``fetch`` is given.
+
+    Attributes
+    ----------
+    name : str
+        ``"crossref"``, recorded as the provenance source of the fields.
+    schemes : tuple of str
+        ``("doi",)`` — the only scheme it answers for.
+    """
 
     name = "crossref"
     schemes: tuple[str, ...] = ("doi",)
@@ -57,7 +73,26 @@ class CrossrefResolver:
         self._fetch = fetch or (lambda url: _get_json(url, timeout))
 
     def resolve(self, identifier: str) -> tuple[dict[str, Any] | None, str | None]:
-        """Return CSL fields for a DOI, or a reason why there are none."""
+        """Look a DOI up and return CSL fields, or a reason why there are none.
+
+        Parameters
+        ----------
+        identifier : str
+            The bare DOI, without the ``doi:`` prefix or a resolver URL.
+
+        Returns
+        -------
+        fields : dict or None
+            CSL fields when Crossref knows the work. ``None`` otherwise.
+        error : str or None
+            A sentence the caller can show the user: an unknown DOI, an HTTP status, a
+            timeout or a malformed body. ``None`` on success.
+
+        Notes
+        -----
+        Nothing raises. A network failure is one possible answer to a lookup, so it is
+        reported like any other.
+        """
         try:
             message = self._fetch(API + urllib.parse.quote(identifier, safe="/"))
         except LookupError as error:
@@ -86,7 +121,19 @@ class CrossrefResolver:
 
 
 def to_csl(message: dict[str, Any]) -> dict[str, Any]:
-    """Crossref's ``message`` object as CSL fields."""
+    """Crossref's ``message`` object as CSL fields.
+
+    Parameters
+    ----------
+    message : dict
+        The ``message`` member of a ``/works/<doi>`` answer.
+
+    Returns
+    -------
+    dict
+        CSL fields. A field Crossref does not send, or sends in a shape not expected
+        here, is left out rather than guessed: the caller can still see the DOI.
+    """
     fields: dict[str, Any] = {}
 
     for name in LIST_FIELDS:

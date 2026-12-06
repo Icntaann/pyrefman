@@ -52,9 +52,20 @@ def _digest(path: Path) -> str:
 def free_path(target: Path, digest: str) -> Path:
     """A path that does not hold a *different* file.
 
-    Returns ``target`` when it is free or already holds these bytes; otherwise appends the
-    digest and, if that is taken too, a counter. The previous single retry could still land
-    on an occupied name and overwrite it.
+    Parameters
+    ----------
+    target : pathlib.Path
+        The name wanted.
+    digest : str
+        sha256 of the bytes that will sit there. It is what tells a harmless
+        same-name collision from one that would lose a file.
+
+    Returns
+    -------
+    pathlib.Path
+        ``target`` when it is free or already holds these bytes, otherwise ``target``
+        with a digest fragment appended and, if that is taken too, a counter. The
+        previous single retry could still land on an occupied name and overwrite it.
     """
     candidate = target
     attempt = 1
@@ -88,8 +99,23 @@ def _unchanged(path: Path, entry: dict[str, str]) -> bool:
 class DefaultLayout:
     """One directory per record: ``<root>/<pattern>/refman.csl.yaml``.
 
-    Both the directory and the attachment name follow ADR-0005: a format string over the
-    record's fields, or a callable taking them as keywords.
+    Both the directory and the attachment name follow ADR-0005: a format string over
+    the record's fields, or a callable taking them as keywords.
+
+    Parameters
+    ----------
+    root : str or pathlib.Path
+        The library's root directory. Created on demand, not in the constructor.
+    pattern : str or callable, default: ``"{id}"``
+        Names the directory. ``{id}`` is the identity without its dashes, which never
+        changes; ``{key}``, ``{year}`` and ``{type}`` are allowed but drift when those
+        values change.
+    attachment_pattern : str or callable, default: ``"{original}{ext}"``
+        Names an attached file. Reads ``{original}`` and ``{ext}`` in addition to the
+        record's fields.
+    rename_attachments : bool, default: True
+        Whether the pattern is applied at all. ``False`` keeps the name a file arrived
+        with.
     """
 
     def __init__(
@@ -110,10 +136,22 @@ class DefaultLayout:
     def fields_for(self, reference: Reference) -> dict[str, str]:
         """What a pattern may use.
 
-        ``id`` is the identity without its dashes. Sixteen hex characters are enough that a
-        collision is not worth a check: at ten thousand records the chance is below one in
-        a hundred billion. A layout built on ``key`` or ``year`` instead moves files
-        whenever those change — allowed, but it needs ``organize()`` afterwards.
+        ``id`` is the identity without its dashes. Sixteen hex characters are enough
+        that a collision is not worth a check: at ten thousand records the chance is
+        below one in a hundred billion. A layout built on ``key`` or ``year`` instead
+        moves files whenever those change — allowed, but it needs ``organize()``
+        afterwards.
+
+        Parameters
+        ----------
+        reference : Reference
+            The record to name.
+
+        Returns
+        -------
+        dict of str
+            ``id``, ``year``, ``key`` and ``type``, all as strings so a pattern never
+            has to format a number differently.
         """
         return {
             "id": reference.id.replace("-", "")[:16],
@@ -123,12 +161,38 @@ class DefaultLayout:
         }
 
     def directory_for(self, reference: Reference) -> Path:
+        """Return the directory that belongs to one record.
+
+        Parameters
+        ----------
+        reference : Reference
+            The record to place.
+
+        Returns
+        -------
+        pathlib.Path
+            The pattern rendered against :meth:`fields_for`. Not created.
+        """
         return self.root / render(self.pattern, **self.fields_for(reference))
 
     def attachment_for(self, reference: Reference, source: Path) -> Path:
         """Where an attachment's file goes, before collision handling.
 
-        The file lives in the record's own directory, so a layout change carries it along.
+        The file lives in the record's own directory, so a layout change carries it
+        along.
+
+        Parameters
+        ----------
+        reference : Reference
+            The record the file will belong to.
+        source : pathlib.Path
+            The file being attached, which supplies the original name and suffix.
+
+        Returns
+        -------
+        pathlib.Path
+            The wanted name, inside :meth:`directory_for`. A taken name is resolved by
+            the repository, not here.
         """
         source = Path(source)
         if not self.rename_attachments:
@@ -139,11 +203,39 @@ class DefaultLayout:
         return self.directory_for(reference) / name
 
     def record_for(self, reference: Reference) -> Path:
+        """Return the file that holds one record.
+
+        Parameters
+        ----------
+        reference : Reference
+            The record to place.
+
+        Returns
+        -------
+        pathlib.Path
+            ``refman.csl.yaml`` inside :meth:`directory_for`.
+        """
         return self.directory_for(reference) / RECORD_NAME
 
 
 class DirectoryRepository:
-    """Records on disk, an index in memory. The index is rebuilt by scanning."""
+    """Records on disk, a cache beside them. The records are the truth.
+
+    Every record is a file the user can read, edit and copy. The index is a memo of
+    what the last run saw, so a change made while the tool was closed is still
+    visible; deleting it costs one round of reports and nothing else.
+
+    Parameters
+    ----------
+    layout : Layout
+        Decides where a record and its files sit. A layout that also implements
+        ``AttachmentLayout`` brings attachment naming and moving along with it.
+
+    Attributes
+    ----------
+    layout : Layout
+        The layout this repository writes through.
+    """
 
     def __init__(self, layout: Layout) -> None:
         self.layout = layout
@@ -159,7 +251,15 @@ class DirectoryRepository:
         self.load()
 
     def load(self) -> None:
-        """Read every record. A corrupt one is skipped, not fatal for the library."""
+        """Read every record in the library.
+
+        Returns
+        -------
+        None
+            The records are remembered, not returned. A record that cannot be read is
+            skipped, and a second record carrying an identity already read is skipped
+            too: one corrupt file must not cost the other thousand.
+        """
         for path in self.layout.root.rglob(RECORD_NAME):
             reference = self._read(path)
             if reference is None or reference.id in self._items:
@@ -193,7 +293,19 @@ class DirectoryRepository:
         self._note(reference.id)
 
     def path_of(self, reference: Reference) -> Path | None:
-        """Where a record currently sits, for a caller that wants to plan a move."""
+        """Where a record currently sits.
+
+        Parameters
+        ----------
+        reference : Reference
+            The record to locate.
+
+        Returns
+        -------
+        pathlib.Path or None
+            The file on disk, or ``None`` for a record this repository never read.
+            Useful for planning a move without performing one.
+        """
         return self._paths.get(reference.id)
 
     def all(self) -> list[Reference]:
@@ -224,7 +336,22 @@ class DirectoryRepository:
         return replace(reference, attachments=attachments)
 
     def rename_attachment(self, reference: Reference, attachment: Attachment) -> Attachment:
-        """Give a managed attachment the name the current layout asks for."""
+        """Give a managed attachment the name the current layout asks for.
+
+        Parameters
+        ----------
+        reference : Reference
+            The record the file belongs to; it supplies the pattern's fields.
+        attachment : Attachment
+            The file to rename. An unmanaged one is returned unchanged: the library
+            does not own it and must not rename it.
+
+        Returns
+        -------
+        Attachment
+            With the new stored path, or the same attachment when it already carries
+            the wanted name or the file is gone.
+        """
         if not attachment.managed or not isinstance(self.layout, AttachmentLayout):
             return attachment
         current = self.layout.root / Path(attachment.path)
@@ -239,8 +366,21 @@ class DirectoryRepository:
     def adopt(self, reference: Reference, attachment: Attachment) -> Attachment:
         """Move one attachment's file into this reference's directory.
 
-        Used when a reference is folded into another: the survivor must own the file before
-        the folded record's directory is removed.
+        Used when a reference is folded into another: the survivor must own the file
+        before the folded record's directory is removed.
+
+        Parameters
+        ----------
+        reference : Reference
+            The record that will own the file.
+        attachment : Attachment
+            The file to move, as the folded record stored it.
+
+        Returns
+        -------
+        Attachment
+            With the path the survivor stores. Collisions are resolved, so an
+            existing file is never overwritten.
         """
         source = self.layout.root / Path(attachment.path)
         if isinstance(self.layout, AttachmentLayout):
@@ -254,10 +394,21 @@ class DirectoryRepository:
         return replace(attachment, path=self._store(target))
 
     def organize(self, reference: Reference) -> tuple[Path, Path] | None:
-        """Move a record onto its layout path. Returns ``(old, new)`` when it moved.
+        """Move a record onto its layout path.
 
         Moves only. A record the index does not know is left alone: organising must not
         invent records, and a caller who wants it written can call ``save``.
+
+        Parameters
+        ----------
+        reference : Reference
+            The record to place.
+
+        Returns
+        -------
+        move : tuple of (pathlib.Path, pathlib.Path) or None
+            ``(old, new)`` when the record moved, ``None`` when it already sat right
+            or was unknown.
         """
         target = self.layout.record_for(reference)
         current = self._paths.get(reference.id)
@@ -284,6 +435,12 @@ class DirectoryRepository:
         memory, so a record deleted or edited while the tool was closed is a difference
         too. Reports, never repairs by guessing: a missing record stays reported until
         someone puts the file back, and an unreadable one is left alone.
+
+        Returns
+        -------
+        ReconcileReport
+            Missing, changed, adopted and orphaned findings, plus a refreshed cache.
+            Nothing is deleted on the strength of a finding.
         """
         report = ReconcileReport()
 
@@ -517,7 +674,19 @@ class DirectoryRepository:
         self._digests.pop(reference_id, None)
 
     def delete(self, reference: Reference) -> None:
-        """Forget a reference and remove its record."""
+        """Forget a reference and remove its record.
+
+        Parameters
+        ----------
+        reference : Reference
+            The record to remove. Only files the library manages are deleted with it;
+            an unmanaged attachment is somebody else's file.
+
+        Notes
+        -----
+        The record goes first and its files second: a leftover file is reported by
+        ``check()``, while a record pointing at deleted files would be a lie.
+        """
         path = self._paths.pop(reference.id, None)
         self._items.pop(reference.id, None)
         self._digests.pop(reference.id, None)
