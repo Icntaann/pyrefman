@@ -33,6 +33,10 @@ Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
   `tests/test_docstring_contract.py` fails for a new one that has none, and for one whose
   docstring has no `Parameters`/`Returns`/`Attributes` section. Write what this
   implementation does, not a restatement of the port it satisfies.
+- **Planning stays out of the repo and off GitHub.** Format surveys, roadmaps, comparisons
+  and options are answers, not artefacts: they go in the reply or under `.tmp/` and are never
+  committed or pushed. Only commit an analysis when the request names the file it belongs in.
+  Design documents that *are* wanted belong in `docs/specs/` like any other decision.
 
 ## Publishing
 
