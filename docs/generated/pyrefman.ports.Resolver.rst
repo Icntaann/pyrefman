@@ -7,16 +7,16 @@
    :members:
 .. currentmodule:: pyrefman_crossref
 
-.. autosummary::
-   :toctree: .
-   :nosignatures:
+CrossrefResolver
+----------------
 
-   CrossrefResolver
+.. autoclass:: CrossrefResolver
+   :members:
 
 .. currentmodule:: pyrefman_arxiv
 
-.. autosummary::
-   :toctree: .
-   :nosignatures:
+ArxivResolver
+-------------
 
-   ArxivResolver
+.. autoclass:: ArxivResolver
+   :members:

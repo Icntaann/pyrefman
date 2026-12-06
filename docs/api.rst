@@ -82,8 +82,10 @@ answers a scheme; an importer answers a file extension. Installing one is all it
 :class:`ReferenceManager <pyrefman.ReferenceManager>` to use it — see :doc:`plugins` for
 installation and for what each package writes about itself.
 
-Each plugin is documented under the port it implements: :doc:`generated/pyrefman.ports.Resolver`
-lists the resolvers, :doc:`generated/pyrefman.ports.Importer` the importers.
+Each plugin is documented on the page of the port it implements —
+:doc:`generated/pyrefman.ports.Resolver` carries the resolvers,
+:doc:`generated/pyrefman.ports.Importer` the importer — so the contract and its
+implementations are read together.
 
 .. list-table::
    :header-rows: 1

@@ -2,8 +2,8 @@ Plugins
 =======
 
 These ship as separate distributions from this repository, so each one keeps its own source
-tree under ``plugins/`` and its own README. Their reference lives on the :doc:`api` page,
-next to the ports they implement.
+tree under ``plugins/`` and its own README. Each is documented on the port page it belongs
+to, so the contract and its implementations are read in one place: :doc:`api`.
 
 .. list-table::
    :header-rows: 1

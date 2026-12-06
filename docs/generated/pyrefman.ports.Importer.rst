@@ -7,8 +7,8 @@
    :members:
 .. currentmodule:: pyrefman_pdf
 
-.. autosummary::
-   :toctree: .
-   :nosignatures:
+PdfImporter
+-----------
 
-   PdfImporter
+.. autoclass:: PdfImporter
+   :members:

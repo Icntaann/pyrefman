@@ -60,11 +60,10 @@ html_theme_options = {
     "navigation_with_keys": True,
 }
 
-# --- navigation: an implementation belongs under the port it implements ---------------
-# autosummary writes one flat stub per object and offers no way to nest, so the port's
-# own page is given the list of its implementations. Their stubs are generated there and
-# they appear beneath the port in the section navigation. Add a plugin to the map and it
-# shows up under its port; nothing else has to change.
+# --- navigation: an implementation is documented on the port it implements ------------
+# autosummary writes one flat page per object and offers no way to nest, so the port's own
+# page carries its implementations: their docstrings are rendered there, under a section
+# each. One map entry per plugin, nothing else to change.
 IMPLEMENTATIONS = {
     "pyrefman.ports.Resolver": [
         "pyrefman_crossref.CrossrefResolver",
@@ -81,20 +80,23 @@ def _place_implementations(app: Sphinx, _env: object, _docnames: list[str]) -> N
         if not stub.exists():
             continue
         text = stub.read_text(encoding="utf-8")
-        if ".. autosummary::" in text:
+        if ".. autoclass::" in text.replace(f".. autoclass:: {port.rpartition('.')[2]}", ""):
             continue  # autosummary kept the stub from the last run
         stub.write_text(text + "".join(_blocks(plugins)), encoding="utf-8")
 
 
 def _blocks(plugins: list[str]) -> list[str]:
-    """One autosummary per module: entries are resolved against ``currentmodule``."""
+    """One section per plugin, because a name is resolved against ``currentmodule``."""
     by_module: dict[str, list[str]] = {}
     for name in plugins:
         module, _, short = name.rpartition(".")
         by_module.setdefault(module, []).append(short)
     return [
-        f"\n.. currentmodule:: {module}\n\n.. autosummary::\n   :toctree: .\n   :nosignatures:\n\n"
-        + "".join(f"   {short}\n" for short in shorts)
+        f"\n.. currentmodule:: {module}\n"
+        + "".join(
+            f"\n{short}\n{'-' * len(short)}\n\n.. autoclass:: {short}\n   :members:\n"
+            for short in shorts
+        )
         for module, shorts in by_module.items()
     ]
 
