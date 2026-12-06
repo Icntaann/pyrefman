@@ -1,0 +1,67 @@
+"""Adding a plugin directory must be enough for every check to see it.
+
+Three hand-written lists had already drifted: the type checker had forgotten
+``pyrefman-csl``. These tests read the configuration files as data and fail when one of
+them enumerates plugins instead of discovering them.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+import tomllib
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+PLUGIN_SOURCES = sorted((ROOT / "plugins").glob("*/src"))
+
+
+def test_the_plugins_tree_is_not_empty() -> None:
+    assert PLUGIN_SOURCES, "the tests below would pass vacuously"
+
+
+def test_mypy_checks_every_plugin_source_tree() -> None:
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    checked = {
+        path.resolve() for pattern in config["tool"]["mypy"]["files"] for path in ROOT.glob(pattern)
+    }
+
+    missing = [str(path) for path in PLUGIN_SOURCES if path.resolve() not in checked]
+    assert missing == [], f"mypy does not check: {', '.join(missing)}"
+
+
+def test_ci_installs_and_tests_plugins_from_a_glob() -> None:
+    workflow = yaml.safe_load(
+        (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    )
+    steps = {
+        step["name"]: step["run"] for step in workflow["jobs"]["check"]["steps"] if "run" in step
+    }
+
+    for name in ("Install", "Plugin tests"):
+        assert "plugins/*/" in steps[name], f"{name} must find plugins by glob"
+        assert "plugins/pyrefman-" not in steps[name], f"{name} still names a plugin"
+
+
+def test_the_docs_import_every_plugin_without_a_per_package_entry() -> None:
+    conf = (ROOT / "docs" / "conf.py").read_text(encoding="utf-8")
+
+    assert 'glob("*/src")' in conf, "docs must discover plugin source trees"
+    assert "plugins/pyrefman-" not in conf, "docs still name a plugin package"
+
+
+def test_importing_the_docs_config_puts_every_plugin_on_the_path() -> None:
+    spec = importlib.util.spec_from_file_location("docs_conf_under_test", ROOT / "docs" / "conf.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    before = list(sys.path)
+    try:
+        spec.loader.exec_module(module)
+        on_path = {Path(entry).resolve() for entry in sys.path if entry}
+    finally:
+        sys.path[:] = before
+
+    missing = [str(path) for path in PLUGIN_SOURCES if path.resolve() not in on_path]
+    assert missing == [], f"the docs build cannot import: {', '.join(missing)}"
