@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 for package in (
     "src",
     "plugins/pyrefman-bibtex/src",
+    "plugins/pyrefman-csl/src",
     "plugins/pyrefman-crossref/src",
     "plugins/pyrefman-arxiv/src",
     "plugins/pyrefman-pdf/src",
@@ -72,9 +73,13 @@ IMPLEMENTATIONS = {
     ],
     "pyrefman.ports.Importer": [
         "pyrefman_bibtex.BibTeXImporter",
+        "pyrefman_csl.CslJsonImporter",
         "pyrefman_pdf.PdfImporter",
     ],
-    "pyrefman.ports.Exporter": ["pyrefman_bibtex.BibTeXExporter"],
+    "pyrefman.ports.Exporter": [
+        "pyrefman_bibtex.BibTeXExporter",
+        "pyrefman_csl.CslJsonExporter",
+    ],
 }
 
 

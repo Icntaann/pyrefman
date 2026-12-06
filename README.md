@@ -24,9 +24,9 @@ release notes.
 - swap the file store for SQLite when the properties of files are not wanted
 
 `docs/specs/pyrefman-v1.rst` records what was built and where it deliberately stops. The
-four plugins — BibTeX, Crossref, arXiv, PDF — ship from this repository, each as its own
-package under `plugins/`. The core installs and works without any of them; install the ones
-you need, e.g. `pip install pyrefman pyrefman-bibtex`.
+five plugins — BibTeX, CSL-JSON, Crossref, arXiv, PDF — ship from this repository, each as
+its own package under `plugins/`. The core installs and works without any of them; install
+the ones you need, e.g. `pip install pyrefman pyrefman-bibtex`.
 
 ## License
 

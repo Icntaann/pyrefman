@@ -12,3 +12,11 @@ BibTeXExporter
 
 .. autoclass:: BibTeXExporter
    :members:
+
+.. currentmodule:: pyrefman_csl
+
+CslJsonExporter
+---------------
+
+.. autoclass:: CslJsonExporter
+   :members:

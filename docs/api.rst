@@ -78,7 +78,7 @@ Plugins
 Bundled plugins
 ---------------
 
-The four plugins that ship from this repository, each as its own distribution. A resolver
+The five plugins that ship from this repository, each as its own distribution. A resolver
 answers a scheme; an importer answers a file extension; an exporter answers a format name.
 Installing one is all it takes for :class:`ReferenceManager <pyrefman.ReferenceManager>` to
 use it — see :doc:`plugins` for installation and for what each package writes about itself.
@@ -101,6 +101,12 @@ implementations are read together.
    * - :class:`pyrefman_bibtex.BibTeXExporter`
      - ``pyrefman-bibtex``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``bibtex``
+   * - :class:`pyrefman_csl.CslJsonImporter`
+     - ``pyrefman-csl``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.json``
+   * - :class:`pyrefman_csl.CslJsonExporter`
+     - ``pyrefman-csl``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``csl-json``
    * - :class:`pyrefman_crossref.CrossrefResolver`
      - ``pyrefman-crossref``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``doi``

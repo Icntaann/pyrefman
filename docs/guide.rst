@@ -105,10 +105,10 @@ Everything external is a plugin, discovered through entry points:
      - shipped
    * - ``pyrefman.importers``
      - reads a file into records
-     - ``pyrefman-bibtex``, ``pyrefman-pdf``
+     - ``pyrefman-bibtex``, ``pyrefman-csl``, ``pyrefman-pdf``
    * - ``pyrefman.exporters``
      - writes the library in a format
-     - ``pyrefman-bibtex``
+     - ``pyrefman-bibtex``, ``pyrefman-csl``
    * - ``pyrefman.resolvers``
      - turns an identifier into fields
      - ``pyrefman-crossref``, ``pyrefman-arxiv``

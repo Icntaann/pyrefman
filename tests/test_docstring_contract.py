@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PACKAGES = (
     ROOT / "src" / "pyrefman",
     ROOT / "plugins" / "pyrefman-bibtex" / "src" / "pyrefman_bibtex",
+    ROOT / "plugins" / "pyrefman-csl" / "src" / "pyrefman_csl",
     ROOT / "plugins" / "pyrefman-crossref" / "src" / "pyrefman_crossref",
     ROOT / "plugins" / "pyrefman-arxiv" / "src" / "pyrefman_arxiv",
     ROOT / "plugins" / "pyrefman-pdf" / "src" / "pyrefman_pdf",

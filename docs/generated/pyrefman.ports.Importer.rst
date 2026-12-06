@@ -13,6 +13,14 @@ BibTeXImporter
 .. autoclass:: BibTeXImporter
    :members:
 
+.. currentmodule:: pyrefman_csl
+
+CslJsonImporter
+---------------
+
+.. autoclass:: CslJsonImporter
+   :members:
+
 .. currentmodule:: pyrefman_pdf
 
 PdfImporter

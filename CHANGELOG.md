@@ -3,6 +3,18 @@
 All notable changes to `pyrefman` and its plugins. The core and the plugins version
 separately, so one entry per package.
 
+## pyrefman-csl 0.1.0a1 — 2026-12-06
+
+**Added**
+
+- CSL-JSON as its own distribution: `CslJsonImporter` under `pyrefman.importers` and
+  `CslJsonExporter` under `pyrefman.exporters`.
+- Reads a bare array of items, an object with an `items` array, or a single item. An item
+  without a `type` is skipped and named — the schema requires it.
+- Writes the record as it is stored, including `custom.refman`. Importing brings the
+  bibliographic data only, and the report says so per item: the core's import channel has no
+  slot for aliases, attachments and provenance.
+
 ## pyrefman-bibtex 0.1.0a1 — 2026-12-06
 
 **Added**

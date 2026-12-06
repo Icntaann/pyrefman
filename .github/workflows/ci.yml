@@ -20,6 +20,7 @@ jobs:
           uv sync
           uv pip install -e .
           uv pip install -e ./plugins/pyrefman-bibtex
+          uv pip install -e ./plugins/pyrefman-csl
           uv pip install -e ./plugins/pyrefman-crossref
           uv pip install -e ./plugins/pyrefman-arxiv
           uv pip install -e ./plugins/pyrefman-pdf
@@ -39,6 +40,7 @@ jobs:
       - name: Plugin tests
         run: |
           uv run pytest -q plugins/pyrefman-bibtex/tests
+          uv run pytest -q plugins/pyrefman-csl/tests
           uv run pytest -q plugins/pyrefman-crossref/tests
           uv run pytest -q plugins/pyrefman-arxiv/tests
           uv run pytest -q plugins/pyrefman-pdf/tests
