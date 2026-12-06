@@ -117,6 +117,14 @@ separately, so one entry per package.
   claimants never tie. A CSL YAML file is named as such when this plugin is installed alone,
   and a `.yaml` that is neither dialect is reported, not raised over. Reads through
   `pyrefman.core.encoding.read_text`; needs `pyrefman` 0.1.0a9.
+- Exports Hayagriva too: `HayagrivaExporter` under `pyrefman.exporters`, answering
+  `fmt="hayagriva"`. One keyed entry per record, the CSL type written as its Hayagriva name
+  (`Misc` for anything else), names as the strings the importer reads, dates at the record's
+  precision, pages with Hayagriva's double hyphen, DOI/ISBN/ISSN in `serial-number`, and a
+  `parent` block for a container with its publisher. UTF-8 output with stable key order and
+  YAML quoting for a title with a colon, a hash, a quote or non-ASCII text.
+- A round-trip test proves that export then import returns the same type, title, container
+  title and year, along with publisher, pages, DOI and names.
 
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 

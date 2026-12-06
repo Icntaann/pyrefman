@@ -34,8 +34,8 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - reads and writes RIS exports from library catalogues
      - :class:`pyrefman_ris.RisImporter`, :class:`pyrefman_ris.RisExporter`
    * - ``pyrefman-hayagriva``
-     - reads Hayagriva bibliographies for Typst
-     - :class:`pyrefman_hayagriva.HayagrivaImporter`
+     - reads and writes Hayagriva bibliographies for Typst
+     - :class:`pyrefman_hayagriva.HayagrivaImporter`, :class:`pyrefman_hayagriva.HayagrivaExporter`
 
 The notes each package ships with
 ---------------------------------
