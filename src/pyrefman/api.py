@@ -703,14 +703,20 @@ class ReferenceManager:
                         report.unknown.append(entry)
         return report
 
-    def import_from(self, path: str | Path, *, enrich: bool | None = None) -> ImportReport:
+    def import_from(
+        self, path: str | Path, *, fmt: str | None = None, enrich: bool | None = None
+    ) -> ImportReport:
         """
         Import records from a file.
 
         Parameters
         ----------
         path : str or pathlib.Path
-            The file. Its suffix picks the importer.
+            The file. Its suffix picks the importer unless ``fmt`` names one.
+        fmt : str, optional
+            Import with the importer registered under this name, skipping suffix and
+            signature detection entirely. Defaults to ``None``, which detects the format
+            from the file. An unknown name raises and lists the available names.
         enrich : bool, optional
             Resolve an identifier found in the fields and merge the result. Defaults to what the
             importer asks for — true for PDF, false otherwise.
@@ -721,16 +727,27 @@ class ReferenceManager:
             ``added``, ``merged``, ``skipped``, ``duplicates`` and ``warnings``.
         """
         source = Path(path)
-        importer = next(
-            (
-                candidate
-                for candidate in self.importers
-                if source.suffix.lower() in candidate.extensions
-            ),
-            None,
-        )
-        if importer is None:
-            raise ValueError(f"no importer for {source.suffix!r}")
+        if fmt is not None:
+            importer = next(
+                (candidate for candidate in self.importers if candidate.name == fmt),
+                None,
+            )
+            if importer is None:
+                known = ", ".join(sorted(candidate.name for candidate in self.importers))
+                raise ValueError(
+                    f"no importer named {fmt!r}: known importers are {known or 'none installed'}"
+                )
+        else:
+            importer = next(
+                (
+                    candidate
+                    for candidate in self.importers
+                    if source.suffix.lower() in candidate.extensions
+                ),
+                None,
+            )
+            if importer is None:
+                raise ValueError(f"no importer for {source.suffix!r}")
 
         entries, warnings = importer.load(source)
         report = ImportReport(source=source, warnings=list(warnings))
