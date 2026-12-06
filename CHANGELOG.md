@@ -35,6 +35,27 @@ separately, so one entry per package.
   same way every other importer does. The behaviour is unchanged.
 - Needs `pyrefman` 0.1.0a9, the first release with that reader.
 
+## pyrefman-csl 0.1.0a2 — unreleased
+
+**Added**
+
+- CSL YAML in both directions under the new `csl-yaml` entry-point name: a `references:`
+  root with one CSL item per record, the citation key in `id`, and JabRef's lower-case
+  `doi` and `url` field names.
+- The exporter writes real CSL name objects and CSL `date-parts` instead of JabRef's
+  literal-only names and scalar date; the README states both divergences. Scalar dates and
+  literal names still import, so a JabRef file and our own file both round-trip.
+- The importer declares a signature for the `references:` root (optional `---` marker) and a
+  `sniff` fallback for a `.yaml` that is neither dialect, so a Hayagriva file is named as
+  such and nothing raises out of selection.
+- CSL YAML reads through `pyrefman.core.encoding.read_text`, so a UTF-16 or Windows-1252
+  file imports like any other.
+- Needs `pyrefman` 0.1.0a9, the first release with that reader.
+
+**Changed**
+
+- CSL-JSON behaviour is unchanged; it keeps its `csl-json` entry-point names.
+
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 
 **Added**

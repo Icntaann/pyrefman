@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyrefman-csl"
-version = "0.1.0a1"
-description = "CSL-JSON importer and exporter plugin for pyrefman"
+version = "0.1.0a2"
+description = "CSL-JSON and CSL YAML importer and exporter plugin for pyrefman"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["pyrefman>=0.1.0a8"]
+dependencies = ["pyrefman>=0.1.0a9"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
@@ -23,9 +23,11 @@ dev = ["pytest>=8"]
 
 [project.entry-points."pyrefman.importers"]
 csl-json = "pyrefman_csl:CslJsonImporter"
+csl-yaml = "pyrefman_csl:CslYamlImporter"
 
 [project.entry-points."pyrefman.exporters"]
 csl-json = "pyrefman_csl:CslJsonExporter"
+csl-yaml = "pyrefman_csl:CslYamlExporter"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyrefman_csl"]

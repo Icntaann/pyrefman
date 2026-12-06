@@ -21,6 +21,12 @@ CslJsonImporter
 .. autoclass:: CslJsonImporter
    :members:
 
+CslYamlImporter
+---------------
+
+.. autoclass:: CslYamlImporter
+   :members:
+
 .. currentmodule:: pyrefman_pdf
 
 PdfImporter

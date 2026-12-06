@@ -15,8 +15,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - reads and writes ``.bib`` files
      - :class:`pyrefman_bibtex.BibTeXImporter`, :class:`pyrefman_bibtex.BibTeXExporter`
    * - ``pyrefman-csl``
-     - reads and writes CSL-JSON
-     - :class:`pyrefman_csl.CslJsonImporter`, :class:`pyrefman_csl.CslJsonExporter`
+     - reads and writes CSL-JSON and CSL YAML
+     - :class:`pyrefman_csl.CslJsonImporter`, :class:`pyrefman_csl.CslJsonExporter`,
+       :class:`pyrefman_csl.CslYamlImporter`, :class:`pyrefman_csl.CslYamlExporter`
    * - ``pyrefman-crossref``
      - resolves a DOI through the Crossref API
      - :class:`pyrefman_crossref.CrossrefResolver`

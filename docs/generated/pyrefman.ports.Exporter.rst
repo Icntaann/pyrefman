@@ -20,3 +20,9 @@ CslJsonExporter
 
 .. autoclass:: CslJsonExporter
    :members:
+
+CslYamlExporter
+---------------
+
+.. autoclass:: CslYamlExporter
+   :members:
