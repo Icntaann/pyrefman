@@ -117,6 +117,7 @@ def test_the_installed_bibtex_plugin_is_discovered(tmp_path: Path) -> None:
 
     assert "bibtex" in registry.importers
     assert registry.importers["bibtex"].extensions == (".bib",)
+    assert "bibtex" in registry.of("exporters"), "the same package exports as well"
 
 
 def test_a_broken_plugin_is_reported_and_does_not_stop_the_rest() -> None:
@@ -179,3 +180,32 @@ def test_plugin_failures_reach_the_caller(tmp_path: Path) -> None:
 def test_an_unknown_plugin_kind_is_refused() -> None:
     with pytest.raises(ValueError, match="unknown plugin kind"):
         Registry().register("wizards", FakeImporter())
+
+
+class FakeExporter:
+    """Stands in for a format the core knows nothing about."""
+
+    name = "txt"
+    extensions: tuple[str, ...] = (".txt",)
+
+    def write(self, references: list, path: Path) -> Path:
+        path.write_text(f"{len(references)} reference(s)", encoding="utf-8")
+        return path
+
+
+def test_export_goes_through_a_registered_exporter(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register("exporters", FakeExporter())
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+
+    written = manager.export_to(tmp_path / "out.txt", fmt="txt")
+
+    assert written.read_text(encoding="utf-8") == "1 reference(s)"
+
+
+def test_export_says_what_is_missing_when_no_exporter_is_installed(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path / "library", registry=Registry())
+
+    with pytest.raises(ValueError, match="no exporter for 'bibtex'"):
+        manager.export_to(tmp_path / "out.bib")

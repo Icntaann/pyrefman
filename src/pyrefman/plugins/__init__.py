@@ -2,16 +2,11 @@
 
 from __future__ import annotations
 
-from .bibtex import BibTeXExporter, BibTeXImporter
 from .registry import GROUPS, Registry
 
 
 def default_registry(discover: bool = True) -> Registry:
     """The registry a plain ``ReferenceManager`` starts with.
-
-    A normal install discovers the built-in BibTeX support through its entry point.
-    Only when nothing is installed — a source checkout without ``pip install`` — does
-    it fall back to constructing the importer here.
 
     Parameters
     ----------
@@ -22,14 +17,14 @@ def default_registry(discover: bool = True) -> Registry:
     Returns
     -------
     Registry
-        With the built-in importers guaranteed present, however discovery went.
+        Filled from the entry points of whatever is installed. The core ships no
+        importer or exporter itself: BibTeX, Crossref, arXiv and PDF are separate
+        distributions, so a bare install simply has none of them.
     """
     registry = Registry()
     if discover:
         registry.discover()
-    if "bibtex" not in registry.importers:
-        registry.register("importers", BibTeXImporter())
     return registry
 
 
-__all__ = ["GROUPS", "BibTeXExporter", "BibTeXImporter", "Registry", "default_registry"]
+__all__ = ["GROUPS", "Registry", "default_registry"]

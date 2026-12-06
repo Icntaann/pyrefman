@@ -9,8 +9,8 @@ from pypdf.generic import DecodedStreamObject, NameObject
 from pyrefman_pdf import PdfImporter
 
 from pyrefman import ReferenceManager
+from pyrefman.core.importing import ImportedEntry
 from pyrefman.plugins import Registry
-from pyrefman.plugins.bibtex import BibTeXImporter
 
 XMP = b"""<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF
  xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -37,10 +37,20 @@ def make_pdf(tmp_path: Path, name: str = "paper.pdf", xmp: bytes | None = XMP) -
     return path
 
 
+class StubImporter:
+    """An importer that never asks to be enriched, for the rule about who may go online."""
+
+    name = "stub"
+    extensions: tuple[str, ...] = (".txt",)
+
+    def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]:
+        return [ImportedEntry(key="k", type="article", fields={"title": "X"})], []
+
+
 def manager_for(tmp_path: Path, resolvers: list | None = None) -> ReferenceManager:
     registry = Registry()
     registry.register("importers", PdfImporter())
-    registry.register("importers", BibTeXImporter())
+    registry.register("importers", StubImporter())
     for resolver in resolvers or []:
         registry.register("resolvers", resolver)
     return ReferenceManager(tmp_path / "library", registry=registry)
@@ -100,12 +110,12 @@ def test_enrichment_merges_what_the_resolver_knows(tmp_path: Path) -> None:
     assert reference.provenance["page"]["source"] == "crossref"
 
 
-def test_a_bibtex_import_does_not_reach_the_network(tmp_path: Path) -> None:
-    bib = tmp_path / "in.bib"
-    bib.write_text("@article{k, title={X}, doi={10.9999/none}}\n", encoding="utf-8")
+def test_an_importer_that_asks_for_no_enrichment_stays_local(tmp_path: Path) -> None:
+    source = tmp_path / "in.txt"
+    source.write_text("X", encoding="utf-8")
     manager = manager_for(tmp_path, [StubResolver(error="should not be asked")])
 
-    report = manager.import_from(bib)
+    report = manager.import_from(source)
 
     assert len(report.added) == 1
     assert not any("should not be asked" in warning for warning in report.warnings)

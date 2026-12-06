@@ -25,6 +25,7 @@ The protocols a plugin implements. A plugin depends on these, never on an adapte
    :nosignatures:
 
    pyrefman.ports.Importer
+   pyrefman.ports.Exporter
    pyrefman.ports.Resolver
    pyrefman.ports.Layout
    pyrefman.ports.AttachmentLayout
@@ -77,14 +78,15 @@ Plugins
 Bundled plugins
 ---------------
 
-The three plugins that ship from this repository, each as its own distribution. A resolver
-answers a scheme; an importer answers a file extension. Installing one is all it takes for
-:class:`ReferenceManager <pyrefman.ReferenceManager>` to use it — see :doc:`plugins` for
-installation and for what each package writes about itself.
+The four plugins that ship from this repository, each as its own distribution. A resolver
+answers a scheme; an importer answers a file extension; an exporter answers a format name.
+Installing one is all it takes for :class:`ReferenceManager <pyrefman.ReferenceManager>` to
+use it — see :doc:`plugins` for installation and for what each package writes about itself.
 
 Each plugin is documented on the page of the port it implements —
 :doc:`generated/pyrefman.ports.Resolver` carries the resolvers,
-:doc:`generated/pyrefman.ports.Importer` the importer — so the contract and its
+:doc:`generated/pyrefman.ports.Importer` the importers,
+:doc:`generated/pyrefman.ports.Exporter` the exporter — so the contract and its
 implementations are read together.
 
 .. list-table::
@@ -93,6 +95,12 @@ implementations are read together.
    * - Class
      - Package
      - Implements
+   * - :class:`pyrefman_bibtex.BibTeXImporter`
+     - ``pyrefman-bibtex``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.bib``
+   * - :class:`pyrefman_bibtex.BibTeXExporter`
+     - ``pyrefman-bibtex``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``bibtex``
    * - :class:`pyrefman_crossref.CrossrefResolver`
      - ``pyrefman-crossref``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``doi``

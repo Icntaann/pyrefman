@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 #: Directories whose public objects must carry documentation sections.
 PACKAGES = (
     ROOT / "src" / "pyrefman",
+    ROOT / "plugins" / "pyrefman-bibtex" / "src" / "pyrefman_bibtex",
     ROOT / "plugins" / "pyrefman-crossref" / "src" / "pyrefman_crossref",
     ROOT / "plugins" / "pyrefman-arxiv" / "src" / "pyrefman_arxiv",
     ROOT / "plugins" / "pyrefman-pdf" / "src" / "pyrefman_pdf",

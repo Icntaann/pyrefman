@@ -9,6 +9,7 @@ from typing import Any
 #: Entry-point groups a plugin can claim, one per contract (ADR-0003).
 GROUPS = {
     "importers": "pyrefman.importers",
+    "exporters": "pyrefman.exporters",
     "resolvers": "pyrefman.resolvers",
     "enrichers": "pyrefman.enrichers",
     "layouts": "pyrefman.layouts",

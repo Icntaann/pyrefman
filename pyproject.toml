@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyrefman"
-version = "0.1.0a7"
+version = "0.1.0a8"
 description = "Reference management as a Python library"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["PyYAML>=6", "bibtexparser>=2.1"]
+dependencies = ["PyYAML>=6"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
@@ -31,6 +31,7 @@ testpaths = ["tests"]
 strict = true
 files = [
     "src",
+    "plugins/pyrefman-bibtex/src",
     "plugins/pyrefman-crossref/src",
     "plugins/pyrefman-arxiv/src",
     "plugins/pyrefman-pdf/src",
@@ -39,9 +40,6 @@ files = [
 [tool.ruff]
 line-length = 100
 extend-exclude = [".venv"]
-
-[project.entry-points."pyrefman.importers"]
-bibtex = "pyrefman.plugins.bibtex:BibTeXImporter"
 
 # arxiv.py ships no type information.
 [[tool.mypy.overrides]]

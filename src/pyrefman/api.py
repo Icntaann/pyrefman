@@ -37,8 +37,8 @@ from .core.organize import Move, OrganizeReport
 from .core.patterns import render
 from .core.reconcile import ReconcileReport
 from .core.resolution import ResolutionReport, classify
-from .plugins import BibTeXExporter, Registry, default_registry
-from .ports import AttachmentLayout, Importer, Layout, Organizer, Repository
+from .plugins import Registry, default_registry
+from .ports import AttachmentLayout, Exporter, Importer, Layout, Organizer, Repository
 
 
 def _as_key_fn(spec: KeyFn | str) -> KeyFn:
@@ -781,10 +781,22 @@ class ReferenceManager:
         -------
         pathlib.Path
             The file written.
+
+        Raises
+        ------
+        ValueError
+            If no installed plugin exports that format. The message names what is
+            available, because the answer is usually an install.
         """
-        if fmt != "bibtex":
-            raise ValueError(f"unknown export format {fmt!r}")
-        return BibTeXExporter().write(self.repository.all(), Path(path))
+        exporters = self.registry.of("exporters")
+        exporter: Exporter | None = exporters.get(fmt)
+        if exporter is None:
+            known = ", ".join(sorted(exporters)) or "none installed"
+            raise ValueError(
+                f"no exporter for {fmt!r}: {known}. "
+                f"Install a plugin that provides it, such as pyrefman-bibtex."
+            )
+        return exporter.write(self.repository.all(), Path(path))
 
     def cite(self, key: str, style: str = "author-year") -> str:
         """

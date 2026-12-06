@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # The core and every plugin ship from this repository; each keeps its own source tree.
 for package in (
     "src",
+    "plugins/pyrefman-bibtex/src",
     "plugins/pyrefman-crossref/src",
     "plugins/pyrefman-arxiv/src",
     "plugins/pyrefman-pdf/src",
@@ -69,7 +70,11 @@ IMPLEMENTATIONS = {
         "pyrefman_crossref.CrossrefResolver",
         "pyrefman_arxiv.ArxivResolver",
     ],
-    "pyrefman.ports.Importer": ["pyrefman_pdf.PdfImporter"],
+    "pyrefman.ports.Importer": [
+        "pyrefman_bibtex.BibTeXImporter",
+        "pyrefman_pdf.PdfImporter",
+    ],
+    "pyrefman.ports.Exporter": ["pyrefman_bibtex.BibTeXExporter"],
 }
 
 

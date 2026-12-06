@@ -5,6 +5,14 @@
 
 .. autoclass:: Importer
    :members:
+.. currentmodule:: pyrefman_bibtex
+
+BibTeXImporter
+--------------
+
+.. autoclass:: BibTeXImporter
+   :members:
+
 .. currentmodule:: pyrefman_pdf
 
 PdfImporter

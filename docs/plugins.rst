@@ -11,6 +11,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - Package
      - What it does
      - Reference
+   * - ``pyrefman-bibtex``
+     - reads and writes ``.bib`` files
+     - :class:`pyrefman_bibtex.BibTeXImporter`, :class:`pyrefman_bibtex.BibTeXExporter`
    * - ``pyrefman-crossref``
      - resolves a DOI through the Crossref API
      - :class:`pyrefman_crossref.CrossrefResolver`
@@ -27,6 +30,7 @@ The notes each package ships with
 .. toctree::
    :maxdepth: 1
 
+   plugin-bibtex
    plugin-crossref
    plugin-arxiv
    plugin-pdf

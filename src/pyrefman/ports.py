@@ -200,6 +200,45 @@ class Repository(Protocol):
 
 
 @runtime_checkable
+class Exporter(Protocol):
+    """Writes references out in a foreign file format.
+
+    The mirror image of :class:`Importer`, and a plugin for the same reason: the core
+    knows no format, so the format that leaves the library is whatever answered under
+    that name in the registry. An exporter writes the file it was asked for and reports
+    what it wrote; it never changes the records it was handed.
+
+    Attributes
+    ----------
+    name : str
+        The format name ``export_to`` asks for, such as ``"bibtex"``.
+    extensions : tuple of str
+        Suffixes this exporter usually writes, such as ``(".bib",)``.
+    """
+
+    name: str
+    extensions: tuple[str, ...]
+
+    def write(self, references: list[Reference], path: Path) -> Path:
+        """Write references to a file.
+
+        Parameters
+        ----------
+        references : list of Reference
+            The records to write, in the order the library listed them.
+        path : pathlib.Path
+            The file to write. Overwritten if it exists.
+
+        Returns
+        -------
+        pathlib.Path
+            The file that was written, so a caller can chain or assert on it.
+        """
+
+        ...
+
+
+@runtime_checkable
 class Organizer(Protocol):
     """A repository whose records sit in files that can be moved.
 

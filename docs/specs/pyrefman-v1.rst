@@ -123,7 +123,8 @@ directory wins during a test run and you would test something other than what sh
    * - ``core``
      - ``Reference``, ``Attachment``, ``merge``, ``keys``, ``types`` — pure domain, no I/O
    * - ``ports``
-     - Protocols: ``Repository``, ``Importer``, ``Resolver``, ``Enricher``, ``Layout``, ``Renderer``
+     - Protocols: ``Repository``, ``Importer``, ``Exporter``, ``Resolver``, ``Enricher``,
+       ``Layout``, ``Renderer``
    * - ``adapters``
      - ``InMemoryRepository``, ``DirectoryRepository``, ``DefaultLayout``
    * - ``api``
@@ -132,9 +133,9 @@ directory wins during a test run and you would test something other than what sh
 
 Plugins (BibTeX, CSL-JSON, PDF, DOI, citeproc, further repositories) live in their own
 distribution packages and are found through ``entry_points``: groups ``pyrefman.importers``,
-``pyrefman.resolvers``, ``pyrefman.enrichers``, ``pyrefman.layouts``, ``pyrefman.repositories``,
-``pyrefman.renderers``. A ``Registry.register_*()`` remains for tests where nothing is
-installed.
+``pyrefman.exporters``, ``pyrefman.resolvers``, ``pyrefman.enrichers``, ``pyrefman.layouts``,
+``pyrefman.repositories``, ``pyrefman.renderers``. A ``Registry.register_*()`` remains for
+tests where nothing is installed.
 
 **Record format.** One file ``refman.csl.yaml`` per reference, a CSL-JSON object serialised as
 YAML. Required fields ``id`` (UUID) and ``type`` (CSL type). ``citation-key`` carries the BibTeX

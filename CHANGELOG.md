@@ -1,7 +1,33 @@
 # Changelog
 
-All notable changes to `pyrefman` and `pyrefman-crossref`. Both ship together, so one entry
-covers both.
+All notable changes to `pyrefman` and its plugins. The core and the plugins version
+separately, so one entry per package.
+
+## pyrefman-bibtex 0.1.0a1 — 2026-12-06
+
+**Added**
+
+- BibTeX as its own distribution: `BibTeXImporter` under `pyrefman.importers` and
+  `BibTeXExporter` under `pyrefman.exporters`. Moved out of the core unchanged — same
+  encoding tolerance, same line-numbered warnings, same type mapping.
+- Needs `pyrefman` 0.1.0a8, which is the first release with an exporter protocol.
+
+## pyrefman 0.1.0a8 — 2026-12-06
+
+**Changed**
+
+- **BibTeX left the core.** `pip install pyrefman` no longer brings an importer or an
+  exporter; `pyrefman-bibtex` provides both. `import_from("x.bib")` without it now skips the
+  file with a report line, and `export_to("x.bib")` names the missing plugin.
+- `bibtexparser` is no longer a dependency of the core.
+- `default_registry()` no longer fabricates a BibTeX importer when discovery finds nothing.
+  A bare source checkout has no importers, which is what it always claimed to have.
+
+**Added**
+
+- The `Exporter` port and the `pyrefman.exporters` entry-point group (ADR-0003, amendment).
+  `export_to()` resolves the format through the registry instead of importing a class, so the
+  core knows no format at all.
 
 ## pyrefman-arxiv 0.1.0a2 — 2026-12-05
 

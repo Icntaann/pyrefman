@@ -8,9 +8,10 @@ from bibtexparser.entrypoint import parse_string, write_string
 from bibtexparser.library import Library
 from bibtexparser.model import Entry, Field
 
-from ..core.bibtex import CSL_TO_BIBTEX, to_csl
-from ..core.importing import ImportedEntry
-from ..core.model import Reference
+from pyrefman.core.importing import ImportedEntry
+from pyrefman.core.model import Reference
+
+from .mapping import CSL_TO_BIBTEX, to_csl
 
 #: CSL fields the exporter writes itself, because their shape is not a plain string.
 _STRUCTURED = frozenset({"title", "author", "editor", "issued", "container-title"})

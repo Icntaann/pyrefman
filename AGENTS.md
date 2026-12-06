@@ -18,10 +18,12 @@ Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
 - **Text with quotes or backticks goes into a file under `.tmp/`, not into `python3 -c`.** A
   single `'` in the payload ends the shell string; a backtick runs a command. Both have
   silently mangled a script here.
-- **Installing a plugin replaces the editable core.** `uv pip install -e ./plugins/pyrefman-pdf`
-  resolves `pyrefman>=…` from PyPI and overwrites the working tree's install, so tests then
-  run against a release. Install plugins first and the core last (`uv pip install -e .`), and
-  `tests/test_documentation_contract.py` fails if the imported package is not the tree.
+- **Install the core first, then the plugins.** `uv pip install -e .` and only then
+  `uv pip install -e ./plugins/<name>`: with the editable core in place, a plugin's
+  `pyrefman>=…` constraint is satisfied locally and nothing is fetched from PyPI. The other
+  order pulls a released core (or fails outright when a plugin needs an unpublished version),
+  and tests then run against a release. `tests/test_documentation_contract.py` fails if the
+  imported package is not the tree.
 - The pre-commit hook refuses files outside `src/`, `tests/`, `docs/`, `.github/`,
   `.githooks/` and the root documents. If a file genuinely belongs somewhere else, widen the
   pattern in `.githooks/pre-commit` rather than skipping the hook.
@@ -49,9 +51,9 @@ uv publish
 ```
 
 To cut a release: bump `version` in each package's `pyproject.toml`, add a `CHANGELOG.md` entry,
-run `uv build` in each directory, then upload `dist/`, `plugins/pyrefman-crossref/dist/`,
-`plugins/pyrefman-arxiv/dist/` and `plugins/pyrefman-pdf/dist/`. A published version is
-immutable — fix forward with a new version.
+run `uv build` in each directory, then upload `dist/` and each `plugins/*/dist/`. A published
+version is immutable — fix forward with a new version. Build and upload plugins before the
+core when a plugin requires the new core version.
 
 ## Agent skills
 
