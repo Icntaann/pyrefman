@@ -10,4 +10,5 @@ rejected alternative.
 0002-csl-yaml-as-record-format
 0003-plugins-through-entry-points
 0004-sqlite-is-an-opt-in-store
+0005-names-come-from-a-pattern
 ```

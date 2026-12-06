@@ -174,6 +174,16 @@ refusal is reported in `last_resolution.notes`.
 between leaves the index stale, never the data. A key change moves the record; the old file
 is removed, not left behind.
 
+**Attachments belong to the record.** A Layout decides where an attachment file lives, using
+the same pattern rule as every other name (ADR-0005): inside the record's directory, default
+`{key}{ext}`. `attach()` copies the file into the library, so a record owns what it points
+at; an `Attachment` remembers whether the library manages the file or merely references one
+outside it, and only managed files are moved by `organize()` and removed by `delete()`.
+
+Enrichment is on by default: `import_from(path, enrich=True)` resolves an identifier found in
+the imported fields before the record settles; `enrich=False` turns it off. Importers
+themselves read local files — the network belongs to Resolvers.
+
 **Reconcile semantics.** `missing` (index knows a reference, file is gone), `changed` (file
 modified outside the tool), `adopted` (file with valid metadata unknown to the index),
 `orphaned` (file without readable metadata). Nothing is deleted; the call returns a report.
