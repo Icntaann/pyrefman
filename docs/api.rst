@@ -73,3 +73,19 @@ Plugins
    :nosignatures:
 
    pyrefman.plugins.Registry
+
+Bundled plugins
+---------------
+
+The three plugins that ship from this repository, each as its own distribution. A resolver
+answers a scheme; an importer answers a file extension. Installing one is all it takes for
+:class:`ReferenceManager <pyrefman.ReferenceManager>` to use it — see :doc:`plugins` for
+installation and for what each package writes about itself.
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+
+   pyrefman_crossref.CrossrefResolver
+   pyrefman_arxiv.ArxivResolver
+   pyrefman_pdf.PdfImporter

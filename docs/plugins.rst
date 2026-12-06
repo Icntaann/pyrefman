@@ -2,26 +2,24 @@ Plugins
 =======
 
 These ship as separate distributions from this repository, so each one keeps its own source
-tree and its own README. The reference below is generated from those trees.
+tree under ``plugins/`` and its own README. Their reference lives on the :doc:`api` page,
+next to the ports they implement.
 
-Resolvers — an identifier becomes fields
-----------------------------------------
+.. list-table::
+   :header-rows: 1
 
-.. autosummary::
-   :toctree: generated
-   :nosignatures:
-
-   pyrefman_crossref.CrossrefResolver
-   pyrefman_arxiv.ArxivResolver
-
-Importers — a file becomes a record
------------------------------------
-
-.. autosummary::
-   :toctree: generated
-   :nosignatures:
-
-   pyrefman_pdf.PdfImporter
+   * - Package
+     - What it does
+     - Reference
+   * - ``pyrefman-crossref``
+     - resolves a DOI through the Crossref API
+     - :class:`pyrefman_crossref.CrossrefResolver`
+   * - ``pyrefman-arxiv``
+     - resolves an arXiv id
+     - :class:`pyrefman_arxiv.ArxivResolver`
+   * - ``pyrefman-pdf``
+     - reads a PDF's XMP and DocInfo metadata
+     - :class:`pyrefman_pdf.PdfImporter`
 
 The notes each package ships with
 ---------------------------------
