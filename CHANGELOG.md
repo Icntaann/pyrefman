@@ -28,6 +28,16 @@ separately, so one entry per package.
 
 ## pyrefman-bibtex 0.1.0a2 — unreleased
 
+**Added**
+
+- Reads BibLaTeX alongside BibTeX through the same importer, with no flag: a file may mix
+  both dialects and every entry imports in one pass. `journaltitle`, `location`, `date`
+  (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`), `urldate`, `eprint`/`eprinttype`, `version`,
+  `institution`, `shorttitle`, `subtitle` and `pagetotal` land in their CSL slots. An arXiv
+  eprint becomes its `arxiv.org/abs` URL; another archive is named in the note.
+- `@online`, `@software`, `@report` and `@thesis` import as `webpage`, `software`, `report`
+  and `thesis` instead of falling back to `article`.
+
 **Changed**
 
 - Reads a file through `pyrefman.core.encoding.read_text` instead of carrying its own
