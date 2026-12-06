@@ -15,9 +15,9 @@ ROOT = Path(__file__).resolve().parent.parent
 #: Directories whose public objects must carry documentation sections.
 PACKAGES = (
     ROOT / "src" / "pyrefman",
-    ROOT / "pyrefman-crossref" / "src" / "pyrefman_crossref",
-    ROOT / "pyrefman-arxiv" / "src" / "pyrefman_arxiv",
-    ROOT / "pyrefman-pdf" / "src" / "pyrefman_pdf",
+    ROOT / "plugins" / "pyrefman-crossref" / "src" / "pyrefman_crossref",
+    ROOT / "plugins" / "pyrefman-arxiv" / "src" / "pyrefman_arxiv",
+    ROOT / "plugins" / "pyrefman-pdf" / "src" / "pyrefman_pdf",
 )
 
 #: A docstring counts as written in the house style when it carries one of these.

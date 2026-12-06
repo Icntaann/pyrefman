@@ -18,9 +18,9 @@ jobs:
       - name: Install
         run: |
           uv sync
-          uv pip install -e ./pyrefman-crossref
-          uv pip install -e ./pyrefman-arxiv
-          uv pip install -e ./pyrefman-pdf
+          uv pip install -e ./plugins/pyrefman-crossref
+          uv pip install -e ./plugins/pyrefman-arxiv
+          uv pip install -e ./plugins/pyrefman-pdf
           uv pip install -e .
 
       - name: Lint
@@ -37,6 +37,6 @@ jobs:
 
       - name: Plugin tests
         run: |
-          uv run pytest -q pyrefman-crossref/tests
-          uv run pytest -q pyrefman-arxiv/tests
-          uv run pytest -q pyrefman-pdf/tests
+          uv run pytest -q plugins/pyrefman-crossref/tests
+          uv run pytest -q plugins/pyrefman-arxiv/tests
+          uv run pytest -q plugins/pyrefman-pdf/tests

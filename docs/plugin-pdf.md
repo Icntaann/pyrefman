@@ -1,1 +1,1 @@
-../pyrefman-pdf/README.md
+../plugins/pyrefman-pdf/README.md

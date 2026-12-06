@@ -18,7 +18,7 @@ Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
 - **Text with quotes or backticks goes into a file under `.tmp/`, not into `python3 -c`.** A
   single `'` in the payload ends the shell string; a backtick runs a command. Both have
   silently mangled a script here.
-- **Installing a plugin replaces the editable core.** `uv pip install -e ./pyrefman-pdf`
+- **Installing a plugin replaces the editable core.** `uv pip install -e ./plugins/pyrefman-pdf`
   resolves `pyrefman>=…` from PyPI and overwrites the working tree's install, so tests then
   run against a release. Install plugins first and the core last (`uv pip install -e .`), and
   `tests/test_documentation_contract.py` fails if the imported package is not the tree.
@@ -49,9 +49,9 @@ uv publish
 ```
 
 To cut a release: bump `version` in each package's `pyproject.toml`, add a `CHANGELOG.md` entry,
-run `uv build` in each directory, then upload `dist/`, `pyrefman-crossref/dist/`,
-`pyrefman-arxiv/dist/` and `pyrefman-pdf/dist/`. A published version is immutable — fix
-forward with a new version.
+run `uv build` in each directory, then upload `dist/`, `plugins/pyrefman-crossref/dist/`,
+`plugins/pyrefman-arxiv/dist/` and `plugins/pyrefman-pdf/dist/`. A published version is
+immutable — fix forward with a new version.
 
 ## Agent skills
 

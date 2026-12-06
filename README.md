@@ -22,7 +22,8 @@ release notes.
 - discover plugins through entry points, or register them directly
 - swap the file store for SQLite when the properties of files are not wanted
 
-`docs/specs/pyrefman-v1.md` records what was built and where it deliberately stops.
+`docs/specs/pyrefman-v1.rst` records what was built and where it deliberately stops. The
+three plugins ship from this repository, each as its own package under `plugins/`.
 
 ## License
 
@@ -30,8 +31,9 @@ MIT. See [LICENSE](LICENSE).
 
 ## Where to look
 
-- `docs/specs/pyrefman-v1.md` — the specification and its user stories
+- `docs/specs/pyrefman-v1.rst` — the specification and its user stories
 - `docs/adr/` — the decisions behind it, with the rejected alternatives
+- `plugins/` — the Crossref, arXiv and PDF packages, each installable on its own
 - `GLOSSARY.md` — the vocabulary the spec and the code use
 - `docs/agents/` — how the engineering skills operate in this repo
 - branch `prototype/refman-proto` — the throwaway prototype that answered the open questions

@@ -1,1 +1,1 @@
-../pyrefman-crossref/README.md
+../plugins/pyrefman-crossref/README.md

@@ -1,1 +1,1 @@
-../pyrefman-arxiv/README.md
+../plugins/pyrefman-arxiv/README.md

@@ -29,7 +29,12 @@ testpaths = ["tests"]
 
 [tool.mypy]
 strict = true
-files = ["src", "pyrefman-crossref/src", "pyrefman-arxiv/src", "pyrefman-pdf/src"]
+files = [
+    "src",
+    "plugins/pyrefman-crossref/src",
+    "plugins/pyrefman-arxiv/src",
+    "plugins/pyrefman-pdf/src",
+]
 
 [tool.ruff]
 line-length = 100

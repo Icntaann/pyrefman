@@ -7,7 +7,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # The core and every plugin ship from this repository; each keeps its own source tree.
-for package in ("src", "pyrefman-crossref/src", "pyrefman-arxiv/src", "pyrefman-pdf/src"):
+for package in (
+    "src",
+    "plugins/pyrefman-crossref/src",
+    "plugins/pyrefman-arxiv/src",
+    "plugins/pyrefman-pdf/src",
+):
     sys.path.insert(0, str(ROOT / package))
 
 project = "pyrefman"
