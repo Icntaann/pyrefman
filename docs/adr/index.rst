@@ -1,0 +1,16 @@
+Decisions (ADRs)
+================
+
+Architecture decisions for ``pyrefman``, one file per decision, each with context and the
+rejected alternative.
+
+.. toctree::
+   :maxdepth: 1
+
+   0001-files-are-the-record
+   0002-csl-yaml-as-record-format
+   0003-plugins-through-entry-points
+   0004-sqlite-is-an-opt-in-store
+   0005-names-come-from-a-pattern
+   0006-conformance-is-its-own-question
+

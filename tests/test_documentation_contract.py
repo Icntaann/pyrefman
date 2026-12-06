@@ -11,7 +11,7 @@ from pathlib import Path
 
 from pyrefman import ReferenceManager
 
-SPEC = Path(__file__).resolve().parent.parent / "docs" / "specs" / "pyrefman-v1.md"
+SPEC = Path(__file__).resolve().parent.parent / "docs" / "specs" / "pyrefman-v1.rst"
 
 
 def public_methods() -> list[str]:

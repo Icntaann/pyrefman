@@ -21,7 +21,7 @@ glossary
 
 - {doc}`guide` — what the library does, in the order you would use it
 - {doc}`api` — the generated reference for the public API
-- {doc}`specs/pyrefman-v1
-specs/layout-conformance-design` — the settled design, including what is out of scope
+- {doc}`specs/pyrefman-v1` — the settled design, including what is out of scope
+- {doc}`specs/layout-conformance-design` — how the conformance question was decided
 - {doc}`adr/index` — why it is built this way, one decision per page
 - {doc}`glossary` — the words this project uses precisely
