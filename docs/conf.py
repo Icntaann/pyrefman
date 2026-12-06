@@ -5,7 +5,10 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+ROOT = Path(__file__).resolve().parent.parent
+# The core and every plugin ship from this repository; each keeps its own source tree.
+for package in ("src", "pyrefman-crossref/src", "pyrefman-arxiv/src", "pyrefman-pdf/src"):
+    sys.path.insert(0, str(ROOT / package))
 
 project = "pyrefman"
 author = "Icntaann"
