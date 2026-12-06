@@ -39,8 +39,8 @@ class RisImporter:
     extensions : tuple of str
         ``(".ris",)``.
     signatures : tuple of Signature
-        One line-start regex on ``TY  - ``, so a file is claimed by its content and not
-        by registration order.
+        One line-start regex on the ``TY`` tag, so a file is claimed by its content and
+        not by registration order.
     priority : int
         ``0``. No second RIS dialect is known, so there is nothing to outrank.
     """
