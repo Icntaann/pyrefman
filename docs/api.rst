@@ -126,7 +126,7 @@ implementations are read together.
      - Implements
    * - :class:`pyrefman_bibtex.BibTeXImporter`
      - ``pyrefman-bibtex``
-     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.bib``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.bib`` (BibTeX and BibLaTeX)
    * - :class:`pyrefman_bibtex.BibTeXExporter`
      - ``pyrefman-bibtex``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``bibtex``
@@ -142,6 +142,9 @@ implementations are read together.
    * - :class:`pyrefman_csl.CslYamlExporter`
      - ``pyrefman-csl``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``csl-yaml``
+   * - :class:`pyrefman_csv.CsvExporter`
+     - ``pyrefman-csv``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``csv``
    * - :class:`pyrefman_crossref.CrossrefResolver`
      - ``pyrefman-crossref``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``doi``

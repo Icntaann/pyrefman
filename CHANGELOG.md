@@ -28,6 +28,16 @@ separately, so one entry per package.
 
 ## pyrefman-bibtex 0.1.0a2 — unreleased
 
+**Added**
+
+- Reads BibLaTeX alongside BibTeX through the same importer, with no flag: a file may mix
+  both dialects and every entry imports in one pass. `journaltitle`, `location`, `date`
+  (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`), `urldate`, `eprint`/`eprinttype`, `version`,
+  `institution`, `shorttitle`, `subtitle` and `pagetotal` land in their CSL slots. An arXiv
+  eprint becomes its `arxiv.org/abs` URL; another archive is named in the note.
+- `@online`, `@software`, `@report` and `@thesis` import as `webpage`, `software`, `report`
+  and `thesis` instead of falling back to `article`.
+
 **Changed**
 
 - Reads a file through `pyrefman.core.encoding.read_text` instead of carrying its own
@@ -69,6 +79,19 @@ separately, so one entry per package.
   from a file and are reported.
 - `entries_from_text()` parses a document that is already in memory, for a resolver that
   receives CSL-JSON over the network.
+
+## pyrefman-csv 0.1.0a1 — 2026-12-06
+
+**Added**
+
+- CSV as its own distribution, exporter only: `CsvExporter` under `pyrefman.exporters`,
+  answering `fmt="csv"`.
+- A fixed column order with an English header: `citation-key`, `type`, `title`, `author`,
+  `year`, `container-title`, `publisher`, `volume`, `issue`, `page`, `DOI`, `URL`, `id`.
+  Authors share one cell joined with `; `, a missing field is an empty cell, and `year` comes
+  from the record's issued date.
+- RFC 4180 quoting through the standard `csv` module, so a comma, a quote or a newline in a
+  cell cannot break the table. UTF-8, one header line.
 
 ## pyrefman 0.1.0a8 — 2026-12-06
 

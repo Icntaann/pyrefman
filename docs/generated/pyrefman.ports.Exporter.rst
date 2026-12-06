@@ -26,3 +26,11 @@ CslYamlExporter
 
 .. autoclass:: CslYamlExporter
    :members:
+
+.. currentmodule:: pyrefman_csv
+
+CsvExporter
+-----------
+
+.. autoclass:: CsvExporter
+   :members:

@@ -12,12 +12,15 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - What it does
      - Reference
    * - ``pyrefman-bibtex``
-     - reads and writes ``.bib`` files
+     - reads BibTeX and BibLaTeX, writes BibTeX
      - :class:`pyrefman_bibtex.BibTeXImporter`, :class:`pyrefman_bibtex.BibTeXExporter`
    * - ``pyrefman-csl``
      - reads and writes CSL-JSON and CSL YAML
      - :class:`pyrefman_csl.CslJsonImporter`, :class:`pyrefman_csl.CslJsonExporter`,
        :class:`pyrefman_csl.CslYamlImporter`, :class:`pyrefman_csl.CslYamlExporter`
+   * - ``pyrefman-csv``
+     - writes a CSV table
+     - :class:`pyrefman_csv.CsvExporter`
    * - ``pyrefman-crossref``
      - resolves a DOI through the Crossref API
      - :class:`pyrefman_crossref.CrossrefResolver`
@@ -36,6 +39,7 @@ The notes each package ships with
 
    plugin-bibtex
    plugin-csl
+   plugin-csv
    plugin-crossref
    plugin-arxiv
    plugin-pdf
