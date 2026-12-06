@@ -23,7 +23,9 @@ def paper(tmp_path: Path, name: str = "widgets.pdf", body: bytes = b"%PDF widget
 
 
 def test_a_renamed_key_takes_the_attachment_along(tmp_path: Path) -> None:
-    manager = ReferenceManager(tmp_path)
+    # A key-derived layout must move the files when the key changes; the default layout
+    # derives from the identity and has nothing to move.
+    manager = ReferenceManager(tmp_path, layout=DefaultLayout(tmp_path, "{year}-{key}"))
     manager.add(WIDGETS, type="article-journal", key="smith2020")
     attachment = manager.attach("smith2020", paper(tmp_path))
 
@@ -52,7 +54,9 @@ def test_deleting_a_reference_in_merge_removes_its_file(tmp_path: Path) -> None:
 
 
 def test_a_file_named_like_the_record_is_refused(tmp_path: Path) -> None:
-    manager = ReferenceManager(tmp_path, layout=DefaultLayout(tmp_path, rename_attachments=False))
+    manager = ReferenceManager(
+        tmp_path, layout=DefaultLayout(tmp_path, "{year}-{key}", rename_attachments=False)
+    )
     manager.add(WIDGETS, type="article-journal", key="smith2020")
     impostor = tmp_path / "refman.csl.yaml"
     impostor.write_bytes(b"not a record")
@@ -75,7 +79,9 @@ def test_two_files_with_one_name_get_a_hash_suffix(tmp_path: Path) -> None:
 
 
 def test_the_original_name_can_be_kept(tmp_path: Path) -> None:
-    manager = ReferenceManager(tmp_path, layout=DefaultLayout(tmp_path, rename_attachments=False))
+    manager = ReferenceManager(
+        tmp_path, layout=DefaultLayout(tmp_path, "{year}-{key}", rename_attachments=False)
+    )
     manager.add(WIDGETS, type="article-journal", key="smith2020")
 
     attachment = manager.attach("smith2020", paper(tmp_path))
@@ -86,6 +92,7 @@ def test_the_original_name_can_be_kept(tmp_path: Path) -> None:
 def test_the_attachment_pattern_may_be_a_callable(tmp_path: Path) -> None:
     layout = DefaultLayout(
         tmp_path,
+        "{year}-{key}",
         attachment_pattern=lambda key, original, ext, **_: f"{key}-{original}{ext}",
     )
     manager = ReferenceManager(tmp_path, layout=layout)
@@ -122,7 +129,7 @@ def test_a_pattern_with_an_unknown_field_says_so(tmp_path: Path) -> None:
 
 
 def test_merging_takes_the_folded_attachments_along(tmp_path: Path) -> None:
-    manager = ReferenceManager(tmp_path)
+    manager = ReferenceManager(tmp_path, layout=DefaultLayout(tmp_path, "{year}-{key}"))
     manager.add(WIDGETS, type="article-journal", key="smith2020")
     manager.add(
         {"title": "Widgets, extended", "DOI": "10.1234/widgets"},

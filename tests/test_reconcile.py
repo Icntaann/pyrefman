@@ -23,8 +23,10 @@ DOE = {
 
 
 def record_of(root: Path, key: str) -> Path:
+    """Find a record by the key inside it — directories are named by identity now."""
     for path in root.rglob(RECORD_NAME):
-        if key in path.parent.name:
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if document.get("citation-key") == key:
             return path
     raise AssertionError(f"no record for {key}")
 

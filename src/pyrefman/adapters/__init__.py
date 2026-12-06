@@ -77,7 +77,7 @@ class DefaultLayout:
     def __init__(
         self,
         root: str | Path,
-        pattern: str | Callable[..., str] = "{year}-{key}",
+        pattern: str | Callable[..., str] = "{id}",
         *,
         attachment_pattern: str | Callable[..., str] = "{key}{ext}",
         rename_attachments: bool = True,
@@ -88,7 +88,19 @@ class DefaultLayout:
         self.rename_attachments = rename_attachments
 
     def fields_for(self, reference: Reference) -> dict[str, str]:
-        return {"year": reference.year, "key": reference.citation_key, "type": reference.type}
+        """What a pattern may use.
+
+        ``id`` is the identity without its dashes. Sixteen hex characters are enough that a
+        collision is not worth a check: at ten thousand records the chance is below one in
+        a hundred billion. A layout built on ``key`` or ``year`` instead moves files
+        whenever those change — allowed, but it needs ``organize()`` afterwards.
+        """
+        return {
+            "id": reference.id.replace("-", "")[:16],
+            "year": reference.year,
+            "key": reference.citation_key,
+            "type": reference.type,
+        }
 
     def directory_for(self, reference: Reference) -> Path:
         return self.root / render(self.pattern, **self.fields_for(reference))
@@ -159,6 +171,10 @@ class DirectoryRepository:
         self._paths[reference.id] = path
         self._digests[reference.id] = _digest(path)
         self._note(reference.id)
+
+    def path_of(self, reference: Reference) -> Path | None:
+        """Where a record currently sits, for a caller that wants to plan a move."""
+        return self._paths.get(reference.id)
 
     def all(self) -> list[Reference]:
         return list(self._items.values())
@@ -263,6 +279,19 @@ class DirectoryRepository:
                 self._forget(reference_id)
             self._remember_digest(reference.id, known_path, digest)
             report.changed.append(Finding(path=known_path, reference_id=reference.id))
+
+        for reference_id, path in list(self._paths.items()):
+            reference = self._items.get(reference_id)
+            if reference is None or not path.exists():
+                continue
+            for attachment in reference.attachments:
+                if not attachment.managed:
+                    continue
+                file_path = self.layout.root / attachment.path
+                if not file_path.exists():
+                    report.missing.append(Finding(path=file_path, reference_id=reference_id))
+                elif _digest(file_path) != attachment.sha256:
+                    report.changed.append(Finding(path=file_path, reference_id=reference_id))
 
         # Records on disk that the cache has never seen, including one left by another
         # machine or a hand copy.

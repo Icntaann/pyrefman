@@ -389,12 +389,24 @@ class ReferenceManager:
         except ValueError:
             return str(path)
 
-    def organize(self) -> OrganizeReport:
-        """Move every record onto the layout currently in force."""
+    def organize(self, dry_run: bool = False) -> OrganizeReport:
+        """Move every record onto the layout currently in force.
+
+        The repair half of ``reconcile()``: run with ``dry_run=True`` to see what would
+        move before anything does.
+        """
         if not isinstance(self.repository, Organizer):
             raise NotImplementedError("this repository has no records to move")
 
         report = OrganizeReport()
+        if dry_run:
+            for reference in self.repository.all():
+                current = getattr(self.repository, "path_of", lambda _ref: None)(reference)
+                target = self.layout.record_for(reference)
+                if current is not None and current != target:
+                    report.moves.append(Move(old=current, new=target))
+            return report
+
         for reference in self.repository.all():
             move = self.repository.organize(reference)
             if move is not None:

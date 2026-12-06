@@ -18,8 +18,10 @@ WIDGETS = {
 
 
 def record_of(root: Path, key: str) -> Path:
+    """Find a record by the key inside it — directories are named by identity now."""
     for path in root.rglob(RECORD_NAME):
-        if key in path.parent.name:
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if document.get("citation-key") == key:
             return path
     raise AssertionError(f"no record for {key}")
 
@@ -140,4 +142,5 @@ def test_the_cache_lives_with_the_library_and_stores_relative_paths(tmp_path: Pa
     stored = json.loads((tmp_path / INDEX_NAME).read_text(encoding="utf-8"))
 
     (entry,) = stored.values()
-    assert entry["path"] == "2020-smith2020/refman.csl.yaml"
+    assert entry["path"].endswith("/refman.csl.yaml")
+    assert not entry["path"].startswith("/"), "relative to the library root"

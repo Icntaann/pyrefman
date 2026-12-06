@@ -174,6 +174,21 @@ refusal is reported in `last_resolution.notes`.
 between leaves the index stale, never the data. A key change moves the record; the old file
 is removed, not left behind.
 
+**Layouts and the paths they derive.** The default pattern is `{id}` — the identity, not the
+citation key. A record then never moves: renaming a key, correcting a year or re-deriving a
+key leaves the path alone, and `organize()` is the only thing that moves anything.
+
+A layout may derive from `key`, `year` or anything else (ADR-0005), because readable paths
+are worth something. The cost is drift: every change to the fields a path is built from
+leaves the file where it was, so the path stops describing the record. That is the same
+bargain JabRef, Calibre and Papis make — and each of them pays for it with a repair run
+(JabRef's cleanup jobs, Calibre's `check_library`, Papis' `doctor`).
+
+The repair here is `organize(dry_run=True)` for the plan and `organize()` to carry it out,
+with `reconcile()` reporting what is missing or changed first. Neither guesses: a record
+whose path no longer matches its layout is moved, an attachment the library does not manage
+is left alone, and nothing is deleted.
+
 **Attachments belong to the record.** A Layout decides where an attachment file lives, using
 the same pattern rule as every other name (ADR-0005): inside the record's directory, default
 `{key}{ext}`. `attach()` copies the file into the library, so a record owns what it points

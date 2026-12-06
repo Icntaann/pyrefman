@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from pyrefman import Reference, ReferenceManager
-from pyrefman.adapters import RECORD_NAME
+from pyrefman.adapters import RECORD_NAME, DefaultLayout
 
 WIDGETS = {
     "title": "On Widgets",
@@ -69,20 +69,43 @@ def test_renaming_back_to_an_alias_promotes_it(tmp_path: Path) -> None:
     assert renamed.aliases == ["smith-widgets-2020"]
 
 
-def test_a_rename_is_persisted_with_its_new_path(tmp_path: Path) -> None:
+def test_a_rename_does_not_move_a_record_named_by_identity(tmp_path: Path) -> None:
     manager = ReferenceManager(tmp_path)
+    created = manager.add(WIDGETS, type="article-journal", key="smith2020")
+    before = sorted(tmp_path.rglob(RECORD_NAME))
+
+    manager.rename("smith2020", "smith-widgets-2020")
+
+    assert sorted(tmp_path.rglob(RECORD_NAME)) == before, "the path follows the identity"
+    reopened = ReferenceManager(tmp_path)
+    found = reopened.find("smith-widgets-2020")
+    assert [reference.id for reference in found] == [created.id]
+    assert found[0].aliases == ["smith2020"]
+
+
+def test_a_rename_moves_a_record_named_by_key(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path, layout=DefaultLayout(tmp_path, "{year}-{key}"))
     created = manager.add(WIDGETS, type="article-journal", key="smith2020")
 
     manager.rename("smith2020", "smith-widgets-2020")
 
     records = sorted(tmp_path.rglob(RECORD_NAME))
-    assert len(records) == 1, "the old record must not survive the rename"
-    assert records[0].parent.name == "2020-smith-widgets-2020"
+    assert [path.parent.name for path in records] == ["2020-smith-widgets-2020"]
+    reopened = ReferenceManager(tmp_path, layout=DefaultLayout(tmp_path, "{year}-{key}"))
+    assert [reference.id for reference in reopened.find("smith-widgets-2020")] == [created.id]
 
-    reopened = ReferenceManager(tmp_path)
-    found = reopened.find("smith-widgets-2020")
-    assert [reference.id for reference in found] == [created.id]
-    assert found[0].aliases == ["smith2020"]
+
+def test_organize_repairs_a_key_derived_layout(tmp_path: Path) -> None:
+    by_identity = ReferenceManager(tmp_path)
+    created = by_identity.add(WIDGETS, type="article-journal", key="smith2020")
+    by_key = ReferenceManager(tmp_path, layout=DefaultLayout(tmp_path, "{year}-{key}"))
+
+    plan = by_key.organize(dry_run=True)
+
+    assert plan.moved == 1, "the record sits where the old layout put it"
+    assert not (tmp_path / "2020-smith2020").exists(), "a dry run moves nothing"
+    assert by_key.organize().moved == 1
+    assert [reference.id for reference in by_key.find("smith2020")] == [created.id]
 
 
 def test_renaming_onto_a_taken_key_is_refused(tmp_path: Path) -> None:

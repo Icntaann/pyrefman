@@ -35,8 +35,10 @@ def test_add_writes_the_record_at_the_layout_path(tmp_path: Path) -> None:
 
     written = records(tmp_path)
     assert len(written) == 1
-    assert written[0].parent.name == "2020-smith2020"
     assert written[0].name == RECORD_NAME
+    assert written[0].parent.name == reference.id.replace("-", "")[:16], (
+        "the default layout names the directory by identity, not by the key"
+    )
 
     document = yaml.safe_load(written[0].read_text(encoding="utf-8"))
     assert document["id"] == reference.id
