@@ -160,3 +160,6 @@ implementations are read together.
    * - :class:`pyrefman_ris.RisExporter`
      - ``pyrefman-ris``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``ris``
+   * - :class:`pyrefman_hayagriva.HayagrivaImporter`
+     - ``pyrefman-hayagriva``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.yaml``

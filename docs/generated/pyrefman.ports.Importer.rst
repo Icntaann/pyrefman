@@ -27,6 +27,14 @@ CslYamlImporter
 .. autoclass:: CslYamlImporter
    :members:
 
+.. currentmodule:: pyrefman_hayagriva
+
+HayagrivaImporter
+-----------------
+
+.. autoclass:: HayagrivaImporter
+   :members:
+
 .. currentmodule:: pyrefman_pdf
 
 PdfImporter

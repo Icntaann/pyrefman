@@ -33,6 +33,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-ris``
      - reads and writes RIS exports from library catalogues
      - :class:`pyrefman_ris.RisImporter`, :class:`pyrefman_ris.RisExporter`
+   * - ``pyrefman-hayagriva``
+     - reads Hayagriva bibliographies for Typst
+     - :class:`pyrefman_hayagriva.HayagrivaImporter`
 
 The notes each package ships with
 ---------------------------------
@@ -47,3 +50,4 @@ The notes each package ships with
    plugin-arxiv
    plugin-pdf
    plugin-ris
+   plugin-hayagriva
