@@ -154,3 +154,6 @@ implementations are read together.
    * - :class:`pyrefman_pdf.PdfImporter`
      - ``pyrefman-pdf``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.pdf``
+   * - :class:`pyrefman_ris.RisImporter`
+     - ``pyrefman-ris``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.ris``

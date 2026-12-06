@@ -66,6 +66,22 @@ separately, so one entry per package.
 
 - CSL-JSON behaviour is unchanged; it keeps its `csl-json` entry-point names.
 
+## pyrefman-ris 0.1.0a1 — unreleased
+
+**Added**
+
+- RIS as its own distribution: `RisImporter` under `pyrefman.importers`, so a catalogue
+  export imports without a converter.
+- Record types `JOUR`, `BOOK`, `CHAP`, `CONF`/`CPAPER`, `THES`, `RPRT` and `GEN` map onto
+  their nearest CSL types; an unknown type becomes `article` with a report line.
+- Author, editor, title, container title, publisher, place, year, volume, issue, pages,
+  DOI, URL, abstract, keywords and notes are read; an unknown tag is named in the report
+  and the record is kept.
+- RIS dates in the forms catalogues emit — `2020`, `2020///`, `2020/05/01/` — become a
+  CSL `issued` date instead of a string.
+- Reads through `pyrefman.core.encoding.read_text`, and declares a line-start signature on
+  `TY  - ` so a file is claimed by its content. Needs `pyrefman` 0.1.0a9.
+
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 
 **Added**
