@@ -5,3 +5,10 @@
 
 .. autoclass:: Importer
    :members:
+.. currentmodule:: pyrefman_pdf
+
+.. autosummary::
+   :toctree: .
+   :nosignatures:
+
+   PdfImporter

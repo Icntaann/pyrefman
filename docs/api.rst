@@ -82,10 +82,21 @@ answers a scheme; an importer answers a file extension. Installing one is all it
 :class:`ReferenceManager <pyrefman.ReferenceManager>` to use it — see :doc:`plugins` for
 installation and for what each package writes about itself.
 
-.. autosummary::
-   :toctree: generated
-   :nosignatures:
+Each plugin is documented under the port it implements: :doc:`generated/pyrefman.ports.Resolver`
+lists the resolvers, :doc:`generated/pyrefman.ports.Importer` the importers.
 
-   pyrefman_crossref.CrossrefResolver
-   pyrefman_arxiv.ArxivResolver
-   pyrefman_pdf.PdfImporter
+.. list-table::
+   :header-rows: 1
+
+   * - Class
+     - Package
+     - Implements
+   * - :class:`pyrefman_crossref.CrossrefResolver`
+     - ``pyrefman-crossref``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``doi``
+   * - :class:`pyrefman_arxiv.ArxivResolver`
+     - ``pyrefman-arxiv``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``arxiv``
+   * - :class:`pyrefman_pdf.PdfImporter`
+     - ``pyrefman-pdf``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.pdf``

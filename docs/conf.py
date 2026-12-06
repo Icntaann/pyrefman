@@ -5,6 +5,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from sphinx.application import Sphinx
+
 ROOT = Path(__file__).resolve().parent.parent
 # The core and every plugin ship from this repository; each keeps its own source tree.
 for package in (
@@ -57,3 +59,47 @@ html_theme_options = {
     "show_toc_level": 2,
     "navigation_with_keys": True,
 }
+
+# --- navigation: an implementation belongs under the port it implements ---------------
+# autosummary writes one flat stub per object and offers no way to nest, so the port's
+# own page is given the list of its implementations. Their stubs are generated there and
+# they appear beneath the port in the section navigation. Add a plugin to the map and it
+# shows up under its port; nothing else has to change.
+IMPLEMENTATIONS = {
+    "pyrefman.ports.Resolver": [
+        "pyrefman_crossref.CrossrefResolver",
+        "pyrefman_arxiv.ArxivResolver",
+    ],
+    "pyrefman.ports.Importer": ["pyrefman_pdf.PdfImporter"],
+}
+
+
+def _place_implementations(app: Sphinx, _env: object, _docnames: list[str]) -> None:
+    """Append the implementations of each port to that port's generated stub."""
+    for port, plugins in IMPLEMENTATIONS.items():
+        stub = Path(app.srcdir) / "generated" / f"{port}.rst"
+        if not stub.exists():
+            continue
+        text = stub.read_text(encoding="utf-8")
+        if ".. autosummary::" in text:
+            continue  # autosummary kept the stub from the last run
+        stub.write_text(text + "".join(_blocks(plugins)), encoding="utf-8")
+
+
+def _blocks(plugins: list[str]) -> list[str]:
+    """One autosummary per module: entries are resolved against ``currentmodule``."""
+    by_module: dict[str, list[str]] = {}
+    for name in plugins:
+        module, _, short = name.rpartition(".")
+        by_module.setdefault(module, []).append(short)
+    return [
+        f"\n.. currentmodule:: {module}\n\n.. autosummary::\n   :toctree: .\n   :nosignatures:\n\n"
+        + "".join(f"   {short}\n" for short in shorts)
+        for module, shorts in by_module.items()
+    ]
+
+
+def setup(app: Sphinx) -> dict[str, object]:
+    """Fill in the nesting before the sources are read, once autosummary has written them."""
+    app.connect("env-before-read-docs", _place_implementations)
+    return {"parallel_read_safe": True}
