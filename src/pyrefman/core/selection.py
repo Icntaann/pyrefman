@@ -8,14 +8,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .encoding import read_head
+
 if TYPE_CHECKING:
     from ..ports import Importer
 
 #: The signature kinds. A fourth kind is a deliberate decision, not an extension.
 KINDS = frozenset({"prefix", "regex", "xml-root"})
-
-#: How much of a file is read when a suffix is contested.
-HEAD_BYTES = 8192
 
 _KIND_ORDER = {"xml-root": 0, "prefix": 1, "regex": 2}
 
@@ -74,7 +73,8 @@ def choose(importers: Sequence[Importer], path: Path) -> Selection:
     """Choose the importer that reads one file.
 
     A suffix narrows the field. Exactly one claimant is taken without opening the file; a
-    contested suffix reads at most :data:`HEAD_BYTES` and ranks the declared signatures.
+    contested suffix reads at most :data:`pyrefman.core.encoding.HEAD_BYTES` and ranks the
+    declared signatures.
 
     Parameters
     ----------
@@ -112,7 +112,7 @@ def choose(importers: Sequence[Importer], path: Path) -> Selection:
     if len(candidates) == 1:
         return Selection(importer=candidates[0])
 
-    head = _read_head(source)
+    head = read_head(source)
     matches = _ranked(candidates, head)
     if not matches:
         names = ", ".join(importer.name for importer in candidates)
@@ -199,13 +199,3 @@ def _hex_preview(path: Path, limit: int = 64) -> str:
     """
     with path.open("rb") as handle:
         return handle.read(limit).hex(" ")
-
-
-def _read_head(path: Path) -> str:
-    """Return the first :data:`HEAD_BYTES` of a file as text, bad bytes replaced.
-
-    Temporary: ticket #18 replaces this with the shared decoder that knows UTF-16 and
-    Windows-1252. Until then UTF-8 with replacement is the only guess.
-    """
-    with path.open("rb") as handle:
-        return handle.read(HEAD_BYTES).decode("utf-8", errors="replace")

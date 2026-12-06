@@ -46,6 +46,20 @@ claims, and ``choose`` applies the claims without running the plugin.
    pyrefman.core.selection.Selection
    pyrefman.core.selection.choose
 
+Head decoding
+-------------
+
+Selection matches signatures against text, so the head of a file has to be decoded whatever
+encoding wrote it. These helpers own that guess for the first 8 KiB; parsing stays with the
+importer, which still reads and decodes the whole file itself.
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+
+   pyrefman.core.encoding.decode_head
+   pyrefman.core.encoding.read_head
+
 Reports
 -------
 
