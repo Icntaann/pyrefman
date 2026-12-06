@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyrefman-bibtex"
-version = "0.1.0a1"
+version = "0.1.0a2"
 description = "BibTeX importer and exporter plugin for pyrefman"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["pyrefman>=0.1.0a8", "bibtexparser>=2.1"]
+dependencies = ["pyrefman>=0.1.0a9", "bibtexparser>=2.1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",

@@ -8,6 +8,7 @@ from bibtexparser.entrypoint import parse_string, write_string
 from bibtexparser.library import Library
 from bibtexparser.model import Entry, Field
 
+from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.model import Reference
 
@@ -36,28 +37,13 @@ CSL_TO_BIBTEX_FIELD = {
 }
 
 
-def _read_text(path: Path) -> str:
-    """Read a .bib file whose encoding depends on the tool that wrote it.
-
-    BibTeX predates UTF-8: libraries exported by older tools are Latin-1, and some editors
-    write UTF-16. Refusing those would lose precisely the long-lived collections a
-    reference manager is for.
-    """
-    raw = path.read_bytes()
-    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
-        return raw.decode("utf-16")
-    try:
-        return raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return raw.decode("cp1252", errors="replace")
-
-
 class BibTeXImporter:
     """Reads a ``.bib`` file and hands the core CSL-shaped entries.
 
-    The file's encoding is whatever the tool that wrote it used; see
-    :func:`_read_text`. A block that does not parse is reported by its line number and
-    skipped, so one broken entry does not cost the rest of the file.
+    The file is decoded by :func:`pyrefman.core.encoding.read_text`, so whatever encoding the
+    tool that wrote it used is read the way every other format reads it. A block that does
+    not parse is reported by its line number and skipped, so one broken entry does not cost
+    the rest of the file.
 
     Attributes
     ----------
@@ -85,7 +71,7 @@ class BibTeXImporter:
         warnings : list of str
             One line per block that failed to parse, prefixed with its line number.
         """
-        return entries_from_text(_read_text(path))
+        return entries_from_text(read_text(path))
 
 
 def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
