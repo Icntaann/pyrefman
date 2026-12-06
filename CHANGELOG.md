@@ -40,10 +40,39 @@ separately, so one entry per package.
 
 **Changed**
 
+- Writes BibLaTeX. `@online`, `@software`, `@report` and `@thesis` keep their names
+  instead of becoming `@misc`, `@techreport` or `@phdthesis`; a journal container is a
+  `journaltitle`, a publisher place a `location`, the issued date a `date` (with the
+  record's precision) and the accessed date a `urldate`. `pages`, `number`, `doi`, `url`
+  and `version` use their BibLaTeX spellings too.
+- The importer and the exporter read one declaration per entry type and per field: a
+  row says which spellings the importer accepts and which single spelling the exporter
+  writes, so the two directions cannot drift apart. Import behaviour is unchanged.
 - Reads a file through `pyrefman.core.encoding.read_text` instead of carrying its own
   encoding guess, so BibTeX decodes UTF-8, a byte-order mark, UTF-16 and Windows-1252 the
   same way every other importer does. The behaviour is unchanged.
 - Needs `pyrefman` 0.1.0a9, the first release with that reader.
+
+## pyrefman-csl 0.1.0a2 — unreleased
+
+**Added**
+
+- CSL YAML in both directions under the new `csl-yaml` entry-point name: a `references:`
+  root with one CSL item per record, the citation key in `id`, and JabRef's lower-case
+  `doi` and `url` field names.
+- The exporter writes real CSL name objects and CSL `date-parts` instead of JabRef's
+  literal-only names and scalar date; the README states both divergences. Scalar dates and
+  literal names still import, so a JabRef file and our own file both round-trip.
+- The importer declares a signature for the `references:` root (optional `---` marker) and a
+  `sniff` fallback for a `.yaml` that is neither dialect, so a Hayagriva file is named as
+  such and nothing raises out of selection.
+- CSL YAML reads through `pyrefman.core.encoding.read_text`, so a UTF-16 or Windows-1252
+  file imports like any other.
+- Needs `pyrefman` 0.1.0a9, the first release with that reader.
+
+**Changed**
+
+- CSL-JSON behaviour is unchanged; it keeps its `csl-json` entry-point names.
 
 ## pyrefman-ris 0.1.0a1 — unreleased
 
