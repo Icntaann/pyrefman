@@ -71,6 +71,7 @@ IMPLEMENTATIONS = {
         "pyrefman_bibtex.BibTeXImporter",
         "pyrefman_csl.CslJsonImporter",
         "pyrefman_pdf.PdfImporter",
+        "pyrefman_ris.RisImporter",
     ],
     "pyrefman.ports.Exporter": [
         "pyrefman_bibtex.BibTeXExporter",

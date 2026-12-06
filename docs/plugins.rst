@@ -29,6 +29,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-pdf``
      - reads a PDF's XMP and DocInfo metadata
      - :class:`pyrefman_pdf.PdfImporter`
+   * - ``pyrefman-ris``
+     - reads RIS exports from library catalogues
+     - :class:`pyrefman_ris.RisImporter`
 
 The notes each package ships with
 ---------------------------------
@@ -42,3 +45,4 @@ The notes each package ships with
    plugin-crossref
    plugin-arxiv
    plugin-pdf
+   plugin-ris

@@ -28,3 +28,11 @@ PdfImporter
 
 .. autoclass:: PdfImporter
    :members:
+
+.. currentmodule:: pyrefman_ris
+
+RisImporter
+-----------
+
+.. autoclass:: RisImporter
+   :members:
