@@ -91,8 +91,9 @@ def choose(importers: Sequence[Importer], path: Path) -> Selection:
     Raises
     ------
     ValueError
-        If no importer claims the suffix (the message lists the known extensions), or if
-        none of the claimants' signatures matches (the message names them).
+        If no importer claims the suffix (the message lists the known extensions, and the
+        file is not opened), or if none of the claimants' signatures matches (the message
+        names them, shows the first bytes in hex and points at the ``fmt=`` argument).
     """
     source = Path(path)
     suffix = source.suffix.lower()
@@ -115,7 +116,11 @@ def choose(importers: Sequence[Importer], path: Path) -> Selection:
     matches = _ranked(candidates, head)
     if not matches:
         names = ", ".join(importer.name for importer in candidates)
-        raise ValueError(f"no importer recognised {source.name}: tried {names}")
+        preview = _hex_preview(source)
+        raise ValueError(
+            f"no importer recognised {source.name}: tried {names}; "
+            f"first bytes (hex): {preview}; pass fmt=<importer> to choose one"
+        )
 
     warnings: tuple[str, ...] = ()
     if len(matches) > 1:
@@ -172,6 +177,28 @@ def _xml_root(head: str) -> str | None:
     if element is None:
         return None
     return element.group(1).rsplit(":", 1)[-1]
+
+
+def _hex_preview(path: Path, limit: int = 64) -> str:
+    """Return the first ``limit`` bytes of a file as space-separated hexadecimal.
+
+    The failure path reads the raw bytes separately from the decoded head, so a binary
+    file and a text file in the wrong encoding cannot be mistaken for one another.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        The file whose head is shown.
+    limit : int, optional
+        How many bytes to include. Defaults to 64.
+
+    Returns
+    -------
+    str
+        Two-digit lowercase hex groups separated by spaces; empty for an empty file.
+    """
+    with path.open("rb") as handle:
+        return handle.read(limit).hex(" ")
 
 
 def _read_head(path: Path) -> str:
