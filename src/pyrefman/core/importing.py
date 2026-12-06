@@ -27,8 +27,8 @@ class ImportedEntry(FieldPayload):
         What was skipped or guessed while reading this one entry.
     """
 
-    key: str = ""
-    type: str = "article"
+    key: str
+    type: str
     warnings: tuple[str, ...] = ()
 
 

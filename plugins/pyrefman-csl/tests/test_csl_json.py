@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
-from pyrefman_csl import CslJsonExporter, CslJsonImporter
+from pyrefman_csl import CslJsonExporter, CslJsonImporter, entries_from_text
 
 from pyrefman import ReferenceManager
 from pyrefman.plugins import Registry
@@ -96,6 +96,9 @@ def test_a_file_that_is_not_json_is_reported_not_raised(tmp_path: Path) -> None:
 
     assert report.added == [] and report.skipped
     assert any("not JSON" in warning for warning in report.warnings)
+    assert any("in.json" in warning for warning in report.warnings), (
+        "a warning without the file name is useless in a directory import"
+    )
 
 
 def test_an_object_without_items_says_so(tmp_path: Path) -> None:
@@ -105,6 +108,15 @@ def test_an_object_without_items_says_so(tmp_path: Path) -> None:
 
     assert report.added == []
     assert any("no items" in warning for warning in report.warnings)
+
+
+def test_text_is_parsed_without_touching_a_file() -> None:
+    entries, warnings = entries_from_text(json.dumps([ITEM]))
+
+    assert warnings == []
+    assert [entry.key for entry in entries] == ["smith2020"]
+    assert entries[0].type == "article-journal"
+    assert entries[0].fields["title"] == "On Widgets"
 
 
 def test_a_custom_block_comes_across(tmp_path: Path) -> None:
@@ -136,7 +148,9 @@ def test_model_owned_custom_keys_are_not_taken_from_a_file(tmp_path: Path) -> No
 
     reference = manager.find("widgets")[0]
     assert reference.aliases == [], "a file may not make a record answer to other keys"
-    assert any("aliases" in warning for warning in report.warnings)
+    assert any("aliases" in warning and "attachments" in warning for warning in report.warnings), (
+        "both model-owned keys are named in one report line"
+    )
 
 
 def test_export_writes_the_array_the_schema_describes(tmp_path: Path) -> None:

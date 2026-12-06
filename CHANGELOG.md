@@ -17,18 +17,37 @@ separately, so one entry per package.
 - `entries_from_text()` parses a document that is already in memory, for a resolver that
   receives CSL-JSON over the network.
 
-## pyrefman 0.1.0a8
+## pyrefman 0.1.0a8 — 2026-12-06
 
 **Changed**
 
+- **BibTeX left the core.** `pip install pyrefman` no longer brings an importer or an
+  exporter; `pyrefman-bibtex` provides both. `import_from("x.bib")` without it now skips the
+  file with a report line, and `export_to("x.bib")` names the missing plugin.
+- `bibtexparser` is no longer a dependency of the core.
+- `default_registry()` no longer fabricates a BibTeX importer when discovery finds nothing.
+  A bare source checkout has no importers, which is what it always claimed to have.
 - Importers and resolvers now hand back the same value, `FieldPayload` (ADR-0007). One
   function turns it into a record, so a fix reaches both channels.
-- **Fields carry the source they were read from.** `ImportedEntry.field_sources` was filled
-  by the PDF importer and read by nobody; a PDF with the title in XMP and the author in
-  DocInfo now records `pdf-xmp` and `pdf-docinfo` respectively.
+- **Fields carry the source they were read from.** `ImportedEntry.field_sources` was declared
+  for per-field sources and no importer filled it; a PDF with the title in XMP and the author
+  in DocInfo now records `pdf-xmp` and `pdf-docinfo` respectively.
 - A `custom` block survives an import: our slots go to `custom.refman`, other tools' keys are
   preserved verbatim. Model-owned keys are dropped with a report line.
 - `ResolutionReport` is frozen; the resolver stage builds it once instead of mutating it.
+
+**Added**
+
+- The `Exporter` port and the `pyrefman.exporters` entry-point group (ADR-0003, amendment).
+  `export_to()` resolves the format through the registry instead of importing a class, so the
+  core knows no format at all.
+
+**Breaking for plugin authors**
+
+- `ImportedEntry` and `ResolutionReport` are `kw_only`; positional construction no longer
+  works. `ImportedEntry.key` and `.type` are required — a forgotten type is an error, not a
+  silent `article`.
+- `ResolutionReport.source` is a `str` (empty instead of `None`), `notes` is a tuple.
 
 ## pyrefman-bibtex 0.1.0a1 — 2026-12-06
 
@@ -40,23 +59,6 @@ separately, so one entry per package.
 - `entries_from_text()` parses BibTeX that is already text, so a resolver that receives it
   from an HTTP response can reuse the format work.
 - Needs `pyrefman` 0.1.0a8, which is the first release with an exporter protocol.
-
-## pyrefman 0.1.0a8 — 2026-12-06
-
-**Changed**
-
-- **BibTeX left the core.** `pip install pyrefman` no longer brings an importer or an
-  exporter; `pyrefman-bibtex` provides both. `import_from("x.bib")` without it now skips the
-  file with a report line, and `export_to("x.bib")` names the missing plugin.
-- `bibtexparser` is no longer a dependency of the core.
-- `default_registry()` no longer fabricates a BibTeX importer when discovery finds nothing.
-  A bare source checkout has no importers, which is what it always claimed to have.
-
-**Added**
-
-- The `Exporter` port and the `pyrefman.exporters` entry-point group (ADR-0003, amendment).
-  `export_to()` resolves the format through the registry instead of importing a class, so the
-  core knows no format at all.
 
 ## pyrefman-arxiv 0.1.0a2 — 2026-12-05
 

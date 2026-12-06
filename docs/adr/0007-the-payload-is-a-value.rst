@@ -4,15 +4,18 @@ The payload is a value, the ports stay structural
 An importer and a resolver answer the same question: which CSL fields describe this work,
 and where did each value come from. Until now they answered in two shapes —
 `ImportedEntry` and `ResolutionReport` — that drifted apart. `ImportedEntry.field_sources`
-was filled by the PDF importer and read by nobody, so a PDF that read its title from XMP
-and its author from DocInfo recorded one source for both. The CSL-JSON importer could not
-hand over a `custom` block, because the import channel had no slot for it, and said so in
-a warning instead.
+was declared for per-field sources and no importer filled it: the PDF importer computed one
+source per field and then collapsed them into a single `source`, so a PDF that read its title
+from XMP and its author from DocInfo recorded the same source for both. The CSL-JSON importer
+could not hand over a `custom` block, because the import channel had no slot for it, and said
+so in a warning instead.
 
 **Decision: one value type, `FieldPayload`, carried by both channels.** It holds the
 fields, the source, per-field overrides, our own `custom` slots and other tools' custom
 keys. `ImportedEntry` adds `key`, `type` and `warnings`; `ResolutionReport` adds
-`identifier`, `scheme`, `notes` and `error`. Both are frozen.
+`identifier`, `scheme`, `notes` and `error`. Both are frozen — the attributes cannot be
+reassigned; the dicts they hold are the caller's, and deep-freezing them would buy nothing
+while making the payload clumsy to build.
 
 The ports are untouched: `Importer.load()` still reads a file, `Resolver.resolve()` still
 asks a register. A value hierarchy is not a contract hierarchy — nothing inherits from a

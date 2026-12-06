@@ -35,7 +35,7 @@ from .core.model import (
 )
 from .core.organize import Move, OrganizeReport
 from .core.patterns import render
-from .core.payload import FieldPayload, reference_from, split_custom
+from .core.payload import FieldPayload, reference_from
 from .core.reconcile import ReconcileReport
 from .core.resolution import ResolutionReport, classify
 from .plugins import Registry, default_registry
@@ -241,6 +241,9 @@ class ReferenceManager:
         """
         if incoming.citation_key:
             validate_key(incoming.citation_key)
+        # Each entry starts clean: the import loop reads these to sort the entry's fate.
+        self.last_collision = None
+        self.last_merge = None
         duplicate = self._duplicate_of(incoming)
         if duplicate is not None:
             merged, report = self._fold(duplicate, incoming)
@@ -297,7 +300,10 @@ class ReferenceManager:
             custom = fields.pop("custom", None)
             extras: dict[str, Any] = {}
             if isinstance(custom, dict):
-                extras, _foreign, ignored = split_custom({"refman": custom})
+                # A resolver's custom payload *is* our block, not a CSL block: the keys
+                # arrive already meant for custom.refman.
+                extras = {name: value for name, value in custom.items() if name not in MODEL_OWNED}
+                ignored = sorted(set(custom) & MODEL_OWNED)
                 if ignored:
                     notes.append(
                         f"{resolver.name}: {', '.join(ignored)} belong to the model and "

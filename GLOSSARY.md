@@ -58,6 +58,13 @@ Provenance decides which value wins during a merge.
 The act of folding two References that describe the same work into one. The result is a
 Reference with the older Identity, the better fields of both, and the attachments of both.
 
+## Payload
+
+What a plugin brings back about fields: the CSL fields, the source of each, our own slots
+under `custom.refman` and other tools' custom keys. An Importer returns one Payload per entry,
+a Resolver exactly one. It is a value, not a contract — nothing inherits from a Port, and
+`reference_from()` is the single place that turns a Payload into a Reference.
+
 ## Key function
 
 The rule that turns a Reference into a Citation key. Replaceable by the user, with a default

@@ -71,7 +71,10 @@ class CslJsonImporter:
             text = path.read_text(encoding="utf-8-sig")
         except (OSError, UnicodeDecodeError) as error:
             return [], [f"{path.name}: unreadable file ({error})"]
-        return entries_from_text(text)
+        entries, warnings = entries_from_text(text)
+        # A report line has to say which file it came from; in a directory import the
+        # text function alone cannot know.
+        return entries, [f"{path.name}: {warning}" for warning in warnings]
 
 
 def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
