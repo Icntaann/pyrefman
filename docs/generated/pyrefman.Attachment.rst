@@ -1,33 +1,38 @@
-﻿pyrefman.Attachment
+﻿.. raw:: html
+
+   <div class="prename">pyrefman.</div>
+   <div class="empty"></div>
+
+Attachment
 ===================
 
 .. currentmodule:: pyrefman
 
 .. autoclass:: Attachment
+   :no-members:
+   :no-inherited-members:
+   :no-special-members:
 
-   
-   .. automethod:: __init__
+  
+   .. HACK -- the point here is that we don't want this to appear in the output, but the autosummary should still generate the pages.
+      .. autosummary::
+         :toctree:
+      
+         Attachment.from_dict
+      
+      
+  
 
-   
-   .. rubric:: Methods
-
-   .. autosummary::
-   
-      ~Attachment.__init__
-      ~Attachment.from_dict
-   
-   
-
-   
-   
-   .. rubric:: Attributes
-
-   .. autosummary::
-   
-      ~Attachment.managed
-      ~Attachment.source
-      ~Attachment.path
-      ~Attachment.sha256
-      ~Attachment.added
-   
-   
+  
+  
+   .. HACK -- the point here is that we don't want this to appear in the output, but the autosummary should still generate the pages.
+      .. autosummary::
+         :toctree:
+      
+         Attachment.managed
+         Attachment.source
+         Attachment.path
+         Attachment.sha256
+         Attachment.added
+  
+  

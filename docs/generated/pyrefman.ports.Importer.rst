@@ -1,30 +1,35 @@
-﻿pyrefman.ports.Importer
+﻿.. raw:: html
+
+   <div class="prename">pyrefman.ports.</div>
+   <div class="empty"></div>
+
+Importer
 =======================
 
 .. currentmodule:: pyrefman.ports
 
 .. autoclass:: Importer
+   :no-members:
+   :no-inherited-members:
+   :no-special-members:
 
-   
-   .. automethod:: __init__
+  
+   .. HACK -- the point here is that we don't want this to appear in the output, but the autosummary should still generate the pages.
+      .. autosummary::
+         :toctree:
+      
+         Importer.load
+      
+      
+  
 
-   
-   .. rubric:: Methods
-
-   .. autosummary::
-   
-      ~Importer.__init__
-      ~Importer.load
-   
-   
-
-   
-   
-   .. rubric:: Attributes
-
-   .. autosummary::
-   
-      ~Importer.name
-      ~Importer.extensions
-   
-   
+  
+  
+   .. HACK -- the point here is that we don't want this to appear in the output, but the autosummary should still generate the pages.
+      .. autosummary::
+         :toctree:
+      
+         Importer.name
+         Importer.extensions
+  
+  

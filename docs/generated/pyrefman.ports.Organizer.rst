@@ -1,23 +1,28 @@
-﻿pyrefman.ports.Organizer
+﻿.. raw:: html
+
+   <div class="prename">pyrefman.ports.</div>
+   <div class="empty"></div>
+
+Organizer
 ========================
 
 .. currentmodule:: pyrefman.ports
 
 .. autoclass:: Organizer
+   :no-members:
+   :no-inherited-members:
+   :no-special-members:
 
-   
-   .. automethod:: __init__
+  
+   .. HACK -- the point here is that we don't want this to appear in the output, but the autosummary should still generate the pages.
+      .. autosummary::
+         :toctree:
+      
+         Organizer.organize
+      
+      
+  
 
-   
-   .. rubric:: Methods
-
-   .. autosummary::
-   
-      ~Organizer.__init__
-      ~Organizer.organize
-   
-   
-
-   
-   
-   
+  
+  
+  

@@ -40,7 +40,7 @@ intersphinx_mapping = {"python": ("https://docs.python.org/3", None)}
 myst_enable_extensions = ["colon_fence", "deflist"]
 suppress_warnings = ["myst.xref_missing"]
 
-templates_path = ["_templates"]
+templates_path = ["_templates"]  # autosummary templates, after SciPy
 exclude_patterns = ["_build", "agents"]
 
 html_theme = "pydata_sphinx_theme"

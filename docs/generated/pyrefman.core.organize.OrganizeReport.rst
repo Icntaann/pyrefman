@@ -1,30 +1,35 @@
-﻿pyrefman.core.organize.OrganizeReport
+﻿.. raw:: html
+
+   <div class="prename">pyrefman.core.organize.</div>
+   <div class="empty"></div>
+
+OrganizeReport
 =====================================
 
 .. currentmodule:: pyrefman.core.organize
 
 .. autoclass:: OrganizeReport
+   :no-members:
+   :no-inherited-members:
+   :no-special-members:
 
-   
-   .. automethod:: __init__
+  
+   .. HACK -- the point here is that we don't want this to appear in the output, but the autosummary should still generate the pages.
+      .. autosummary::
+         :toctree:
+      
+      
+      
+  
 
-   
-   .. rubric:: Methods
-
-   .. autosummary::
-   
-      ~OrganizeReport.__init__
-   
-   
-
-   
-   
-   .. rubric:: Attributes
-
-   .. autosummary::
-   
-      ~OrganizeReport.moved
-      ~OrganizeReport.moves
-      ~OrganizeReport.renames
-   
-   
+  
+  
+   .. HACK -- the point here is that we don't want this to appear in the output, but the autosummary should still generate the pages.
+      .. autosummary::
+         :toctree:
+      
+         OrganizeReport.moved
+         OrganizeReport.moves
+         OrganizeReport.renames
+  
+  

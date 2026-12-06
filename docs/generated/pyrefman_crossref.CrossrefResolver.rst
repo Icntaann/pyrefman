@@ -1,30 +1,35 @@
-﻿pyrefman\_crossref.CrossrefResolver
-===================================
+﻿.. raw:: html
+
+   <div class="prename">pyrefman_crossref.</div>
+   <div class="empty"></div>
+
+CrossrefResolver
+==================================
 
 .. currentmodule:: pyrefman_crossref
 
 .. autoclass:: CrossrefResolver
+   :no-members:
+   :no-inherited-members:
+   :no-special-members:
 
-   
-   .. automethod:: __init__
+  
+   .. HACK -- the point here is that we don't want this to appear in the output, but the autosummary should still generate the pages.
+      .. autosummary::
+         :toctree:
+      
+         CrossrefResolver.resolve
+      
+      
+  
 
-   
-   .. rubric:: Methods
-
-   .. autosummary::
-   
-      ~CrossrefResolver.__init__
-      ~CrossrefResolver.resolve
-   
-   
-
-   
-   
-   .. rubric:: Attributes
-
-   .. autosummary::
-   
-      ~CrossrefResolver.name
-      ~CrossrefResolver.schemes
-   
-   
+  
+  
+   .. HACK -- the point here is that we don't want this to appear in the output, but the autosummary should still generate the pages.
+      .. autosummary::
+         :toctree:
+      
+         CrossrefResolver.name
+         CrossrefResolver.schemes
+  
+  
