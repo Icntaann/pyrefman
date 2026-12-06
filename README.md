@@ -13,8 +13,8 @@ release notes.
 **What works today:**
 
 - create references and find them again; records land on disk as `refman.csl.yaml`
-- import and export BibTeX through the `pyrefman-bibtex` plugin, folding duplicates instead
-  of adding them twice
+- import BibTeX and BibLaTeX and export BibLaTeX through the `pyrefman-bibtex` plugin,
+  folding duplicates instead of adding them twice
 - merge two references with per-field precedence and a report of every disagreement
 - attach files, change the filing layout, move the library onto it
 - report drift between records and index without deleting anything

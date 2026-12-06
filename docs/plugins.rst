@@ -12,7 +12,7 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - What it does
      - Reference
    * - ``pyrefman-bibtex``
-     - reads BibTeX and BibLaTeX, writes BibTeX
+     - reads BibTeX and BibLaTeX, writes BibLaTeX
      - :class:`pyrefman_bibtex.BibTeXImporter`, :class:`pyrefman_bibtex.BibTeXExporter`
    * - ``pyrefman-csl``
      - reads and writes CSL-JSON and CSL YAML
@@ -31,8 +31,8 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - reads a PDF's XMP and DocInfo metadata
      - :class:`pyrefman_pdf.PdfImporter`
    * - ``pyrefman-ris``
-     - reads RIS exports from library catalogues
-     - :class:`pyrefman_ris.RisImporter`
+     - reads and writes RIS exports from library catalogues
+     - :class:`pyrefman_ris.RisImporter`, :class:`pyrefman_ris.RisExporter`
    * - ``pyrefman-hayagriva``
      - reads Hayagriva bibliographies for Typst
      - :class:`pyrefman_hayagriva.HayagrivaImporter`

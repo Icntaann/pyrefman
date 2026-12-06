@@ -88,7 +88,7 @@ User Stories
     without knowing their ID.
 24. As a user, I want an author-year citation string, so that I quickly have a reference in
     text form.
-25. As a user, I want to export the library as BibTeX, so that I can adopt it into an
+25. As a user, I want to export the library as BibLaTeX, so that I can adopt it into an
     existing LaTeX project.
 26. As an operator of a shared library, I want to detect files changed or deleted outside
     the tool, so that I know what is broken.

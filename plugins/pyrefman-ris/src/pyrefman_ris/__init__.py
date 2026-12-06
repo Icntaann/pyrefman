@@ -13,9 +13,17 @@ from typing import Any
 
 from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
+from pyrefman.core.model import Reference
 from pyrefman.core.selection import Signature
 
-from .tables import FALLBACK_TYPE, FIELD_TAGS, KNOWN_TAGS, TYPE_TO_CSL
+from .tables import (
+    CSL_TO_TYPE,
+    FALLBACK_RIS_TYPE,
+    FALLBACK_TYPE,
+    FIELD_TAGS,
+    KNOWN_TAGS,
+    TYPE_TO_CSL,
+)
 
 #: A RIS line: a two-character tag, ``  - `` and the value. A missing trailing space is
 #: common (``ER  -``), so the space after the dash is optional.
@@ -278,3 +286,148 @@ def _date_parts(value: str) -> list[int] | None:
             break
         parts.append(int(number))
     return parts
+
+
+class RisExporter:
+    """Writes references as RIS blocks that a catalogue or another tool can read.
+
+    Every record becomes one ``TY  -`` … ``ER  -`` block, in the order the library
+    lists them. The type is mapped back through the same table the importer reads, so a
+    round trip keeps the record type wherever RIS has a counterpart.
+
+    Attributes
+    ----------
+    name : str
+        ``"ris"``, the format name ``export_to`` asks for.
+    extensions : tuple of str
+        ``(".ris",)``.
+    """
+
+    name = "ris"
+    extensions: tuple[str, ...] = (".ris",)
+
+    def write(self, references: list[Reference], path: Path) -> Path:
+        """Write references to a ``.ris`` file.
+
+        Parameters
+        ----------
+        references : list of Reference
+            The records to write, in the order given.
+        path : pathlib.Path
+            The file to write. Overwritten if it exists; UTF-8.
+
+        Returns
+        -------
+        pathlib.Path
+            The file that was written, so a caller can chain or assert on it.
+        """
+        path.write_text("".join(_block(reference) for reference in references), encoding="utf-8")
+        return path
+
+
+#: A page range, split into ``SP`` and ``EP``. Catalogues write a hyphen; a word
+#: processor may have turned it into an en or em dash.
+_PAGE_RANGE = re.compile(r"^\s*(\S+?)\s*[-–—]\s*(\S+)\s*$")
+
+#: Any run of whitespace, including the newlines that would start a new record line.
+_WHITESPACE = re.compile(r"\s+")
+
+#: A RIS tag in the middle of a value, which would read as a tag at a line start.
+_TAG_SHAPE = re.compile(r"([A-Z][A-Z0-9])  -")
+
+
+def _block(reference: Reference) -> str:
+    """One reference as a framed RIS block, newline terminated."""
+    lines = [f"TY  - {CSL_TO_TYPE.get(reference.type, FALLBACK_RIS_TYPE)}"]
+    for tag, value in _tags(reference):
+        cleaned = _clean(value)
+        if cleaned:
+            lines.append(f"{tag}  - {cleaned}")
+    lines.append("ER  - ")
+    return "\n".join(lines) + "\n"
+
+
+def _clean(value: str) -> str:
+    """Make a value fit on one RIS line without dropping any of its text.
+
+    A newline would end the tag line, so it becomes a space. A tag-like run inside the
+    value is spaced differently (``ER  -`` becomes ``ER -``), which keeps the words but
+    stops the reader from seeing a second tag or an early end of record.
+    """
+    return _TAG_SHAPE.sub(r"\1 -", _WHITESPACE.sub(" ", value).strip())
+
+
+def _tags(reference: Reference) -> list[tuple[str, str]]:
+    """The data tags of one record, in the order they are written."""
+    tags: list[tuple[str, str]] = []
+
+    names = reference.fields.get("author")
+    if isinstance(names, list):
+        for name in names:
+            text = _name_text(name)
+            if text:
+                tags.append(("AU", text))
+
+    tags.append(("TI", reference.title))
+    tags.append(("T2", _text(reference, "container-title")))
+    tags.append(("PY", _date_text(reference)))
+    tags.append(("VL", _text(reference, "volume")))
+    tags.append(("IS", _text(reference, "issue")))
+
+    start, end = _pages(reference)
+    tags.append(("SP", start))
+    tags.append(("EP", end))
+
+    tags.append(("DO", _text(reference, "DOI")))
+    tags.append(("UR", _text(reference, "URL")))
+    tags.append(("AB", _text(reference, "abstract")))
+    tags.append(("KW", _text(reference, "keyword")))
+    return tags
+
+
+def _text(reference: Reference, name: str) -> str:
+    """A scalar field as text, empty when the record does not carry one."""
+    value = reference.fields.get(name)
+    return "" if value is None else str(value)
+
+
+def _name_text(name: object) -> str:
+    """One CSL name as the ``Family, Given`` line RIS expects.
+
+    A corporate or single-word name is written as a literal, the same shape the importer
+    reads back. A family name without a given name keeps its comma, so it comes back as
+    a family name instead of turning into a literal.
+    """
+    if not isinstance(name, dict):
+        return ""
+    family = str(name.get("family") or "").strip()
+    given = str(name.get("given") or "").strip()
+    if family:
+        return f"{family}, {given}" if given else f"{family},"
+    return str(name.get("literal") or "").strip()
+
+
+def _date_text(reference: Reference) -> str:
+    """``issued`` in the ``YYYY``, ``YYYY/MM/`` or ``YYYY/MM/DD/`` form RIS writes."""
+    issued = reference.fields.get("issued")
+    if not isinstance(issued, dict):
+        return ""
+    parts = issued.get("date-parts")
+    if not isinstance(parts, list) or not parts or not isinstance(parts[0], list):
+        return ""
+    values = [str(part).strip() for part in parts[0][:3] if str(part).strip()]
+    if not values:
+        return ""
+    if len(values) == 1:
+        return values[0]
+    values[1:] = [value.zfill(2) for value in values[1:]]
+    return "/".join(values) + "/"
+
+
+def _pages(reference: Reference) -> tuple[str, str]:
+    """A CSL page string as ``SP`` and ``EP``; a single page has no end."""
+    page = _text(reference, "page")
+    match = _PAGE_RANGE.match(page)
+    if match is None:
+        return page, ""
+    return match.group(1), match.group(2)
