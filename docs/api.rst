@@ -136,6 +136,12 @@ implementations are read together.
    * - :class:`pyrefman_csl.CslJsonExporter`
      - ``pyrefman-csl``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``csl-json``
+   * - :class:`pyrefman_csl.CslYamlImporter`
+     - ``pyrefman-csl``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.yaml``
+   * - :class:`pyrefman_csl.CslYamlExporter`
+     - ``pyrefman-csl``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``csl-yaml``
    * - :class:`pyrefman_csv.CsvExporter`
      - ``pyrefman-csv``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``csv``

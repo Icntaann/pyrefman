@@ -15,8 +15,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - reads BibTeX and BibLaTeX, writes BibLaTeX
      - :class:`pyrefman_bibtex.BibTeXImporter`, :class:`pyrefman_bibtex.BibTeXExporter`
    * - ``pyrefman-csl``
-     - reads and writes CSL-JSON
-     - :class:`pyrefman_csl.CslJsonImporter`, :class:`pyrefman_csl.CslJsonExporter`
+     - reads and writes CSL-JSON and CSL YAML
+     - :class:`pyrefman_csl.CslJsonImporter`, :class:`pyrefman_csl.CslJsonExporter`,
+       :class:`pyrefman_csl.CslYamlImporter`, :class:`pyrefman_csl.CslYamlExporter`
    * - ``pyrefman-csv``
      - writes a CSV table
      - :class:`pyrefman_csv.CsvExporter`
