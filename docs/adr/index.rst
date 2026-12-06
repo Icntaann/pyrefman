@@ -14,4 +14,5 @@ rejected alternative.
    0005-names-come-from-a-pattern
    0006-conformance-is-its-own-question
    0007-the-payload-is-a-value
+   0008-detection-is-a-signature
 

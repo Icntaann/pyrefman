@@ -38,6 +38,7 @@ from .core.patterns import render
 from .core.payload import FieldPayload, reference_from
 from .core.reconcile import ReconcileReport
 from .core.resolution import ResolutionReport, classify
+from .core.selection import choose
 from .plugins import Registry, default_registry
 from .ports import AttachmentLayout, Exporter, Importer, Layout, Organizer, Repository
 
@@ -710,7 +711,8 @@ class ReferenceManager:
         Parameters
         ----------
         path : str or pathlib.Path
-            The file. Its suffix picks the importer.
+            The file. Its suffix narrows the field; when several importers claim it, the
+            file's head selects among them.
         enrich : bool, optional
             Resolve an identifier found in the fields and merge the result. Defaults to what the
             importer asks for — true for PDF, false otherwise.
@@ -721,19 +723,11 @@ class ReferenceManager:
             ``added``, ``merged``, ``skipped``, ``duplicates`` and ``warnings``.
         """
         source = Path(path)
-        importer = next(
-            (
-                candidate
-                for candidate in self.importers
-                if source.suffix.lower() in candidate.extensions
-            ),
-            None,
-        )
-        if importer is None:
-            raise ValueError(f"no importer for {source.suffix!r}")
+        selection = choose(self.importers, source)
+        importer = selection.importer
 
         entries, warnings = importer.load(source)
-        report = ImportReport(source=source, warnings=list(warnings))
+        report = ImportReport(source=source, warnings=[*selection.warnings, *warnings])
 
         if not entries:
             report.skipped.append(str(source))

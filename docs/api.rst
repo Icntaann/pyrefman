@@ -32,6 +32,20 @@ The protocols a plugin implements. A plugin depends on these, never on an adapte
    pyrefman.ports.Repository
    pyrefman.ports.Organizer
 
+Selection
+---------
+
+How ``import_from`` decides which importer reads a file: a Signature is what a plugin
+claims, and ``choose`` applies the claims without running the plugin.
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+
+   pyrefman.core.selection.Signature
+   pyrefman.core.selection.Selection
+   pyrefman.core.selection.choose
+
 Reports
 -------
 

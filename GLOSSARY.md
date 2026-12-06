@@ -81,6 +81,13 @@ A Record that was valid and complete but unknown to the Index — left there by 
 machine, a sync tool or a hand copy. `Reconcile` takes it into the Library instead of
 treating it as foreign.
 
+## Signature
+
+What an Importer claims its format looks like at the start of a file: a literal prefix, an
+anchored regex or an XML root element name. A Signature is data, not code, so detection runs
+without the plugin. Several matching Signatures are resolved by a fixed ranking, and the
+runner-up is still reported.
+
 ## Plugin
 
 A replaceable building block at the edge of the system: an Importer, a Resolver, an
