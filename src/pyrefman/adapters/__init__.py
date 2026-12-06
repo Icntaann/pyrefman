@@ -23,7 +23,7 @@ except ImportError:  # pragma: no cover - depends on how PyYAML was built
 from ..core.model import Attachment, Reference
 from ..core.patterns import render
 from ..core.reconcile import Finding, ReconcileReport
-from ..ports import Layout
+from ..ports import AttachmentLayout, Layout
 
 RECORD_NAME = "refman.csl.yaml"
 
@@ -188,7 +188,7 @@ class DirectoryRepository:
         An unmanaged attachment points at a file the library does not own, so it stays
         where it is.
         """
-        if old_dir == new_dir:
+        if old_dir == new_dir or not isinstance(self.layout, AttachmentLayout):
             return reference
         attachments = []
         for attachment in reference.attachments:
@@ -196,12 +196,25 @@ class DirectoryRepository:
                 attachments.append(attachment)
                 continue
             source = old_dir / Path(attachment.path).name
-            target = new_dir / source.name
+            target = new_dir / self.layout.attachment_for(reference, source).name
             if source.exists():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(source), str(target))
             attachments.append(replace(attachment, path=self._store(target)))
         return replace(reference, attachments=attachments)
+
+    def rename_attachment(self, reference: Reference, attachment: Attachment) -> Attachment:
+        """Give a managed attachment the name the current layout asks for."""
+        assert isinstance(self.layout, AttachmentLayout)
+        current = self.layout.root / Path(attachment.path)
+        target = self.layout.attachment_for(reference, current)
+        if target == current or not current.exists():
+            return attachment
+        if target.exists() and _digest(target) != attachment.sha256:
+            target = target.with_name(f"{target.stem}-{attachment.sha256[:8]}{target.suffix}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(current), str(target))
+        return replace(attachment, path=self._store(target))
 
     def adopt(self, reference: Reference, attachment: Attachment) -> Attachment:
         """Move one attachment's file into this reference's directory.

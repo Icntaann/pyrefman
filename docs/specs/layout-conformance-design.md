@@ -1,6 +1,6 @@
 # Design plan: checking that a library conforms to its layout
 
-Status: draft for discussion · 2026-12-06
+Status: decided — see ADR-0006 · implemented in dd6a5f9, c1a0f2e · 2026-12-06
 
 ## The question
 
@@ -77,9 +77,9 @@ missing file costs the *link*, never the entry.
 fixed":
 
 ```python
-('missing_formats', _('Missing book formats'), False, True),
-('extra_files',     _('Unknown files in books'),  True,  False),
-('malformed_paths', _('Malformed book paths'),    False, True),
+(("missing_formats", _("Missing book formats"), False, True),)
+(("extra_files", _("Unknown files in books"), True, False),)
+(("malformed_paths", _("Malformed book paths"), False, True),)
 ```
 
 So Calibre distinguishes *unknown files* (deletable) from *missing formats* and *malformed

@@ -9,9 +9,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from .adapters import RESERVED_NAMES, DefaultLayout, DirectoryRepository
+from .adapters import RECORD_NAME, RESERVED_NAMES, DefaultLayout, DirectoryRepository
 from .core.citation import STYLES
 from .core.citation import render as render_citation
+from .core.conformance import ConformanceReport, Misplaced
 from .core.importing import ImportReport
 from .core.keys import KeyFn, default_key, ensure_unique, family_name
 from .core.matching import normalise_title
@@ -411,11 +412,77 @@ class ReferenceManager:
             move = self.repository.organize(reference)
             if move is not None:
                 report.moves.append(Move(old=move[0], new=move[1]))
+
+            # Without moving the record, its attachments may still be named by an older
+            # pattern; organize is the repair, so it renames them too.
+            rename = getattr(self.repository, "rename_attachment", None)
+            if rename is None:
+                continue
+            current = self.repository.find_by_key(reference.citation_key) or reference
+            renamed = [rename(current, attachment) for attachment in current.attachments]
+            if renamed != current.attachments:
+                self.repository.save(replace(current, attachments=renamed))
         return report
 
     def reconcile(self) -> ReconcileReport:
-        """Report where records and index disagree. Nothing is deleted or rewritten."""
+        """Report what happened while nobody looked: missing, changed, adopted, orphaned.
+
+        This answers "what happened?". Whether the library still follows its own layout is a
+        different question — ask ``check()``.
+        """
         return self.repository.reconcile()
+
+    def check(self) -> ConformanceReport:
+        """Report files that exist and are unchanged but do not follow the layout.
+
+        Nothing is moved here; ``organize()`` is what repairs. A layout built on the
+        identity cannot fail this check, which is why the default one does.
+        """
+        if not isinstance(self.layout, AttachmentLayout):
+            raise NotImplementedError("this layout does not place attachments")
+        path_of = getattr(self.repository, "path_of", None)
+        if path_of is None:
+            raise NotImplementedError("this repository keeps no files to check")
+
+        report = ConformanceReport()
+        for reference in self.repository.all():
+            current = path_of(reference)
+            expected = self.layout.record_for(reference)
+            if current is not None and current != expected:
+                report.misplaced.append(
+                    Misplaced(
+                        reference_id=reference.id,
+                        expected=expected,
+                        actual=current,
+                        reason="record",
+                    )
+                )
+
+            record_dir = (current or expected).parent
+            for attachment in reference.attachments:
+                if not attachment.managed:
+                    continue
+                actual = self.layout.root / attachment.path
+                expected_file = self.layout.attachment_for(reference, actual)
+                if actual.parent != record_dir:
+                    report.misplaced.append(
+                        Misplaced(reference.id, record_dir / actual.name, actual, "outside-record")
+                    )
+                elif expected_file != actual:
+                    report.misplaced.append(
+                        Misplaced(reference.id, expected_file, actual, "attachment-name")
+                    )
+
+            if record_dir.exists():
+                known = {RECORD_NAME} | {
+                    Path(attachment.path).name
+                    for attachment in reference.attachments
+                    if attachment.managed
+                }
+                for entry in record_dir.iterdir():
+                    if entry.is_file() and entry.name not in known:
+                        report.unknown.append(entry)
+        return report
 
     def import_from(self, path: str | Path) -> ImportReport:
         """Read a file through the importer that claims its extension.

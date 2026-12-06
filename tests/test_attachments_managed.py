@@ -32,7 +32,9 @@ def test_a_renamed_key_takes_the_attachment_along(tmp_path: Path) -> None:
     manager.rename("smith2020", "smith-widgets-2020")
 
     moved = manager.find("smith-widgets-2020")[0].attachments[0]
-    assert moved.path == "2020-smith-widgets-2020/smith2020.pdf"
+    assert moved.path == "2020-smith-widgets-2020/smith-widgets-2020.pdf", (
+        "name follows the pattern"
+    )
     assert (tmp_path / moved.path).exists(), "the file moved with the record"
     assert not (tmp_path / attachment.path).exists()
 
