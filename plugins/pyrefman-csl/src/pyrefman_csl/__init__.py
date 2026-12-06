@@ -1,10 +1,11 @@
-"""CSL-JSON in and out, per the Citation Style Language data schema.
+"""CSL-JSON and CSL YAML in and out, per the Citation Style Language data schema.
 
 The library's own record format is CSL-JSON serialised as YAML, so both directions are
 mostly a translation of the container: an item's fields are already the fields a record
 holds. What is *not* a plain translation is the model's bookkeeping — aliases, attachments
-and provenance live under ``custom.refman``, and the importer leaves them behind, saying so
-in the report.
+and provenance live under ``custom.refman``, and the importers leave them behind, saying so
+in the report. CSL YAML is the shape JabRef's YAML layout writes; it lives in
+:mod:`pyrefman_csl.csl_yaml` because it shares the ``.yaml`` suffix with Hayagriva.
 """
 
 from __future__ import annotations
@@ -17,6 +18,16 @@ from typing import Any
 from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.model import Reference
 from pyrefman.core.payload import split_custom
+
+from .csl_yaml import CslYamlExporter, CslYamlImporter
+
+__all__ = [
+    "CslJsonExporter",
+    "CslJsonImporter",
+    "CslYamlExporter",
+    "CslYamlImporter",
+    "entries_from_text",
+]
 
 #: Keys an item carries that are not CSL fields: the model owns them or the schema does.
 _NOT_FIELDS = frozenset({"id", "type", "citation-key", "custom"})
