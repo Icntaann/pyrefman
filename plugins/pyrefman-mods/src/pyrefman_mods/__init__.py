@@ -15,9 +15,69 @@ from xml.etree import ElementTree
 
 from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
+from pyrefman.core.model import Reference
 from pyrefman.core.selection import Signature
 
-__all__ = ["ModsImporter"]
+__all__ = ["ModsExporter", "ModsImporter"]
+
+#: The MODS namespace every document this package writes is bound to.
+MODS_NAMESPACE = "http://www.loc.gov/mods/v3"
+
+
+def _mods_tag(name: str) -> str:
+    """A child element name in the MODS namespace, so the root can bind it as default."""
+    return f"{{{MODS_NAMESPACE}}}{name}"
+
+
+class ModsExporter:
+    """Writes references as one MODS collection document.
+
+    Every record becomes one ``mods`` element inside a single ``modsCollection``, in the
+    order the library lists them. Only the elements the package's importer reads are
+    written, so the file imports back without a report line about unsupported content.
+
+    Attributes
+    ----------
+    name : str
+        ``"mods"``, the format name ``export_to`` asks for.
+    extensions : tuple of str
+        ``(".xml",)``.
+    """
+
+    name = "mods"
+    extensions: tuple[str, ...] = (".xml",)
+
+    def write(self, references: list[Reference], path: Path) -> Path:
+        """Write references to one ``.xml`` collection document.
+
+        Parameters
+        ----------
+        references : list of Reference
+            The records to write, in the order given.
+        path : pathlib.Path
+            The file to write. Overwritten if it exists; UTF-8.
+
+        Returns
+        -------
+        pathlib.Path
+            The file that was written, so a caller can chain or assert on it.
+        """
+        root = ElementTree.Element(_mods_tag("modsCollection"))
+        for reference in references:
+            _record_element(root, reference)
+        ElementTree.indent(root, space="  ")
+        body = ElementTree.tostring(root, encoding="unicode", default_namespace=MODS_NAMESPACE)
+        path.write_text('<?xml version="1.0" encoding="UTF-8"?>\n' + body + "\n", encoding="utf-8")
+        return path
+
+
+def _record_element(parent: ElementTree.Element, reference: Reference) -> ElementTree.Element:
+    """Append one ``mods`` record for a reference and return it."""
+    record = ElementTree.SubElement(parent, _mods_tag("mods"))
+    if reference.title:
+        title_info = ElementTree.SubElement(record, _mods_tag("titleInfo"))
+        ElementTree.SubElement(title_info, _mods_tag("title")).text = reference.title
+    return record
 
 
 class ModsImporter:

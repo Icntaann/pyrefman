@@ -4,16 +4,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pyrefman_mods import ModsImporter
+from pyrefman_mods import ModsExporter, ModsImporter
 
 from pyrefman import ReferenceManager
 from pyrefman.plugins import Registry
 
 
 def manager_at(root: Path) -> ReferenceManager:
-    """A manager with the MODS importer registered."""
+    """A manager with the MODS importer and exporter registered."""
     registry = Registry()
     registry.register("importers", ModsImporter())
+    registry.register("exporters", ModsExporter())
     return ReferenceManager(root, registry=registry)
 
 
