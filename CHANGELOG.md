@@ -15,6 +15,11 @@ separately, so one entry per package.
   failed. A heuristic that raises becomes a report line instead of failing the import.
 - `import_from(path, fmt=...)` names the importer explicitly and skips detection entirely.
 - A shared head decoder, so one signature matches a UTF-16 export and its UTF-8 twin.
+- A whole-file reader, `pyrefman.core.encoding.read_text`: an importer decodes UTF-8, a
+  byte-order mark, UTF-16 with or without one and Windows-1252 with a single policy, and
+  bad bytes never raise. `pyrefman-bibtex` reads through it.
+- The documentation dependencies are a declared `docs` group, and a CI docs job builds the
+  site with warnings as errors, so documentation cannot drift unnoticed.
 
 **Changed**
 
@@ -22,6 +27,114 @@ separately, so one entry per package.
   selection error, so a bulk import continues.
 - A plugin's malformed regex is a non-match, never an import failure, and `(?m)` anchors `^`
   at line starts as documented.
+
+## pyrefman-bibtex 0.1.0a2 — unreleased
+
+**Added**
+
+- Reads BibLaTeX alongside BibTeX through the same importer, with no flag: a file may mix
+  both dialects and every entry imports in one pass. `journaltitle`, `location`, `date`
+  (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`), `urldate`, `eprint`/`eprinttype`, `version`,
+  `institution`, `shorttitle`, `subtitle` and `pagetotal` land in their CSL slots. An arXiv
+  eprint becomes its `arxiv.org/abs` URL; another archive is named in the note.
+- `@online`, `@software`, `@report` and `@thesis` import as `webpage`, `software`, `report`
+  and `thesis` instead of falling back to `article`.
+
+**Changed**
+
+- Writes BibLaTeX. `@online`, `@software`, `@report` and `@thesis` keep their names
+  instead of becoming `@misc`, `@techreport` or `@phdthesis`; a journal container is a
+  `journaltitle`, a publisher place a `location`, the issued date a `date` (with the
+  record's precision) and the accessed date a `urldate`. `pages`, `number`, `doi`, `url`
+  and `version` use their BibLaTeX spellings too.
+- The importer and the exporter read one declaration per entry type and per field: a
+  row says which spellings the importer accepts and which single spelling the exporter
+  writes, so the two directions cannot drift apart. Import behaviour is unchanged.
+- Reads a file through `pyrefman.core.encoding.read_text` instead of carrying its own
+  encoding guess, so BibTeX decodes UTF-8, a byte-order mark, UTF-16 and Windows-1252 the
+  same way every other importer does. The behaviour is unchanged.
+- Needs `pyrefman` 0.1.0a9, the first release with that reader.
+
+## pyrefman-csl 0.1.0a2 — unreleased
+
+**Added**
+
+- CSL YAML in both directions under the new `csl-yaml` entry-point name: a `references:`
+  root with one CSL item per record, the citation key in `id`, and JabRef's lower-case
+  `doi` and `url` field names.
+- The exporter writes real CSL name objects instead of JabRef's literal-only names — the
+  one deliberate divergence; dates follow JabRef's scalar shape at the record's precision.
+  Scalar dates and literal names still import, so a JabRef file and our own file both
+  round-trip.
+- The importer declares a signature for the `references:` root (optional `---` marker) and a
+  `sniff` fallback for a `.yaml` that is neither dialect, so a Hayagriva file is named as
+  such and nothing raises out of selection.
+- CSL YAML reads through `pyrefman.core.encoding.read_text`, so a UTF-16 or Windows-1252
+  file imports like any other.
+- Needs `pyrefman` 0.1.0a9, the first release with that reader.
+
+**Changed**
+
+- CSL-JSON behaviour is unchanged; it keeps its `csl-json` entry-point names.
+- CSL YAML is recognised when comments or blank lines precede the `---` marker and sit
+  between it and `references:`, so such a file can no longer be claimed by the Hayagriva
+  importer and import nothing.
+
+## pyrefman-ris 0.1.0a1 — unreleased
+
+**Added**
+
+- RIS as its own distribution: `RisImporter` under `pyrefman.importers`, so a catalogue
+  export imports without a converter.
+- Record types `JOUR`, `BOOK`, `CHAP`, `CONF`/`CPAPER`, `THES`, `RPRT` and `GEN` map onto
+  their nearest CSL types; an unknown type becomes `article` with a report line.
+- Author, editor, title, container title, publisher, place, year, volume, issue, pages,
+  DOI, URL, abstract, keywords and notes are read; an unknown tag is named in the report
+  and the record is kept.
+- RIS dates in the forms catalogues emit — `2020`, `2020///`, `2020/05/01/` — become a
+  CSL `issued` date instead of a string.
+- Reads through `pyrefman.core.encoding.read_text`, and declares a line-start signature on
+  `TY  - ` so a file is claimed by its content. Needs `pyrefman` 0.1.0a9.
+- `RisExporter` under `pyrefman.exporters`, so `export_to(path, fmt="ris")` writes the
+  library as RIS. One `TY  - ` … `ER  - ` block per record, in library order.
+- Each block carries `AU` per author, `TI`, `T2` for the container, `PY`, `VL`, `IS`,
+  `SP`/`EP`, `DO`, `UR`, `AB` and `KW`; a field the record does not have omits its tag.
+- A value that would break the line format — a newline, a tag-like line, `ER  - ` inside a
+  value — is rewritten so every word survives rather than truncated.
+- CSL types map back through the importer's own table (`article-journal` to `JOUR`, and so
+  on); a type RIS has no counterpart for is written as `GEN`.
+- A round-trip test proves that export then import returns the same type, year, container
+  title and pages.
+
+## pyrefman-hayagriva 0.1.0a1 — unreleased
+
+**Added**
+
+- Hayagriva as its own distribution: `HayagrivaImporter` under `pyrefman.importers`, so a
+  Typst bibliography imports without a converter. `Article`, `Book`, `Chapter`, `Web`,
+  `Report`, `Thesis` and `Software` map onto CSL; an unknown type becomes `article` with a
+  report line.
+- Titles, name lists (`{given-name, name}` and `"Family, Given"`), dates, URLs, DOI/ISBN/ISSN
+  from `serial-number`, notes, places, editions, volumes, issues and page ranges are read; a
+  `parent` block yields the container title and publisher. An unknown field is named and the
+  entry is kept.
+- Declares a signature for a column-zero citation key followed by an indented `type:`
+  mapping that does not match a CSL YAML export, with `priority = -1` so the two `.yaml`
+  claimants never tie. A CSL YAML file is named as such when this plugin is installed alone,
+  and a `.yaml` that is neither dialect is reported, not raised over. Reads through
+  `pyrefman.core.encoding.read_text`; needs `pyrefman` 0.1.0a9.
+- Exports Hayagriva too: `HayagrivaExporter` under `pyrefman.exporters`, answering
+  `fmt="hayagriva"`. One keyed entry per record, the CSL type written as its Hayagriva name
+  (`Misc` for anything else), names as the strings the importer reads, dates at the record's
+  precision, pages with Hayagriva's double hyphen, DOI/ISBN/ISSN in `serial-number`, and a
+  `parent` block for a container with its publisher. UTF-8 output with stable key order and
+  YAML quoting for a title with a colon, a hash, a quote or non-ASCII text.
+- A round-trip test proves that export then import returns the same type, title, container
+  title and year, along with publisher, pages, DOI and names.
+- A generic `Article` is refined by its parent's `type` on import — `Periodical` to
+  `article-journal`, `Newspaper` to `article-newspaper`, `Proceedings` or `Conference` to
+  `paper-conference` — and a generic `article` writes a `Misc` parent, so export then import
+  returns the record's type too.
 
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 
@@ -36,6 +149,19 @@ separately, so one entry per package.
   from a file and are reported.
 - `entries_from_text()` parses a document that is already in memory, for a resolver that
   receives CSL-JSON over the network.
+
+## pyrefman-csv 0.1.0a1 — 2026-12-06
+
+**Added**
+
+- CSV as its own distribution, exporter only: `CsvExporter` under `pyrefman.exporters`,
+  answering `fmt="csv"`.
+- A fixed column order with an English header: `citation-key`, `type`, `title`, `author`,
+  `year`, `container-title`, `publisher`, `volume`, `issue`, `page`, `DOI`, `URL`, `id`.
+  Authors share one cell joined with `; `, a missing field is an empty cell, and `year` comes
+  from the record's issued date.
+- RFC 4180 quoting through the standard `csv` module, so a comma, a quote or a newline in a
+  cell cannot break the table. UTF-8, one header line.
 
 ## pyrefman 0.1.0a8 — 2026-12-06
 

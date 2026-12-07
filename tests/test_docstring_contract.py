@@ -12,14 +12,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-#: Directories whose public objects must carry documentation sections.
+#: Directories whose public objects must carry documentation sections. A package is
+#: discovered by its source tree, so dropping a directory into ``plugins`` is enough.
 PACKAGES = (
     ROOT / "src" / "pyrefman",
-    ROOT / "plugins" / "pyrefman-bibtex" / "src" / "pyrefman_bibtex",
-    ROOT / "plugins" / "pyrefman-csl" / "src" / "pyrefman_csl",
-    ROOT / "plugins" / "pyrefman-crossref" / "src" / "pyrefman_crossref",
-    ROOT / "plugins" / "pyrefman-arxiv" / "src" / "pyrefman_arxiv",
-    ROOT / "plugins" / "pyrefman-pdf" / "src" / "pyrefman_pdf",
+    *sorted(path for path in (ROOT / "plugins").glob("*/src/*") if path.is_dir()),
 )
 
 #: A docstring counts as written in the house style when it carries one of these.

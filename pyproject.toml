@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyrefman"
-version = "0.1.0a8"
+version = "0.1.0a9"
 description = "Reference management as a Python library"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -20,6 +20,13 @@ classifiers = [
 
 [dependency-groups]
 dev = ["pytest>=8", "mypy>=1.11", "ruff>=0.6", "types-PyYAML"]
+docs = [
+    "myst-parser>=4",
+    "numpydoc>=1.8",
+    "pydata-sphinx-theme>=0.16",
+    "sphinx>=8",
+    "sphinx-autodoc-typehints>=3",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyrefman"]
@@ -29,13 +36,7 @@ testpaths = ["tests"]
 
 [tool.mypy]
 strict = true
-files = [
-    "src",
-    "plugins/pyrefman-bibtex/src",
-    "plugins/pyrefman-crossref/src",
-    "plugins/pyrefman-arxiv/src",
-    "plugins/pyrefman-pdf/src",
-]
+files = ["src", "plugins/*/src"]
 
 [tool.ruff]
 line-length = 100

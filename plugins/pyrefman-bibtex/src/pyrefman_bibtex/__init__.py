@@ -1,63 +1,38 @@
-"""The BibTeX importer and exporter, built on ``bibtexparser``."""
+"""The BibTeX/BibLaTeX importer and the BibLaTeX exporter, built on ``bibtexparser``."""
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from bibtexparser.entrypoint import parse_string, write_string
 from bibtexparser.library import Library
 from bibtexparser.model import Entry, Field
 
+from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.model import Reference
 
-from .mapping import CSL_TO_BIBTEX, to_csl
+from .mapping import (
+    CSL_TO_BIBTEX,
+    CSL_TO_BIBTEX_FIELD,
+    JOURNAL_TYPES,
+    to_csl,
+)
 
-#: CSL fields the exporter writes itself, because their shape is not a plain string.
-_STRUCTURED = frozenset({"title", "author", "editor", "issued", "container-title"})
-
-#: CSL field back to the BibTeX field. Written out for the same reason as the types.
-CSL_TO_BIBTEX_FIELD = {
-    "publisher": "publisher",
-    "publisher-place": "address",
-    "edition": "edition",
-    "collection-title": "series",
-    "DOI": "doi",
-    "ISBN": "isbn",
-    "ISSN": "issn",
-    "volume": "volume",
-    "issue": "number",
-    "page": "pages",
-    "URL": "url",
-    "abstract": "abstract",
-    "keyword": "keywords",
-    "language": "language",
-    "note": "note",
-}
-
-
-def _read_text(path: Path) -> str:
-    """Read a .bib file whose encoding depends on the tool that wrote it.
-
-    BibTeX predates UTF-8: libraries exported by older tools are Latin-1, and some editors
-    write UTF-16. Refusing those would lose precisely the long-lived collections a
-    reference manager is for.
-    """
-    raw = path.read_bytes()
-    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
-        return raw.decode("utf-16")
-    try:
-        return raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return raw.decode("cp1252", errors="replace")
+#: CSL fields in the field table that the exporter writes itself, because their shape is
+#: not a plain string. ``issued`` and ``accessed`` never reach that loop either; the
+#: exporter formats them as dates.
+_STRUCTURED = frozenset({"title", "author", "editor", "container-title"})
 
 
 class BibTeXImporter:
     """Reads a ``.bib`` file and hands the core CSL-shaped entries.
 
-    The file's encoding is whatever the tool that wrote it used; see
-    :func:`_read_text`. A block that does not parse is reported by its line number and
-    skipped, so one broken entry does not cost the rest of the file.
+    The file is decoded by :func:`pyrefman.core.encoding.read_text`, so whatever encoding the
+    tool that wrote it used is read the way every other format reads it. A block that does
+    not parse is reported by its line number and skipped, so one broken entry does not cost
+    the rest of the file.
 
     Attributes
     ----------
@@ -85,7 +60,7 @@ class BibTeXImporter:
         warnings : list of str
             One line per block that failed to parse, prefixed with its line number.
         """
-        return entries_from_text(_read_text(path))
+        return entries_from_text(read_text(path))
 
 
 def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
@@ -125,10 +100,13 @@ def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
 
 
 class BibTeXExporter:
-    """Writes references as BibTeX, keeping each reference's current citation key.
+    """Writes references as BibLaTeX, keeping each reference's current citation key.
 
-    A type BibTeX has no name for is written as ``@misc`` rather than dropped: the
-    entry is still worth exporting, and the reader will see the fields.
+    The dialect is BibLaTeX: ``@online``, ``@software``, ``@report`` and ``@thesis``
+    keep their names, a journal container is a ``journaltitle``, a publisher place is a
+    ``location``, and the issued and accessed dates are written as ``date`` and
+    ``urldate``. A CSL type with no BibLaTeX name is written as ``@misc`` rather than
+    dropped: the entry is still worth exporting, and the reader will see the fields.
 
     Attributes
     ----------
@@ -174,9 +152,14 @@ class BibTeXExporter:
 
         container = reference.fields.get("container-title")
         if isinstance(container, str):
-            # A journal article names its container differently from a chapter.
-            name = "journal" if reference.type == "article-journal" else "booktitle"
+            # A journal names its container differently from a chapter.
+            name = "journaltitle" if reference.type in JOURNAL_TYPES else "booktitle"
             fields.append(Field(name, container))
+
+        for field, name in (("issued", "date"), ("accessed", "urldate")):
+            value = _date_text(reference.fields.get(field))
+            if value:
+                fields.append(Field(name, value))
 
         for name, value in reference.fields.items():
             if name in _STRUCTURED:
@@ -190,9 +173,36 @@ class BibTeXExporter:
             if isinstance(names, list) and names:
                 fields.append(Field(role, _people_text(names)))
 
-        if reference.year:
-            fields.append(Field("year", reference.year))
         return fields
+
+
+def _date_text(value: Any) -> str:
+    """A CSL date object as the string BibLaTeX writes in ``date`` or ``urldate``.
+
+    The precision the record has is the precision written: ``[[2020]]`` becomes
+    ``2020``, ``[[2020, 5]]`` becomes ``2020-05`` and ``[[2020, 5, 1]]`` becomes
+    ``2020-05-01``.
+
+    Parameters
+    ----------
+    value : object
+        A CSL date object, or a string a caller stored in its place.
+
+    Returns
+    -------
+    str
+        The date, or the empty string when the value carries no usable parts.
+    """
+    if isinstance(value, str):
+        return value.strip()
+    if not isinstance(value, dict):
+        return ""
+    parts = value.get("date-parts") or []
+    if not parts or not isinstance(parts[0], list) or not parts[0]:
+        return ""
+    pieces = [str(parts[0][0])]
+    pieces.extend(f"{part:02d}" if isinstance(part, int) else str(part) for part in parts[0][1:])
+    return "-".join(pieces)
 
 
 def _people_text(names: list[dict[str, str]]) -> str:

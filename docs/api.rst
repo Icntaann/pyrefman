@@ -49,9 +49,9 @@ claims, and ``choose`` applies the claims without running the plugin.
 Head decoding
 -------------
 
-Selection matches signatures against text, so the head of a file has to be decoded whatever
-encoding wrote it. These helpers own that guess for the first 8 KiB; parsing stays with the
-importer, which still reads and decodes the whole file itself.
+Selection matches signatures against decoded text, so the head of a file has to be decoded
+whatever encoding wrote it. The whole-file reader applies the same policy for an importer,
+which parses the text but does not guess its encoding.
 
 .. autosummary::
    :toctree: generated
@@ -59,6 +59,7 @@ importer, which still reads and decodes the whole file itself.
 
    pyrefman.core.encoding.decode_head
    pyrefman.core.encoding.read_head
+   pyrefman.core.encoding.read_text
 
 Reports
 -------
@@ -106,7 +107,7 @@ Plugins
 Bundled plugins
 ---------------
 
-The five plugins that ship from this repository, each as its own distribution. A resolver
+The eight plugins that ship from this repository, each as its own distribution. A resolver
 answers a scheme; an importer answers a file extension; an exporter answers a format name.
 Installing one is all it takes for :class:`ReferenceManager <pyrefman.ReferenceManager>` to
 use it — see :doc:`plugins` for installation and for what each package writes about itself.
@@ -125,16 +126,25 @@ implementations are read together.
      - Implements
    * - :class:`pyrefman_bibtex.BibTeXImporter`
      - ``pyrefman-bibtex``
-     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.bib``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.bib`` (BibTeX and BibLaTeX)
    * - :class:`pyrefman_bibtex.BibTeXExporter`
      - ``pyrefman-bibtex``
-     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``bibtex``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``bibtex`` (writes BibLaTeX)
    * - :class:`pyrefman_csl.CslJsonImporter`
      - ``pyrefman-csl``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.json``
    * - :class:`pyrefman_csl.CslJsonExporter`
      - ``pyrefman-csl``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``csl-json``
+   * - :class:`pyrefman_csl.CslYamlImporter`
+     - ``pyrefman-csl``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.yaml``
+   * - :class:`pyrefman_csl.CslYamlExporter`
+     - ``pyrefman-csl``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``csl-yaml``
+   * - :class:`pyrefman_csv.CsvExporter`
+     - ``pyrefman-csv``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``csv``
    * - :class:`pyrefman_crossref.CrossrefResolver`
      - ``pyrefman-crossref``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``doi``
@@ -144,3 +154,15 @@ implementations are read together.
    * - :class:`pyrefman_pdf.PdfImporter`
      - ``pyrefman-pdf``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.pdf``
+   * - :class:`pyrefman_ris.RisImporter`
+     - ``pyrefman-ris``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.ris``
+   * - :class:`pyrefman_ris.RisExporter`
+     - ``pyrefman-ris``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``ris``
+   * - :class:`pyrefman_hayagriva.HayagrivaImporter`
+     - ``pyrefman-hayagriva``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.yaml``
+   * - :class:`pyrefman_hayagriva.HayagrivaExporter`
+     - ``pyrefman-hayagriva``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``hayagriva``
