@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 import yaml
+from csl_support import manager_at, write
 from pyrefman_csl import CslYamlImporter
-from support import manager_at, write
 
 from pyrefman import ReferenceManager
 from pyrefman.core.selection import Signature

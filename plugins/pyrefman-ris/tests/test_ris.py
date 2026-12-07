@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from pyrefman_ris import RisImporter
-from support import manager_at, write_ris
+from ris_support import manager_at, write_ris
 
 from pyrefman import ReferenceManager
 from pyrefman.plugins import Registry

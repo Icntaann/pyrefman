@@ -9,8 +9,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from hayagriva_support import manager_at, write
 from pyrefman_hayagriva import HayagrivaImporter
-from support import manager_at, write
 
 REAL = """\
 # Taken from the Hayagriva test suite.

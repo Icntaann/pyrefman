@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from support import manager_at
+from ris_support import manager_at
 
 
 def test_export_writes_one_framed_block_per_record_in_library_order(tmp_path: Path) -> None:

@@ -6,8 +6,8 @@ import json
 from pathlib import Path
 
 import pytest
+from csl_support import manager_at, write
 from pyrefman_csl import entries_from_text
-from support import manager_at, write
 
 ITEM = {
     "id": "item-1",
