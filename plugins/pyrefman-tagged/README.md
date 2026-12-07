@@ -3,8 +3,9 @@
 Imports tagged plain-text reference exports for
 [pyrefman](https://github.com/Icntaann/pyrefman). The formats in this family share a shape —
 `Tag value` lines and a blank line or end tag between records — so they share one parser;
-each format is a dialect table. This package starts with the ISI / Web of Science dialect
-under the `pyrefman.importers` entry point named `isi`.
+each format is a dialect table. This package ships the ISI / Web of Science dialect under the
+`pyrefman.importers` entry point named `isi`, and the RefWorks Tagged dialect under
+`refworks`.
 
 ```sh
 pip install pyrefman pyrefman-tagged
@@ -41,6 +42,28 @@ An author line is one name, and a line may list several names separated by semic
 `BP`/`EP` pair. The DOI also comes from a bracketed identifier in `ID` when no `DI` is
 present.
 
+## RefWorks Tagged
+
+A RefWorks export opens each record with `RT` and separates records with a blank line. Tags
+are two upper-case characters, and `A1` is the primary author while `A2` is the secondary
+author, imported as the CSL editor.
+
+| RefWorks tag | CSL | RefWorks tag | CSL |
+|---|---|---|---|
+| `RT` | item type | `YR`, `FD` | `issued` |
+| `A1` | `author` | `VO` | `volume` |
+| `A2` | `editor` | `IS` | `issue` |
+| `T1` | `title` | `SP` + `OP` | `page` |
+| `T2`, `JF` | `container-title` | `DO` | `DOI` |
+| `JO` | `container-title-short` | `UL` | `URL` |
+| `AB` | `abstract` | `K1` | `keyword` |
+| `PB`, `PP` | publisher, place | `SN`, `LA` | ISSN, language |
+
+`RT` values map onto CSL types through the translator's own type table — `Journal Article`,
+`Book, Whole`, `Book, Section`, `Conference Proceedings`, `Dissertation`, `Report`, `Web
+Page` and the rest. A value the table does not know imports as `article` and adds a report
+line naming it, so a new RefWorks type is visible instead of silent.
+
 ## What it reports
 
 - A record without a title is skipped with its position (`record 3: no title`) instead of
@@ -64,7 +87,13 @@ The importer claims `.txt` and `.isi` and declares two signatures — the litera
 by its content rather than by installation order, and `fmt="isi"` selects the importer when
 the suffix lies.
 
+The RefWorks importer claims `.txt` with a line-start `RT` tag. With both installed, an ISI
+file is claimed by `FN`/`PT` and a RefWorks file by `RT`; `fmt="refworks"` selects it
+explicitly.
+
 `entries_from_text(text)` parses a document already in memory and returns the same entries
-and warnings as `load(path)`, without the file-name prefix.
+and warnings as `load(path)`, without the file-name prefix. Each module provides its own:
+`pyrefman_tagged.entries_from_text` for ISI and
+`pyrefman_tagged.refworks.entries_from_text` for RefWorks.
 
 **Status: alpha.**

@@ -20,8 +20,9 @@ from pyrefman.core.selection import Signature
 
 from .dialect import ISI
 from .parser import read_tagged
+from .refworks import RefworksImporter
 
-__all__ = ["IsiImporter", "entries_from_text"]
+__all__ = ["IsiImporter", "RefworksImporter", "entries_from_text"]
 
 
 class IsiImporter:

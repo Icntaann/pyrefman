@@ -42,6 +42,10 @@ class Dialect:
         CSL type used when no type value is recognised.
     author_tags : tuple of str
         Tags whose values are author names, one name per line or semicolon.
+    editor_tags : tuple of str
+        Tags whose values are editor names. They fill CSL ``editor`` instead of
+        ``author``, so a dialect with a separate secondary-author tag does not turn an
+        editor into a primary author.
     keyword_tags : tuple of str
         Tags whose values are keywords.
     date_tags : tuple of str
@@ -70,6 +74,7 @@ class Dialect:
     type_names: Mapping[str, str] = field(default_factory=dict)
     default_type: str = "article"
     author_tags: tuple[str, ...] = ("AU",)
+    editor_tags: tuple[str, ...] = ()
     keyword_tags: tuple[str, ...] = ()
     date_tags: tuple[str, ...] = ("PY",)
     start_page_tags: tuple[str, ...] = ()
