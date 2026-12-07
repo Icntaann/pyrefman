@@ -120,7 +120,9 @@ fields are the inverse of the import table: `cff-version`, `message`, `title`, `
 `authors`, `date-released`, `identifiers` with the DOI, `url`, `repository-code`,
 `abstract`, `keywords`, `license` and `version`.
 
-`cff-version` comes from the record when it remembers one, otherwise `1.2.0`. `message`
+`cff-version` is always `1.2.0`. The schema pins that one value, so a record imported from
+an older CFF file still leaves as a file every validator accepts; the version it arrived in
+stays in the record's `custom.refman` slot, where the import table put it. `message`
 comes from the record's note; without one the exporter writes the sentence `cffinit`
 writes, because CFF requires a message. A multiline abstract is written as a `|` block, so
 the file reads the way a CFF file should.

@@ -177,6 +177,9 @@ separately, so one entry per package.
   the file invalid.
 - `entries_from_text(text)` exposes the importer's parsing without a file, as ADR-0007
   asks every format plugin to do.
+- `cff-version` is written as `1.2.0`, the only value the schema accepts. A record imported
+  from a 1.1.0 file keeps that version in `custom.refman` but no longer writes a file that
+  GitHub and Zenodo reject.
 
 ## pyrefman-endnote 0.1.0a1 — unreleased
 

@@ -203,8 +203,21 @@ def test_an_exported_file_imports_back_to_the_same_record(tmp_path: Path) -> Non
     assert imported.fields["abstract"] == "Test abstract."
     assert imported.fields["license"] == "MIT"
     assert imported.fields["version"] == "1.0"
-    assert imported.refman_extra["cff-version"] == "1.1.0", (
-        "the version the first file carried is written again, not replaced by the default"
+    assert imported.refman_extra["cff-version"] == "1.2.0", (
+        "the schema pins cff-version, so what is written always says 1.2.0"
+    )
+
+
+def test_an_older_cff_version_leaves_as_the_one_the_schema_accepts(tmp_path: Path) -> None:
+    first = manager_at(tmp_path / "first")
+    first.import_from(write(tmp_path / "source.cff", VALID))
+
+    written = first.export_to(tmp_path / "CITATION.cff", fmt="cff")
+
+    document = yaml.safe_load(written.read_text(encoding="utf-8"))
+    assert document["cff-version"] == "1.2.0"
+    assert first.find("Test")[0].refman_extra["cff-version"] == "1.1.0", (
+        "the library keeps the version the record arrived in"
     )
 
 

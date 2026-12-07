@@ -527,7 +527,7 @@ def _document_of(reference: Reference) -> dict[str, Any]:
     """
     cff_type = _CSL_TYPES.get(reference.type, "misc")
     document: dict[str, Any] = {
-        "cff-version": _version_of(reference),
+        "cff-version": DEFAULT_VERSION,
         "message": _field_text(reference, "note") or DEFAULT_MESSAGE,
     }
     title = _field_text(reference, "title")
@@ -577,14 +577,6 @@ def _add_entry_fields(document: dict[str, Any], reference: Reference) -> None:
     version = _field_text(reference, "version")
     if version:
         document["version"] = version
-
-
-def _version_of(reference: Reference) -> str:
-    """The ``cff-version`` the record remembers, or the default for a new file."""
-    remembered = reference.refman_extra.get("cff-version")
-    if isinstance(remembered, str) and remembered.strip():
-        return remembered.strip()
-    return DEFAULT_VERSION
 
 
 def _export_names(value: Any) -> list[dict[str, str]]:
