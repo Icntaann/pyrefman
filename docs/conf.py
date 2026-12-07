@@ -76,6 +76,7 @@ IMPLEMENTATIONS = {
         "pyrefman_hayagriva.HayagrivaImporter",
         "pyrefman_marc.MarcImporter",
         "pyrefman_medline.MedlineImporter",
+        "pyrefman_mods.ModsImporter",
         "pyrefman_pdf.PdfImporter",
         "pyrefman_ris.RisImporter",
     ],

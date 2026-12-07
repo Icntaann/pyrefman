@@ -48,6 +48,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-marc``
      - reads MARCXML from library catalogues
      - :class:`pyrefman_marc.MarcImporter`
+   * - ``pyrefman-mods``
+     - reads MODS records from repository exports
+     - :class:`pyrefman_mods.ModsImporter`
 
 The notes each package ships with
 ---------------------------------
@@ -67,3 +70,4 @@ The notes each package ships with
    plugin-endnote
    plugin-medline
    plugin-marc
+   plugin-mods

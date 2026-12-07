@@ -1,0 +1,534 @@
+"""Reading MODS records, the shape repository exports and library catalogues write.
+
+A MODS document is one ``mods`` element or a ``modsCollection`` holding one per record.
+The importer maps a deliberately small subset onto CSL, counts everything else once per
+file and names it in the import report, and never raises for the content.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from pathlib import Path
+from typing import Any
+from xml.etree import ElementTree
+
+from pyrefman.core.encoding import read_text
+from pyrefman.core.importing import ImportedEntry
+from pyrefman.core.selection import Signature
+
+__all__ = ["ModsImporter"]
+
+
+class ModsImporter:
+    """Reads a MODS file and hands the core CSL-shaped entries.
+
+    Attributes
+    ----------
+    name : str
+        ``"mods"``, recorded as the provenance source of every field it produces.
+    extensions : tuple of str
+        ``(".xml",)``.
+    signatures : tuple of Signature
+        The two roots MODS occurs with, ``mods`` and ``modsCollection``; the root element
+        and not installation order decides which ``.xml`` importer reads a file.
+    priority : int
+        ``0``. No two of the declared roots overlap, so there is nothing to outrank.
+    """
+
+    name = "mods"
+    extensions: tuple[str, ...] = (".xml",)
+    signatures: tuple[Signature, ...] = (
+        Signature(kind="xml-root", value="mods"),
+        Signature(kind="xml-root", value="modsCollection"),
+    )
+    priority = 0
+
+    def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]:
+        """Read one MODS file.
+
+        Parameters
+        ----------
+        path : pathlib.Path
+            The file to read. It is decoded by
+            :func:`pyrefman.core.encoding.read_text`, so UTF-16 and Windows-1252 exports
+            import the same way as UTF-8.
+
+        Returns
+        -------
+        entries : list of ImportedEntry
+            One per non-empty ``mods`` record, in document order.
+        warnings : list of str
+            What was skipped, guessed or left out, with the file name. Elements outside
+            the supported subset are counted once per file, not once per occurrence.
+        """
+        try:
+            text = read_text(path)
+        except OSError as error:
+            return [], [f"{path.name}: unreadable file ({error})"]
+        try:
+            root = ElementTree.fromstring(text)
+        except ElementTree.ParseError as error:
+            return [], [f"{path.name}: not well-formed XML ({error})"]
+
+        records = _records_in(root)
+        if not records:
+            return [], [f"{path.name}: no mods element; nothing imported"]
+
+        entries: list[ImportedEntry] = []
+        warnings: list[str] = []
+        unsupported: Counter[str] = Counter()
+        for position, record in enumerate(records, start=1):
+            entry = _read_record(record, unsupported)
+            if entry is None:
+                warnings.append(f"mods {position}: empty record; skipped")
+                continue
+            entries.append(entry)
+        if unsupported:
+            found = ", ".join(f"{name} ({count})" for name, count in sorted(unsupported.items()))
+            warnings.append(f"element(s) outside the supported subset not imported: {found}")
+        return entries, [f"{path.name}: {warning}" for warning in warnings]
+
+
+def _records_in(root: ElementTree.Element) -> list[ElementTree.Element]:
+    """The ``mods`` elements a document holds: its own root, or each child of a collection."""
+    if _local(root.tag) == "mods":
+        return [root]
+    if _local(root.tag) == "modsCollection":
+        return [child for child in root if _local(child.tag) == "mods"]
+    return []
+
+
+def _local(tag: object) -> str:
+    """An element's name without its namespace, so a prefix or a default namespace is none."""
+    if not isinstance(tag, str):
+        return ""
+    return tag.rsplit("}", 1)[-1]
+
+
+def _text(element: ElementTree.Element) -> str:
+    """All text under an element, whitespace-collapsed: MODS values may sit in children."""
+    return " ".join("".join(element.itertext()).split())
+
+
+#: MODS genre literals, lower-cased, onto the CSL item type each one means. A repository
+#: writes ``journalArticle``, a catalogue ``Book`` or ``Conference Publication``; the
+#: authority names who coined the word, so the literal decides.
+_GENRE_TYPES = {
+    "article": "article",
+    "journalarticle": "article-journal",
+    "journal article": "article-journal",
+    "academic journal": "article-journal",
+    "newspaper article": "article-newspaper",
+    "conference publication": "paper-conference",
+    "conference paper": "paper-conference",
+    "conference": "paper-conference",
+    "proceedings": "paper-conference",
+    "book": "book",
+    "book chapter": "chapter",
+    "chapter": "chapter",
+    "thesis": "thesis",
+    "dissertation": "thesis",
+    "report": "report",
+    "preprint": "article",
+    "software": "software",
+    "dataset": "dataset",
+    "webpage": "webpage",
+    "website": "webpage",
+    "map": "map",
+    "photograph": "graphic",
+}
+
+#: ``typeOfResource`` values, lower-cased, onto the CSL type where the value is specific.
+#: ``text`` is deliberately absent: it covers a book and a paper alike, and the genre or
+#: the host item says which.
+_RESOURCE_TYPES = {
+    "software, multimedia": "software",
+    "still image": "graphic",
+    "moving image": "motion_picture",
+    "cartographic": "map",
+    "notated music": "musical_score",
+}
+
+#: A host item's genre, lower-cased, onto the CSL type a record inside it has.
+_CONTAINER_TYPES = {
+    "periodical": "article-journal",
+    "journal": "article-journal",
+    "academic journal": "article-journal",
+    "newspaper": "article-newspaper",
+    "book": "chapter",
+    "proceedings": "paper-conference",
+    "conference publication": "paper-conference",
+}
+
+#: marcrelator codes, lower-cased, onto the role word this importer compares against.
+_ROLES = {
+    "aut": "author",
+    "cre": "author",
+    "edt": "editor",
+}
+
+#: The roles a ``name`` may carry and still be mapped; everything else is reported.
+#: ``creator`` is marcrelator's word for the primary author, which MODS exports use.
+_MAPPED_ROLES = frozenset({"", "author", "creator", "editor"})
+
+#: The identifier kinds this importer maps, onto their CSL fields.
+_IDENTIFIERS = {"doi": "DOI", "isbn": "ISBN", "issn": "ISSN"}
+
+_DATE = re.compile(r"^(?P<year>\d{4})(?:-(?P<month>\d{1,2})(?:-(?P<day>\d{1,2}))?)?")
+
+
+def _read_record(record: ElementTree.Element, unsupported: Counter[str]) -> ImportedEntry | None:
+    """One ``mods`` element as an entry, or ``None`` when it carries nothing."""
+    title = ""
+    authors: list[dict[str, str]] = []
+    editors: list[dict[str, str]] = []
+    genres: list[str] = []
+    resource = ""
+    origin: dict[str, Any] = {}
+    identifiers: dict[str, Any] = {}
+    located: dict[str, Any] = {}
+    abstracts: list[str] = []
+    languages: list[str] = []
+    note_lines: list[str] = []
+    host: ElementTree.Element | None = None
+
+    for child in record:
+        name = _local(child.tag)
+        if name == "titleInfo":
+            found_title = _title_of(child, unsupported)
+            title = title or found_title
+        elif name == "name":
+            person, role = _name_of(child, unsupported)
+            if person is not None:
+                (editors if role == "editor" else authors).append(person)
+        elif name == "genre":
+            genres.append(_text(child))
+        elif name == "typeOfResource":
+            resource = resource or _text(child)
+        elif name == "originInfo":
+            found_origin = _origin_of(child, unsupported)
+            origin = origin or found_origin
+        elif name == "identifier":
+            _identifier_into(identifiers, child, unsupported)
+        elif name == "location":
+            _location_into(located, child, unsupported)
+        elif name == "abstract":
+            abstracts.append(_text(child))
+        elif name == "language":
+            languages.append(_language_of(child, unsupported))
+        elif name == "note":
+            note_lines.append(_text(child))
+        elif name == "relatedItem" and (child.get("type") or "").lower() == "host":
+            host = host if host is not None else child
+        elif name == "relatedItem":
+            kind = (child.get("type") or "").strip().lower()
+            unsupported[f"relatedItem (type={kind})" if kind else "relatedItem"] += 1
+        else:
+            unsupported[name] += 1
+
+    host_fields: dict[str, Any] = {}
+    host_genre = ""
+    if host is not None:
+        host_fields, host_genre = _host_of(host, unsupported)
+
+    fields: dict[str, Any] = dict(origin)
+    fields.update(identifiers)
+    fields.update(located)
+    if abstract := next((text for text in abstracts if text), ""):
+        fields["abstract"] = abstract
+    if language := next((text for text in languages if text), ""):
+        fields["language"] = language
+    if notes_present := [text for text in note_lines if text]:
+        fields["note"] = "\n".join(notes_present)
+    for key, value in host_fields.items():
+        fields.setdefault(key, value)
+    if title:
+        fields["title"] = title
+    if authors:
+        fields["author"] = authors
+    if editors:
+        fields["editor"] = editors
+
+    if not fields and not genres and not resource:
+        return None
+    return ImportedEntry(key="", type=_type_of(genres, resource, host_genre), fields=fields)
+
+
+def _host_of(element: ElementTree.Element, unsupported: Counter[str]) -> tuple[dict[str, Any], str]:
+    """A ``relatedItem type=\"host\"`` as container fields, plus its genre."""
+    fields: dict[str, Any] = {}
+    title = ""
+    genre = ""
+    for child in element:
+        name = _local(child.tag)
+        if name == "titleInfo":
+            found_host_title = _title_of(child, unsupported)
+            title = title or found_host_title
+        elif name == "genre":
+            genre = genre or _text(child)
+        elif name == "originInfo":
+            for key, value in _origin_of(child, unsupported).items():
+                fields.setdefault(key, value)
+        elif name == "part":
+            for key, value in _part_of(child, unsupported).items():
+                fields.setdefault(key, value)
+        elif name == "identifier":
+            _identifier_into(fields, child, unsupported)
+        else:
+            unsupported[name] += 1
+    if title:
+        fields["container-title"] = title
+    return fields, genre
+
+
+def _part_of(element: ElementTree.Element, unsupported: Counter[str]) -> dict[str, Any]:
+    """A host item's ``part`` as volume, issue and page range."""
+    fields: dict[str, Any] = {}
+    for child in element:
+        name = _local(child.tag)
+        if name == "detail":
+            kind = (child.get("type") or "").strip().lower()
+            number = _number_of(child, unsupported)
+            if kind == "volume" and number:
+                fields.setdefault("volume", number)
+            elif kind == "issue" and number:
+                fields.setdefault("issue", number)
+            elif kind:
+                unsupported[f"detail (type={kind})"] += 1
+            else:
+                unsupported["detail"] += 1
+        elif name == "extent":
+            if (child.get("unit") or "").strip().lower() == "page":
+                page = _page_of(child, unsupported)
+                if page:
+                    fields.setdefault("page", page)
+            else:
+                unsupported["extent"] += 1
+        else:
+            unsupported[name] += 1
+    return fields
+
+
+def _number_of(element: ElementTree.Element, unsupported: Counter[str]) -> str:
+    """A ``detail`` block's ``number``."""
+    number = ""
+    for child in element:
+        if _local(child.tag) == "number":
+            number = number or _text(child)
+        else:
+            unsupported[_local(child.tag)] += 1
+    return number
+
+
+def _page_of(element: ElementTree.Element, unsupported: Counter[str]) -> str:
+    """A page ``extent`` as ``start-end``, or whichever end it carries."""
+    start = ""
+    end = ""
+    for child in element:
+        name = _local(child.tag)
+        if name == "start":
+            start = start or _text(child)
+        elif name == "end":
+            end = end or _text(child)
+        else:
+            unsupported[name] += 1
+    if start and end:
+        return f"{start}-{end}"
+    return start or end
+
+
+def _identifier_into(
+    fields: dict[str, Any], element: ElementTree.Element, unsupported: Counter[str]
+) -> None:
+    """Take a DOI, ISBN or ISSN from an ``identifier``; name any other kind in the report."""
+    kind = (element.get("type") or "").strip().lower()
+    value = _text(element)
+    csl_name = _IDENTIFIERS.get(kind)
+    if csl_name is None or not value:
+        unsupported[f"identifier (type={kind})" if kind else "identifier"] += 1
+        return
+    fields.setdefault(csl_name, value)
+
+
+def _location_into(
+    fields: dict[str, Any], element: ElementTree.Element, unsupported: Counter[str]
+) -> None:
+    """Take a ``location/url``; name every other part of a ``location`` in the report."""
+    for child in element:
+        if _local(child.tag) == "url":
+            url = _text(child)
+            if url:
+                fields.setdefault("URL", url)
+        else:
+            unsupported[_local(child.tag)] += 1
+
+
+def _language_of(element: ElementTree.Element, unsupported: Counter[str]) -> str:
+    """A ``language`` block's text, preferring a ``languageTerm type=\"text\"``."""
+    if not any(isinstance(child.tag, str) for child in element):
+        return _text(element)
+    fallback = ""
+    for child in element:
+        if _local(child.tag) == "languageTerm":
+            text = _text(child)
+            kind = (child.get("type") or "").strip().lower()
+            if kind in ("", "text"):
+                return text
+            fallback = fallback or text
+        else:
+            unsupported[_local(child.tag)] += 1
+    return fallback
+
+
+def _title_of(title_info: ElementTree.Element, unsupported: Counter[str]) -> str:
+    """A primary ``titleInfo`` as one title string; a title variant is reported instead."""
+    kind = (title_info.get("type") or "primary").strip().lower()
+    if kind != "primary":
+        unsupported[f"titleInfo (type={kind})"] += 1
+        return ""
+    title = ""
+    subtitle = ""
+    for child in title_info:
+        name = _local(child.tag)
+        if name == "title":
+            title = _text(child)
+        elif name == "subtitle":
+            subtitle = _text(child)
+        else:
+            unsupported[name] += 1
+    if title and subtitle:
+        return f"{title}: {subtitle}"
+    return title or subtitle
+
+
+def _name_of(
+    element: ElementTree.Element, unsupported: Counter[str]
+) -> tuple[dict[str, str] | None, str]:
+    """One ``name`` as a CSL name object, plus the role that decides the CSL field."""
+    role = _role_of(element)
+    if role not in _MAPPED_ROLES:
+        unsupported[f"name (role={role})"] += 1
+        return None, role
+
+    family = ""
+    given = ""
+    bare: list[str] = []
+    for child in element:
+        name = _local(child.tag)
+        if name == "namePart":
+            kind = (child.get("type") or "").strip().lower()
+            if kind == "family":
+                family = _text(child)
+            elif kind == "given":
+                given = _text(child)
+            elif kind:
+                unsupported[f"namePart (type={kind})"] += 1
+            else:
+                bare.append(_text(child))
+        elif name != "role":
+            unsupported[name] += 1
+
+    if family:
+        person = {"family": family}
+        if given:
+            person["given"] = given
+        return person, role
+    if given:
+        return {"literal": given}, role
+    literal = " ".join(part for part in bare if part)
+    return ({"literal": literal}, role) if literal else (None, role)
+
+
+def _role_of(element: ElementTree.Element) -> str:
+    """A name's ``role`` as a role word, lower-cased; empty when it names none."""
+    for child in element:
+        if _local(child.tag) != "role":
+            continue
+        for term in child:
+            if _local(term.tag) == "roleTerm":
+                value = _text(term).lower()
+                if value:
+                    return _ROLES.get(value, value)
+    return ""
+
+
+def _type_of(genres: list[str], resource: str, host_genre: str = "") -> str:
+    """The CSL item type a record's genre, resource and host genre describe."""
+    for genre in genres:
+        mapped = _GENRE_TYPES.get(_normalise(genre))
+        if mapped is not None:
+            return mapped
+    mapped_resource = _RESOURCE_TYPES.get(_normalise(resource))
+    if mapped_resource is not None:
+        return mapped_resource
+    mapped_host = _CONTAINER_TYPES.get(_normalise(host_genre))
+    if mapped_host is not None:
+        return mapped_host
+    return "article"
+
+
+def _origin_of(element: ElementTree.Element, unsupported: Counter[str]) -> dict[str, Any]:
+    """An ``originInfo`` block as issued date, publisher and place."""
+    fields: dict[str, Any] = {}
+    for child in element:
+        name = _local(child.tag)
+        if name == "dateIssued":
+            parts = _date_parts(_text(child))
+            if parts is not None and "issued" not in fields:
+                fields["issued"] = {"date-parts": [parts]}
+        elif name == "publisher":
+            text = _text(child)
+            fields.setdefault("publisher", text)
+        elif name == "place":
+            place = _place_of(child, unsupported)
+            if place:
+                fields.setdefault("publisher-place", place)
+        else:
+            unsupported[name] += 1
+    return fields
+
+
+def _place_of(element: ElementTree.Element, unsupported: Counter[str]) -> str:
+    """A ``place`` block's text, preferring a ``placeTerm type=\"text\"``."""
+    fallback = ""
+    for child in element:
+        if _local(child.tag) == "placeTerm":
+            text = _text(child)
+            kind = (child.get("type") or "").strip().lower()
+            if kind in ("", "text"):
+                return text
+            fallback = fallback or text
+        else:
+            unsupported[_local(child.tag)] += 1
+    return fallback
+
+
+def _date_parts(value: str) -> list[int] | None:
+    """``YYYY``, ``YYYY-MM`` or ``YYYY-MM-DD`` as CSL date parts.
+
+    A month or day outside its range is dropped rather than written into the record, so a
+    catalogue's malformed ``2019-13-45`` still yields the year it claims.
+    """
+    match = _DATE.match(value.strip())
+    if match is None:
+        return None
+    year = int(match.group("year"))
+    month = match.group("month")
+    day = match.group("day")
+    if month is None:
+        return [year]
+    month_number = int(month)
+    if not 1 <= month_number <= 12:
+        return [year]
+    if day is None:
+        return [year, month_number]
+    day_number = int(day)
+    if not 1 <= day_number <= 31:
+        return [year, month_number]
+    return [year, month_number, day_number]
+
+
+def _normalise(value: str) -> str:
+    """A genre or resource literal as the lower-cased, single-spaced key the tables use."""
+    return " ".join(value.lower().split())

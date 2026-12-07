@@ -229,6 +229,31 @@ separately, so one entry per package.
   root no MARCXML signature names. Reads through `pyrefman.core.encoding.read_text`, so a
   UTF-16 or Windows-1252 file imports like any other; needs `pyrefman` 0.1.0a9.
 
+## pyrefman-mods 0.1.0a1 — unreleased
+
+**Added**
+
+- MODS as its own distribution: `ModsImporter` under `pyrefman.importers`, so a repository
+  export imports without a converter. One `<mods>` is one reference, each `<mods>` in a
+  `<modsCollection>` is one, and an empty `<mods>` yields none.
+- Title and subtitle, personal and corporate names, `typeOfResource` and genre, the issued
+  date, publisher and place of `originInfo`, DOI/ISBN/ISSN, the location URL, abstract,
+  language and notes are mapped onto CSL. A genre literal decides the type; a specific
+  `typeOfResource` does when the genre is unknown.
+- `relatedItem type="host"` becomes container information — container title, volume, issue,
+  page range, ISSN/ISBN and, where the record has none of its own, publisher, place and
+  date — and never a second reference. Its genre refines the record's type.
+- Everything outside that subset is ignored and counted once per file, not once per
+  occurrence (`subject (20)`), including a qualifier the importer declines to guess such as
+  `titleInfo (type=alternative)`, `relatedItem (type=series)` or `name (role=translator)`.
+- Declares XML-root signatures for `mods` and `modsCollection`, so `.xml` is decided by the
+  root element rather than installation order, and reads namespace-agnostically whether the
+  namespace is the default or bound to a prefix. Reads through
+  `pyrefman.core.encoding.read_text`, so UTF-16 and Windows-1252 exports import too. Needs
+  `pyrefman` 0.1.0a9.
+- A file that is not well-formed XML, a file with no `<mods>` element and an empty record
+  are report lines, not exceptions.
+
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 
 **Added**
