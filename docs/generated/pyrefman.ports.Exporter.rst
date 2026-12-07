@@ -13,6 +13,14 @@ BibTeXExporter
 .. autoclass:: BibTeXExporter
    :members:
 
+.. currentmodule:: pyrefman_cff
+
+CffExporter
+-----------
+
+.. autoclass:: CffExporter
+   :members:
+
 .. currentmodule:: pyrefman_csl
 
 CslJsonExporter
@@ -35,12 +43,28 @@ CsvExporter
 .. autoclass:: CsvExporter
    :members:
 
+.. currentmodule:: pyrefman_endnote
+
+EndnoteExporter
+---------------
+
+.. autoclass:: EndnoteExporter
+   :members:
+
 .. currentmodule:: pyrefman_hayagriva
 
 HayagrivaExporter
 -----------------
 
 .. autoclass:: HayagrivaExporter
+   :members:
+
+.. currentmodule:: pyrefman_mods
+
+ModsExporter
+------------
+
+.. autoclass:: ModsExporter
    :members:
 
 .. currentmodule:: pyrefman_ris
