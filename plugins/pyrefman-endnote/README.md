@@ -1,8 +1,9 @@
 # pyrefman-endnote
 
-Reads EndNote XML exports for [pyrefman](https://github.com/Icntaann/pyrefman): a
+Reads EndNote XML and tagged-text exports for [pyrefman](https://github.com/Icntaann/pyrefman): a
 `pyrefman.importers` entry point named `endnote`. This is the format EndNote, Bookends and a
-few library tools write when a colleague sends a whole library as one file.
+few library tools write when a colleague sends a whole library as one file, in either the
+XML form or the older percent-tagged form.
 
 ```sh
 pip install pyrefman pyrefman-endnote
@@ -14,6 +15,12 @@ from pyrefman import ReferenceManager
 manager = ReferenceManager("library")
 report = manager.import_from("EndNote Library.xml")
 print(report.added, report.warnings)
+```
+
+Both forms go through the same entry point, so a `.enw` file needs no other call:
+
+```python
+report = manager.import_from("older-export.enw")
 ```
 
 ## What it reads
@@ -58,6 +65,37 @@ A pub date (`<dates><pub-dates><date>`, for example `Mar 3`) is kept beside the 
 record's own `custom.refman.date` slot instead of being folded into `issued`: the year is
 what CSL cites, and the finer date is not thrown away.
 
+## Tagged text (`.enw`)
+
+Older EndNote setups write one `%0` line per record and one `%X value` line per field.
+There is no blank-line separator: a new `%0` starts the next record, a field runs to the
+next tag line, and the last line may end without a newline. A repeated `%A` collects every
+author, a repeated `%J` keeps the first value as the container title, and a repeated `%R`
+the last; a `doi:` prefix on `%R` is stripped.
+
+| EndNote tag | CSL |
+|---|---|
+| `%0` | the item type |
+| `%A` | `author` |
+| `%T` | `title` |
+| `%J` | `container-title` |
+| `%D` | `issued` (and the raw value in `custom.refman.date`) |
+| `%V` | `volume` |
+| `%N` | `issue` |
+| `%P` | `page` |
+| `%R` | `DOI` |
+| `%U` | `URL` |
+| `%K` | `keyword` |
+| `%X` | `abstract` |
+| `%I` | `publisher` |
+| `%C` | `publisher-place` |
+
+`%0` names are matched case-insensitively against EndNote's record types (`Journal Article`,
+`Book`, `Book Section`, `Edited Book`, `Conference`, `Report`, `Review`, `Thesis`, ...); an
+unknown name imports as `article` with a report line. A record without a title is still
+created, because the tagged format lets a library hold one; a record without `%0` is
+reported and not created.
+
 ## What it reports
 
 - A record without a title is skipped with its position in the file (`record 3: no title`)
@@ -65,7 +103,8 @@ what CSL cites, and the finer date is not thrown away.
 - Elements outside the table are named together in one line per file (`unmapped element(s):
   auth-address, call-num`), not once per element and record. The export's bookkeeping
   (`database`, `source-app`, `rec-number`, `foreign-keys`) is not bibliographic and stays
-  silent.
+  silent. In tagged text, tags outside the table (`%7`, `%@`, `%B`, ...) are named once the
+  same way, and a record without `%0` is reported with its position.
 - A file whose root is not `<xml><records>` is reported as such; a foreign `<xml>` document
   does not import as an empty EndNote library. Malformed XML and an unreadable file are
   report lines, never exceptions.
@@ -80,8 +119,9 @@ UTF-16 with or without one, and Windows-1252 all import, and bad bytes never rai
 
 ## Detection
 
-The importer declares an `xml` root signature, so a contested `.xml` file is claimed by its
-content and not by registration order. `.xml` carries EndNote, MODS, CFF and MARCXML; the
-root tells them apart, and a file whose root is empty or unreadable is skipped with a note.
+The importer declares an `xml` root signature and a line-start `%0`, so a contested `.xml`
+or `.enw` file is claimed by its content and not by registration order. `.xml` carries
+EndNote, MODS, CFF and MARCXML; the root tells them apart. A tagged file is claimed by its
+first record-type line, and a file whose head matches neither is skipped with a note.
 
 **Status: alpha.**

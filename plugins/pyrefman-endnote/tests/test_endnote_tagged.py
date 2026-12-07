@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from endnote_support import manager_at, write
 
 BOOK = """\
@@ -130,3 +131,66 @@ def test_tag_torture_splits_at_every_record_type_and_keeps_the_last_record(
     assert last.fields["URL"] == "testU"
     assert last.fields["keyword"] == "testK"
     assert last.fields["abstract"] == "testX"
+
+
+@pytest.mark.parametrize(
+    ("record_type", "csl_type"),
+    [
+        ("Journal Article", "article-journal"),
+        ("Book", "book"),
+        ("Book Section", "chapter"),
+        ("Edited Book", "book"),
+        ("Conference", "paper-conference"),
+        ("Report", "report"),
+        ("Review", "article-journal"),
+        ("Thesis", "thesis"),
+    ],
+)
+def test_every_record_type_the_exports_use_maps_to_its_csl_type(
+    tmp_path: Path, record_type: str, csl_type: str
+) -> None:
+    manager = manager_at(tmp_path / "library")
+
+    manager.import_from(write(tmp_path / "in.enw", f"%0 {record_type}\n%T A record of this type\n"))
+
+    assert [reference.type for reference in manager.find("record of this type")] == [csl_type]
+
+
+def test_a_record_without_a_record_type_is_reported_not_created(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+
+    report = manager.import_from(write(tmp_path / "in.enw", "%A testA"))
+
+    assert report.added == []
+    assert report.skipped == [str(tmp_path / "in.enw")]
+    assert any("no %0" in line for line in report.warnings), report.warnings
+
+
+def test_a_file_that_only_names_a_record_type_yields_no_record(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+
+    report = manager.import_from(write(tmp_path / "in.enw", "%0"))
+
+    assert report.added == []
+    assert report.skipped == [str(tmp_path / "in.enw")]
+
+
+def test_a_utf16_tagged_export_imports(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+    path = tmp_path / "in.enw"
+    path.write_bytes(BOOK.encode("utf-16"))
+
+    manager.import_from(path)
+
+    assert manager.find("dezentrale Versionsverwaltung")[0].fields["publisher"] == "dpunkt.verlag"
+
+
+def test_a_windows_1252_tagged_export_imports(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+    path = tmp_path / "in.enw"
+    path.write_bytes(BOOK.encode("cp1252"))
+
+    manager.import_from(path)
+
+    reference = manager.find("dezentrale Versionsverwaltung")[0]
+    assert reference.fields["author"][0] == {"family": "Preißel", "given": "René"}
