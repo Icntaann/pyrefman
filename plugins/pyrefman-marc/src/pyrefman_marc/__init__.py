@@ -13,7 +13,7 @@ from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.selection import Signature
 
-__all__ = ["MarcImporter"]
+__all__ = ["MarcImporter", "entries_from_text"]
 
 #: What an XML root says a MARCXML file is: a ``collection`` of records, or one ``record``.
 _SIGNATURES = (
@@ -83,24 +83,43 @@ class MarcImporter:
             text = read_text(path)
         except OSError as error:
             return [], [f"{path.name}: unreadable file ({error})"]
+        entries, warnings = entries_from_text(text)
+        return entries, [f"{path.name}: {warning}" for warning in warnings]
 
-        try:
-            root = _root_of(text)
-        except ET.ParseError as error:
-            return [], [f"{path.name}: not MARCXML ({error})"]
 
-        records = _records_in(root)
-        if not records:
-            return [], [f"{path.name}: no MARC record found"]
+def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
+    """Parse MARCXML that is already text.
 
-        entries: list[ImportedEntry] = []
-        warnings: list[str] = []
-        for position, element in enumerate(records, start=1):
-            entry, notes = _read_record(_parse(element), position, path.name)
-            warnings.extend(notes)
-            if entry is not None:
-                entries.append(entry)
-        return entries, warnings
+    Parameters
+    ----------
+    text : str
+        The whole document, already decoded.
+
+    Returns
+    -------
+    entries : list of ImportedEntry
+        One per record that carries a title, in document order.
+    warnings : list of str
+        What was skipped, guessed or left out, without a file name.
+        :meth:`MarcImporter.load` prefixes each line with the name of the file it read.
+    """
+    try:
+        root = _root_of(text)
+    except ET.ParseError as error:
+        return [], [f"not MARCXML ({error})"]
+
+    records = _records_in(root)
+    if not records:
+        return [], ["no MARC record found"]
+
+    entries: list[ImportedEntry] = []
+    warnings: list[str] = []
+    for position, element in enumerate(records, start=1):
+        entry, notes = _read_record(_parse(element), position)
+        warnings.extend(notes)
+        if entry is not None:
+            entries.append(entry)
+    return entries, warnings
 
 
 @dataclass
@@ -162,8 +181,9 @@ _RECORD_CHILDREN = frozenset({"leader", "controlfield", "datafield"})
 _PREFIXED_TAG = re.compile(r"<(/?)([A-Za-z_][\w.-]*):")
 
 
-#: A page range inside a 773 $g, which catalogues spell ``pages:447-473`` or ``Seite …``.
-_PAGE = re.compile(r"\d+\s*[-\u2013]\s*\d+|\d+")
+#: A page range inside a 773 $g, which catalogues spell ``pages:447-473``, ``Seite …``
+#: or with MARC's double hyphen, ``447--473``.
+_PAGE = re.compile(r"\d+\s*(?:--|[-\u2013])\s*\d+|\d+")
 
 #: An SRU answer's root element, optionally namespace-prefixed.
 _SRU_ROOT = re.compile(r"<(?:[A-Za-z_][\w.-]*:)?searchRetrieveResponse\b")
@@ -231,13 +251,11 @@ def _parse(element: ET.Element) -> _Record:
     return record
 
 
-def _read_record(
-    record: _Record, position: int, filename: str
-) -> tuple[ImportedEntry | None, list[str]]:
+def _read_record(record: _Record, position: int) -> tuple[ImportedEntry | None, list[str]]:
     """One record as an entry, or the reason it cannot become one."""
     title = _title(record)
     if not title:
-        return None, [f"{filename}: record {position}: no 245 $a title; skipped"]
+        return None, [f"record {position}: no 245 $a title; skipped"]
 
     fields: dict[str, Any] = {"title": title}
 
@@ -285,7 +303,7 @@ def _read_record(
         fields["language"] = language
 
     entry = ImportedEntry(key="", type=_type(record), fields=fields, source="marc")
-    return entry, _notes(record, position, filename)
+    return entry, _notes(record, position)
 
 
 #: The tags whose content becomes a CSL field; every other tag is named in the report.
@@ -294,13 +312,20 @@ _MAPPED_TAGS = frozenset(
 )
 
 
-def _notes(record: _Record, position: int, filename: str) -> list[str]:
+def _notes(record: _Record, position: int) -> list[str]:
     """What the record carried and this mapping did not take, once per tag."""
+    warnings: list[str] = []
     tags = set(record.control) | {field.tag for field in record.fields}
     unknown = sorted(tags - _MAPPED_TAGS)
-    if not unknown:
-        return []
-    return [f"{filename}: record {position}: tag(s) not imported: {', '.join(unknown)}"]
+    if unknown:
+        warnings.append(f"record {position}: tag(s) not imported: {', '.join(unknown)}")
+    extra_languages = _extra_language_codes(record)
+    if extra_languages:
+        warnings.append(
+            f"record {position}: additional 041 $a language code(s) not imported: "
+            f"{', '.join(extra_languages)}"
+        )
+    return warnings
 
 
 def _title(record: _Record) -> str:
@@ -343,25 +368,39 @@ def _publication(record: _Record) -> tuple[str, str, dict[str, Any] | None]:
     """Place, publisher and date from 260/264, the date falling back to 008.
 
     A 264 with ``ind2=1`` is the publication statement; ``ind2=4`` is a copyright notice
-    and never supplies the year. A 260 has no such indicator and is taken as it is.
+    and never supplies the year. A 260 has no such indicator and is taken as it is. The
+    date is the first ``$c`` that yields a year, as the README promises.
     """
     place = ""
     publisher = ""
-    date = ""
+    dates: list[str] = []
     for field in record.data("260", "264"):
         if field.tag == "264" and field.ind2 != "1":
             continue
         place = place or field.first("a")
         publisher = publisher or field.first("b")
-        date = date or field.first("c")
-    if not date:
+        value = field.first("c")
+        if value:
+            dates.append(value)
+    if not any(_year(value) is not None for value in dates):
         for field in record.data("264"):
             if field.ind2 not in {"0", "2", "3"}:
                 continue
-            date = date or field.first("c")
-    year = _year(date) or _year(_control(record, "008")[7:11])
+            value = field.first("c")
+            if value:
+                dates.append(value)
+    year = _first_year(dates) or _year(_control(record, "008")[7:11])
     issued = {"date-parts": [[year]]} if year else None
     return place, publisher, issued
+
+
+def _first_year(values: list[str]) -> int | None:
+    """The first four-digit year any of these date strings yields."""
+    for value in values:
+        year = _year(value)
+        if year is not None:
+            return year
+    return None
 
 
 def _year(value: str) -> int | None:
@@ -473,7 +512,8 @@ def _language(record: _Record) -> str:
 
     A 008 is fixed-width and its language sits at positions 35-37. A catalogue export may
     carry a shorter one, DNB's fixtures do, so a known MARC code is then looked for in the
-    field; a blank result means the record names no language.
+    field; a blank result means the record names no language. Additional 041 ``$a`` codes
+    have no CSL field of their own and are named in the report by :func:`_notes`.
     """
     for field in record.data("041"):
         code = field.first("a")
@@ -487,6 +527,17 @@ def _language(record: _Record) -> str:
                 code = token
                 break
     return _LANGUAGES.get(code.lower(), code) if code else ""
+
+
+def _extra_language_codes(record: _Record) -> list[str]:
+    """Every 041 ``$a`` after the first, which is the one CSL's ``language`` maps."""
+    codes = [
+        value.strip()
+        for field in record.data("041")
+        for value in field.subfields.get("a", [])
+        if value.strip()
+    ]
+    return list(dict.fromkeys(codes[1:]))
 
 
 def _type(record: _Record) -> str:

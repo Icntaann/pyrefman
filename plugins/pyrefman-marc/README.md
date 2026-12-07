@@ -50,6 +50,11 @@ year, and `leader` position 7 decides a `book` from an `article`/`chapter` when 
 does. Language codes are the MARC three-letter codes; the common ones are narrowed to their
 two-letter CSL form and any other code is kept as written. A `008` shorter than MARC's fixed
 40 characters — the DNB fixtures are — still yields its language when it carries a known code.
+Only the first `041 $a` becomes CSL's `language`; further codes have no field of their own
+and are named in the report once for the record.
+
+A `773 $g` page range is read with either a single hyphen or MARC's double hyphen, so
+`pages 447--473` keeps both ends as `447-473`.
 
 A tag outside the table is named once per record in the report, not once per occurrence; a
 control field other than `008` (`001`, `003`, `005`, `007`) is named the same way, because
@@ -63,6 +68,18 @@ Import only, in this release: there is no MARCXML exporter. Binary MARC and MAB2
 scope, and so is the rest of the MARC element universe — `leader`, `008` and the tags in the
 table above are read, everything else is named in the report. DOI (`024`) and notes (`500`,
 `505`) are not mapped.
+
+## Reading from text
+
+`entries_from_text(text)` parses a document that is already in memory without writing a
+temporary file. It returns the same entries and warnings as `load(path)`, with the warnings
+not prefixed by a file name.
+
+```python
+from pyrefman_marc import entries_from_text
+
+entries, warnings = entries_from_text(response.text)
+```
 
 ## Encoding
 
