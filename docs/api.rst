@@ -173,3 +173,6 @@ implementations are read together.
      - ``pyrefman-medline``
      - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.nbib`` and ``.xml``
        (tagged MEDLINE and PubMed XML)
+   * - :class:`pyrefman_marc.MarcImporter`
+     - ``pyrefman-marc``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.xml``

@@ -42,6 +42,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-medline``
      - imports PubMed ``.nbib`` exports and PubMed XML
      - :class:`pyrefman_medline.MedlineImporter`
+   * - ``pyrefman-marc``
+     - reads MARCXML from library catalogues
+     - :class:`pyrefman_marc.MarcImporter`
 
 The notes each package ships with
 ---------------------------------
@@ -59,3 +62,4 @@ The notes each package ships with
    plugin-hayagriva
    plugin-endnote
    plugin-medline
+   plugin-marc
