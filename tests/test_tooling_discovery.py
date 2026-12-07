@@ -39,10 +39,18 @@ def test_ci_installs_and_tests_plugins_from_a_glob() -> None:
     steps = {
         step["name"]: step["run"] for step in workflow["jobs"]["check"]["steps"] if "run" in step
     }
+    assert steps == {
+        "Install": "scripts/dev-setup.sh --no-docs",
+        "Check": "scripts/check.sh --no-docs",
+    }, "the check job must use the shared setup and check scripts"
 
-    for name in ("Install", "Plugin tests"):
-        assert "plugins/*/" in steps[name], f"{name} must find plugins by glob"
-        assert "plugins/pyrefman-" not in steps[name], f"{name} still names a plugin"
+    setup = (ROOT / "scripts" / "dev-setup.sh").read_text(encoding="utf-8")
+    assert "plugins/*/" in setup, "setup must find plugins by glob"
+    assert "plugins/pyrefman-" not in setup, "setup still names a plugin"
+
+    check = (ROOT / "scripts" / "check.sh").read_text(encoding="utf-8")
+    assert "plugins/*/tests" in check, "the check must run every plugin suite"
+    assert "plugins/pyrefman-" not in check, "check still names a plugin"
 
 
 def test_docs_dependencies_are_a_declared_group() -> None:
@@ -62,9 +70,17 @@ def test_ci_builds_the_docs_from_that_group() -> None:
     steps = {
         step["name"]: step["run"] for step in workflow["jobs"]["docs"]["steps"] if "run" in step
     }
+    assert steps == {
+        "Install": "scripts/dev-setup.sh",
+        "Build docs": "scripts/check.sh --docs-only",
+    }, "the docs job must use the shared setup and docs check"
 
-    assert "--group docs" in steps["Install"], "the docs job must install the docs group"
-    assert "sphinx-build -W" in steps["Build docs"], "docs warnings must fail the job"
+    setup = (ROOT / "scripts" / "dev-setup.sh").read_text(encoding="utf-8")
+    assert "--group docs" in setup, "setup must install the docs group by default"
+
+    check = (ROOT / "scripts" / "check.sh").read_text(encoding="utf-8")
+    assert "sphinx-build -W" in check, "docs warnings must fail the job"
+    assert "docs/generated" in check, "the docs build must leave the tracked tree clean"
 
 
 def test_the_docs_import_every_plugin_without_a_per_package_entry() -> None:

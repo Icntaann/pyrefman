@@ -20,6 +20,8 @@ separately, so one entry per package.
   bad bytes never raise. `pyrefman-bibtex` reads through it.
 - The documentation dependencies are a declared `docs` group, and a CI docs job builds the
   site with warnings as errors, so documentation cannot drift unnoticed.
+- One-command setup and check scripts (`scripts/dev-setup.sh`, `scripts/check.sh`), a combined
+  plugin-suite run and a packaging contract for every plugin distribution.
 
 **Changed**
 

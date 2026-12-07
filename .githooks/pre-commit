@@ -9,14 +9,14 @@
 #    should not be made.
 set -eu
 
-allowed='^(src/|tests/|plugins/|docs/|\.github/|\.githooks/|AGENTS\.md$|CODING_STANDARDS\.md$|CHANGELOG\.md$|GLOSSARY\.md$|README\.md$|pyproject\.toml$|\.gitignore$|LICENSE)'
+allowed='^(src/|tests/|plugins/|docs/|scripts/|\.github/|\.githooks/|AGENTS\.md$|CODING_STANDARDS\.md$|CHANGELOG\.md$|GLOSSARY\.md$|README\.md$|pyproject\.toml$|\.gitignore$|LICENSE)'
 
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
 [ -z "$staged" ] && exit 0
 
 offside=$(printf '%s\n' "$staged" | grep -vE "$allowed" || true)
 if [ -n "$offside" ]; then
-  echo "Refusing to commit files outside src/, tests/, plugins/ and the root documents:" >&2
+  echo "Refusing to commit files outside src/, tests/, plugins/, docs/, scripts/ and the root documents:" >&2
   printf '  %s\n' $offside >&2
   echo "If the file belongs, add its pattern to .githooks/pre-commit." >&2
   exit 1

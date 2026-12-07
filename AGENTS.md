@@ -8,13 +8,13 @@ Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
 
 ## Working here
 
-- Checks: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`,
-  `uv run pytest`. The pre-commit hook runs the same four, so a commit that cannot pass CI
-  cannot be made locally either.
-- Docs: `uv sync --group docs`, then `uv run sphinx-build -W -b html docs .tmp/docs-build`.
-  CI has a docs job that does the same; a warning fails it.
-- **After every push, look at the result**: `gh run list --limit 1`. CI has failed twice while
-  the local loop looked green, and nobody noticed until much later.
+- First run `scripts/dev-setup.sh` in a checkout or worktree, then `scripts/check.sh`.
+  The check runs ruff, mypy, the core suite, every plugin suite in one process and the
+  warning-free docs build; it fails when that build changes tracked generated files. The
+  pre-commit hook runs the four code checks only.
+- With a PR open, `gh pr checks --watch` is the direct CI signal; after a plain push,
+  `gh run list --limit 1`. CI has failed twice while the local loop looked green.
+- Docs only: `scripts/check.sh --docs-only` after setup.
 - Long files: write a skeleton under 40 lines, then extend it with `edit` in blocks under
   150. A single `write` carrying a few hundred lines fails at the provider and costs a turn.
 - **Text with quotes or backticks goes into a file under `.tmp/`, not into `python3 -c`.** A
@@ -26,11 +26,13 @@ Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
   order pulls a released core (or fails outright when a plugin needs an unpublished version),
   and tests then run against a release. `tests/test_documentation_contract.py` fails if the
   imported package is not the tree.
-- The pre-commit hook refuses files outside `src/`, `tests/`, `docs/`, `.github/`,
-  `.githooks/` and the root documents. If a file genuinely belongs somewhere else, widen the
-  pattern in `.githooks/pre-commit` rather than skipping the hook.
+- The pre-commit hook refuses files outside `src/`, `tests/`, `plugins/`, `docs/`,
+  `scripts/`, `.github/`, `.githooks/` and the root documents. If a file genuinely belongs
+  somewhere else, widen the pattern in `.githooks/pre-commit` rather than skipping the hook.
 - Shared test helpers live in `tests/support.py`; a helper copied into a second test file
-  breaks twice when the layout changes.
+  breaks twice when the layout changes. A plugin's helper gets a package-specific name
+  (`ris_support.py`, not `support.py`): all plugin suites run in one pytest process, and a
+  shared module name silently imports the first one.
 - Every public class, function and method carries NumPy-style documentation;
   `tests/test_docstring_contract.py` fails for a new one that has none, and for one whose
   docstring has no `Parameters`/`Returns`/`Attributes` section. Write what this
@@ -58,10 +60,15 @@ uv publish
 
 To cut a release: bump `version` in each package's `pyproject.toml`, add a `CHANGELOG.md` entry,
 run `uv build` in each directory, then upload `dist/` and each `plugins/*/dist/`. A published
-version is immutable — fix forward with a new version. Build and upload plugins before the
-core when a plugin requires the new core version.
+version is immutable — fix forward with a new version. Build every package first, then upload
+the core before any plugin that requires it: a plugin pinned to an unpublished core cannot be
+installed.
 
 ## Agent skills
+
+### Format fixtures
+
+Real RIS, CSL YAML, Hayagriva and BibLaTeX inputs in the workspace are listed in `docs/agents/fixtures.md`.
 
 ### Issue tracker
 
