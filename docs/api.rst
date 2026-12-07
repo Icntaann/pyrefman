@@ -172,3 +172,6 @@ implementations are read together.
    * - :class:`pyrefman_cff.CffExporter`
      - ``pyrefman-cff``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``cff``
+   * - :class:`pyrefman_endnote.EndnoteImporter`
+     - ``pyrefman-endnote``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.xml``

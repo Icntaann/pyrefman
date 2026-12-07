@@ -75,6 +75,7 @@ IMPLEMENTATIONS = {
         "pyrefman_pdf.PdfImporter",
         "pyrefman_ris.RisImporter",
         "pyrefman_cff.CffImporter",
+        "pyrefman_endnote.EndnoteImporter",
     ],
     "pyrefman.ports.Exporter": [
         "pyrefman_bibtex.BibTeXExporter",

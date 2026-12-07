@@ -39,6 +39,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-cff``
      - reads and writes Citation File Format files, one entry per file
      - :class:`pyrefman_cff.CffImporter`, :class:`pyrefman_cff.CffExporter`
+   * - ``pyrefman-endnote``
+     - reads EndNote XML exports
+     - :class:`pyrefman_endnote.EndnoteImporter`
 
 The notes each package ships with
 ---------------------------------
@@ -55,3 +58,4 @@ The notes each package ships with
    plugin-ris
    plugin-hayagriva
    plugin-cff
+   plugin-endnote
