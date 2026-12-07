@@ -72,9 +72,11 @@ IMPLEMENTATIONS = {
         "pyrefman_csl.CslJsonImporter",
         "pyrefman_csl.CslYamlImporter",
         "pyrefman_hayagriva.HayagrivaImporter",
-        "pyrefman_mods.ModsImporter",
+        "pyrefman_medline.MedlineImporter",
         "pyrefman_pdf.PdfImporter",
         "pyrefman_ris.RisImporter",
+        "pyrefman_endnote.EndnoteImporter",
+        "pyrefman_mods.ModsImporter",
     ],
     "pyrefman.ports.Exporter": [
         "pyrefman_bibtex.BibTeXExporter",

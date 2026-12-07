@@ -138,6 +138,50 @@ separately, so one entry per package.
   `paper-conference` — and a generic `article` writes a `Misc` parent, so export then import
   returns the record's type too.
 
+## pyrefman-endnote 0.1.0a1 — unreleased
+
+**Added**
+
+- EndNote XML as its own distribution: `EndnoteImporter` under `pyrefman.importers`, so a
+  colleague's EndNote or Bookends export imports without a converter. One `<record>` from
+  `<xml><records>` becomes one reference.
+- `ref-type` is read by name first and by number second, so an export whose type name this
+  reader does not know still gets the nearest CSL type; a type it cannot place becomes
+  `article` with a report line.
+- Titles, authors, secondary authors, the secondary title, volume, issue, pages, year,
+  publisher, place, DOI, URL, abstract, keywords, ISBN and the label are read. Values are
+  collected recursively, so the optional `<style>` wrappers Bookends and EndNote add and
+  JabRef omits read the same way; an `<alt-title>` fills a missing `secondary-title`, and a
+  pub date is kept beside the year in `custom.refman.date` rather than dropped.
+- A record without a title is reported with its position and not created empty. Elements
+  outside the mapped set are named together in one line per file, while the export's own
+  bookkeeping stays silent.
+- Declares an `xml` root signature and insists on `<records>` inside it, so a contested
+  `.xml` file is decided by its content and a foreign `<xml>` document is reported instead
+  of importing as an empty library. Reads through `pyrefman.core.encoding.read_text`, so a
+  UTF-16 or Windows-1252 export imports; needs `pyrefman` 0.1.0a9.
+
+## pyrefman-medline 0.1.0a1 — unreleased
+
+**Added**
+
+- PubMed as its own distribution: `MedlineImporter` under `pyrefman.importers`, answering
+  `medline` for both the tagged `.nbib` export and PubMed XML. One package reads both because
+  both describe the same record; the file's content decides which parser runs, so a renamed
+  export still imports.
+- Citation fields survive: title, authors (`FAU` over `AU`; a `CollectiveName` becomes a
+  literal), journal and its abbreviation (`TA`/`MedlineTA`), volume, issue, pages, publication
+  date and abstract (repeated values become paragraphs), the DOI from `LID`/`AID` with their
+  `[doi]` marker or from `ELocationID`/`ArticleId`, and the PMID in
+  `custom.refman.identifiers`.
+- Declares a line-start `PMID- ` regex and the `PubmedArticleSet` XML root, so the importer is
+  claimed by content when another plugin also answers `.xml`. Reads through
+  `pyrefman.core.encoding.read_text`; needs `pyrefman` 0.1.0a9.
+- MeSH headings and other clinical metadata are not mapped. They are named once per file in
+  the import report rather than once per record, and a record without a title is reported
+  instead of imported as a blank reference. A malformed XML document is a report line, not a
+  raise.
+
 ## pyrefman-mods 0.1.0a1 — unreleased
 
 **Added**

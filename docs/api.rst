@@ -166,6 +166,13 @@ implementations are read together.
    * - :class:`pyrefman_hayagriva.HayagrivaExporter`
      - ``pyrefman-hayagriva``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``hayagriva``
+   * - :class:`pyrefman_endnote.EndnoteImporter`
+     - ``pyrefman-endnote``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.xml``
+   * - :class:`pyrefman_medline.MedlineImporter`
+     - ``pyrefman-medline``
+     - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.nbib`` and ``.xml``
+       (tagged MEDLINE and PubMed XML)
    * - :class:`pyrefman_mods.ModsImporter`
      - ``pyrefman-mods``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.xml``
