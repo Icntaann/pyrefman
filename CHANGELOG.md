@@ -138,6 +138,31 @@ separately, so one entry per package.
   `paper-conference` — and a generic `article` writes a `Misc` parent, so export then import
   returns the record's type too.
 
+## pyrefman-cff 0.1.0a1 — unreleased
+
+**Added**
+
+- Citation File Format as its own distribution: `CffImporter` under
+  `pyrefman.importers`, so a `CITATION.cff` imports without a converter. One document is
+  one entry: a file with a `preferred-citation` block imports that block and the report
+  says so, and a document without a title is a report line rather than an empty record.
+- Titles, messages, authors with particles, suffixes, ORCIDs and affiliations, dates
+  (`date-released` or `year`), DOI (top-level or from `identifiers`), URL,
+  `repository-code`, abstracts (literal and folded blocks), keywords, licences and versions
+  map onto CSL. `cff-version` is kept in the record's `custom.refman` slot so a re-export
+  writes it again. A key outside the mapped set is named in the report and not taken;
+  CFF types map onto CSL, an unknown one becomes `misc`.
+- Reads through `pyrefman.core.encoding.read_text`, so UTF-16 and Windows-1252 files
+  import like UTF-8; needs `pyrefman` 0.1.0a9.
+- Exports CFF too: `CffExporter` under `pyrefman.exporters`, answering `fmt="cff"`. One
+  file per record — the first at the requested path, every further record beside it as
+  `<stem>-<key>.cff`, with the requested path returned — because the format describes one
+  work. UTF-8 YAML with a `|` block for a multiline abstract, `cff-version` from the
+  record or `1.2.0`, and the `cffinit` message when the record has no note.
+- A round-trip test proves that export then import returns the title, author names with
+  their particles and identifiers, DOI, URL, repository, date, abstract, keywords, licence,
+  version and type.
+
 ## pyrefman-endnote 0.1.0a1 — unreleased
 
 **Added**

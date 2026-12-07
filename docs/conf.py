@@ -76,6 +76,7 @@ IMPLEMENTATIONS = {
         "pyrefman_medline.MedlineImporter",
         "pyrefman_pdf.PdfImporter",
         "pyrefman_ris.RisImporter",
+        "pyrefman_cff.CffImporter",
         "pyrefman_endnote.EndnoteImporter",
     ],
     "pyrefman.ports.Exporter": [
@@ -85,6 +86,7 @@ IMPLEMENTATIONS = {
         "pyrefman_csv.CsvExporter",
         "pyrefman_hayagriva.HayagrivaExporter",
         "pyrefman_ris.RisExporter",
+        "pyrefman_cff.CffExporter",
     ],
 }
 

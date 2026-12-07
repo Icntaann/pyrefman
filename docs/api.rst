@@ -107,7 +107,7 @@ Plugins
 Bundled plugins
 ---------------
 
-The eight plugins that ship from this repository, each as its own distribution. A resolver
+The eleven plugins that ship from this repository, each as its own distribution. A resolver
 answers a scheme; an importer answers a file extension; an exporter answers a format name.
 Installing one is all it takes for :class:`ReferenceManager <pyrefman.ReferenceManager>` to
 use it — see :doc:`plugins` for installation and for what each package writes about itself.
@@ -166,6 +166,12 @@ implementations are read together.
    * - :class:`pyrefman_hayagriva.HayagrivaExporter`
      - ``pyrefman-hayagriva``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``hayagriva``
+   * - :class:`pyrefman_cff.CffImporter`
+     - ``pyrefman-cff``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.cff``
+   * - :class:`pyrefman_cff.CffExporter`
+     - ``pyrefman-cff``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``cff``
    * - :class:`pyrefman_endnote.EndnoteImporter`
      - ``pyrefman-endnote``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.xml``
