@@ -149,8 +149,8 @@ def _entry(record: dict[str, list[str]], where: str) -> tuple[ImportedEntry | No
     if authors:
         fields["author"] = authors
     for tag, name in _SINGLE_FIELDS.items():
-        value = _last(record.get(tag, []))
-        if value and name not in fields:
+        value = _first(record.get(tag, [])) if tag == "J" else _last(record.get(tag, []))
+        if value:
             fields[name] = value
     keywords = [value for value in record.get("K", []) if value]
     if keywords:
@@ -187,6 +187,14 @@ def _type_of(name: str, where: str) -> tuple[str, list[str]]:
 def _last(values: list[str]) -> str:
     """The last non-empty value, which is the one a repeated tag leaves behind."""
     for value in reversed(values):
+        if value:
+            return value
+    return ""
+
+
+def _first(values: list[str]) -> str:
+    """The first non-empty value, for a tag whose repeat means an alternate form."""
+    for value in values:
         if value:
             return value
     return ""
