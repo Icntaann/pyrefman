@@ -18,6 +18,7 @@ from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.selection import Signature
 
+from .tagged import read_tagged
 from .xml import read_xml
 
 __all__ = ["EndnoteImporter"]
@@ -41,8 +42,11 @@ class EndnoteImporter:
     """
 
     name = "endnote"
-    extensions: tuple[str, ...] = (".xml",)
-    signatures: tuple[Signature, ...] = (Signature(kind="xml-root", value="xml"),)
+    extensions: tuple[str, ...] = (".xml", ".enw")
+    signatures: tuple[Signature, ...] = (
+        Signature(kind="xml-root", value="xml"),
+        Signature(kind="regex", value=r"(?m)^%0 "),
+    )
     priority = 0
 
     def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]:
@@ -69,4 +73,4 @@ class EndnoteImporter:
             return [], [f"{path.name}: empty file"]
         if text.lstrip().startswith("<"):
             return read_xml(text, path.name)
-        return [], [f"{path.name}: not EndNote XML; no reader for this text form yet"]
+        return read_tagged(text, path.name)
