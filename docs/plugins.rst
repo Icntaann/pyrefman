@@ -39,6 +39,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-endnote``
      - reads EndNote XML exports
      - :class:`pyrefman_endnote.EndnoteImporter`
+   * - ``pyrefman-medline``
+     - imports PubMed ``.nbib`` exports and PubMed XML
+     - :class:`pyrefman_medline.MedlineImporter`
 
 The notes each package ships with
 ---------------------------------
@@ -55,3 +58,4 @@ The notes each package ships with
    plugin-ris
    plugin-hayagriva
    plugin-endnote
+   plugin-medline

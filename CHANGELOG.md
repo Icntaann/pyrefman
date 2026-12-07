@@ -161,6 +161,27 @@ separately, so one entry per package.
   of importing as an empty library. Reads through `pyrefman.core.encoding.read_text`, so a
   UTF-16 or Windows-1252 export imports; needs `pyrefman` 0.1.0a9.
 
+## pyrefman-medline 0.1.0a1 — unreleased
+
+**Added**
+
+- PubMed as its own distribution: `MedlineImporter` under `pyrefman.importers`, answering
+  `medline` for both the tagged `.nbib` export and PubMed XML. One package reads both because
+  both describe the same record; the file's content decides which parser runs, so a renamed
+  export still imports.
+- Citation fields survive: title, authors (`FAU` over `AU`; a `CollectiveName` becomes a
+  literal), journal and its abbreviation (`TA`/`MedlineTA`), volume, issue, pages, publication
+  date and abstract (repeated values become paragraphs), the DOI from `LID`/`AID` with their
+  `[doi]` marker or from `ELocationID`/`ArticleId`, and the PMID in
+  `custom.refman.identifiers`.
+- Declares a line-start `PMID- ` regex and the `PubmedArticleSet` XML root, so the importer is
+  claimed by content when another plugin also answers `.xml`. Reads through
+  `pyrefman.core.encoding.read_text`; needs `pyrefman` 0.1.0a9.
+- MeSH headings and other clinical metadata are not mapped. They are named once per file in
+  the import report rather than once per record, and a record without a title is reported
+  instead of imported as a blank reference. A malformed XML document is a report line, not a
+  raise.
+
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 
 **Added**
