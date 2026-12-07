@@ -166,3 +166,6 @@ implementations are read together.
    * - :class:`pyrefman_hayagriva.HayagrivaExporter`
      - ``pyrefman-hayagriva``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``hayagriva``
+   * - :class:`pyrefman_endnote.EndnoteImporter`
+     - ``pyrefman-endnote``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.xml``
