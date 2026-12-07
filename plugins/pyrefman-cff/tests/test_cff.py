@@ -10,6 +10,27 @@ from __future__ import annotations
 from pathlib import Path
 
 from cff_support import MULTILINE, PREFERRED, REAL, VALID, manager_at, write
+from pyrefman_cff import entries_from_text
+
+
+def test_the_text_function_reads_a_document_without_a_file() -> None:
+    entries, warnings = entries_from_text(VALID)
+
+    assert warnings == []
+    assert len(entries) == 1
+    assert entries[0].type == "software"
+    assert entries[0].fields["title"] == "Test"
+    assert entries[0].fields["DOI"] == "10.0000/TEST"
+    assert entries[0].fields["issued"] == {"date-parts": [[2000, 7, 2]]}
+
+
+def test_the_text_function_reports_without_a_file_name() -> None:
+    entries, warnings = entries_from_text('cff-version: "1.2.0"\nmessage: A message\n')
+
+    assert entries == []
+    assert warnings == ["no title, no entry — CFF cannot describe a work without one"], (
+        "the caller knows the file it read, so the text function names none"
+    )
 
 
 def test_a_cff_file_imports_one_software_record_with_its_mapped_fields(tmp_path: Path) -> None:
@@ -96,6 +117,26 @@ def test_a_preferred_citation_is_the_entry_and_the_report_names_the_choice(
     assert manager.find("The software") == [], "the top-level entry is not imported beside it"
 
 
+def test_an_empty_preferred_citation_falls_back_to_the_top_level_entry(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+    body = (
+        'cff-version: "1.2.0"\n'
+        "title: Top-level work\n"
+        "authors:\n"
+        "  - family-names: Smith\n"
+        "    given-names: Jane\n"
+        "preferred-citation: {}\n"
+    )
+
+    report = manager.import_from(write(tmp_path / "CITATION.cff", body))
+
+    assert len(report.added) == 1, report.warnings
+    assert manager.find("Top-level work")[0].fields["title"] == "Top-level work"
+    assert any(
+        "preferred-citation" in warning and "empty" in warning for warning in report.warnings
+    ), report.warnings
+
+
 def test_a_key_outside_the_mapped_set_is_reported_and_not_dropped_silently(
     tmp_path: Path,
 ) -> None:
@@ -115,7 +156,8 @@ def test_an_entry_without_a_title_is_a_report_not_an_empty_record(tmp_path: Path
 
     report = manager.import_from(write(tmp_path / "CITATION.cff", body))
 
-    assert report.added == [] and report.skipped
+    assert report.added == []
+    assert report.skipped == [str(tmp_path / "CITATION.cff")]
     assert any("no title" in warning for warning in report.warnings)
 
 
@@ -124,7 +166,8 @@ def test_a_file_that_is_not_a_cff_document_is_reported_not_raised(tmp_path: Path
 
     report = manager.import_from(write(tmp_path / "CITATION.cff", "aosdoioifjosdfikbasjc\n"))
 
-    assert report.added == [] and report.skipped
+    assert report.added == []
+    assert report.skipped == [str(tmp_path / "CITATION.cff")]
     assert any("not a CFF document" in warning for warning in report.warnings)
 
 

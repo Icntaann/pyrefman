@@ -25,7 +25,9 @@ from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.model import Reference
 
-__all__ = ["CffExporter", "CffImporter"]
+from ._licenses import SPDX_LICENSES
+
+__all__ = ["CffExporter", "CffImporter", "entries_from_text"]
 
 #: The CFF version the exporter writes when the record does not remember one.
 DEFAULT_VERSION = "1.2.0"
@@ -161,49 +163,77 @@ class CffImporter:
         except OSError as error:
             return [], [f"{path.name}: unreadable file ({error})"]
 
-        try:
-            document = yaml.safe_load(text)
-        except yaml.YAMLError as error:
-            return [], [f"{path.name}: not YAML ({error})"]
-
-        if not isinstance(document, dict):
-            return [], [f"{path.name}: not a CFF document ({_shape_of(document)})"]
-
-        entry_document, notes = _entry_document(document, path.name)
-        entry, entry_notes = _read_entry(
-            entry_document, path.name, document_version=_text(document.get("cff-version"))
-        )
-        return ([entry] if entry is not None else []), [*notes, *entry_notes]
+        entries, warnings = entries_from_text(text)
+        return entries, [f"{path.name}: {warning}" for warning in warnings]
 
 
-def _entry_document(document: dict[str, Any], filename: str) -> tuple[dict[str, Any], list[str]]:
+def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
+    """Parse CFF that is already text — from a file, or from a response body.
+
+    Parameters
+    ----------
+    text : str
+        The whole document, already decoded.
+
+    Returns
+    -------
+    entries : list of ImportedEntry
+        Exactly one entry when the document names a work, none when it does not. A
+        document with a ``preferred-citation`` block is read as that block.
+    warnings : list of str
+        What was chosen, guessed or left out, without a file name: the caller knows
+        which file it read. A document without a title is a report line, because a
+        record with no title cannot be cited or filed.
+
+    Notes
+    -----
+    Nothing raises for the content. Unknown keys are named once per entry and not
+    taken, so a file from a newer CFF version still imports what this one maps.
+    """
+    try:
+        document = yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        return [], [f"not YAML ({error})"]
+
+    if not isinstance(document, dict):
+        return [], [f"not a CFF document ({_shape_of(document)})"]
+
+    entry_document, notes = _entry_document(document)
+    entry, entry_notes = _read_entry(
+        entry_document, document_version=_text(document.get("cff-version"))
+    )
+    return ([entry] if entry is not None else []), [*notes, *entry_notes]
+
+
+def _entry_document(document: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     """The mapping that describes the work: the preferred citation, else the document.
 
     CFF lets a software entry name the paper it wants cited through
     ``preferred-citation``. That block is the work a reader wants, so it becomes the
     entry and the choice is reported; the top-level software metadata is then left
-    behind, which the report says by naming the block.
+    behind, which the report says by naming the block. An empty block carries no title or
+    authors and is therefore treated like a missing one: the top-level entry is used.
     """
     preferred = document.get("preferred-citation")
     if isinstance(preferred, dict):
-        return preferred, [f"{filename}: preferred-citation used"]
+        if preferred:
+            return preferred, ["preferred-citation used"]
+        return document, ["preferred-citation is empty; the top-level entry was used"]
     if preferred is not None:
-        return document, [
-            f"{filename}: preferred-citation is not a mapping; the top-level entry was used"
-        ]
+        return document, ["preferred-citation is not a mapping; the top-level entry was used"]
     return document, []
 
 
 def _read_entry(
-    item: dict[str, Any], filename: str, document_version: str | None = None
+    item: dict[str, Any], document_version: str | None = None
 ) -> tuple[ImportedEntry | None, list[str]]:
     """One CFF entry as an imported record, with what could not be carried."""
     notes: list[str] = []
     title = _text(item.get("title"))
     if not title:
-        return None, [f"{filename}: no title, no entry — CFF cannot describe a work without one"]
+        return None, ["no title, no entry — CFF cannot describe a work without one"]
 
-    entry_type = _type_of(item.get("type"), filename, notes)
+    entry_type = _type_of(item.get("type"), notes)
     fields: dict[str, Any] = {"title": title}
     for name, csl_name in _FIELDS.items():
         value = _text(item.get(name))
@@ -224,25 +254,25 @@ def _read_entry(
             fields["repository"] = repository
             break
 
-    doi = _doi_of(item, filename, notes)
+    doi = _doi_of(item, notes)
     if doi:
         fields["DOI"] = doi
 
-    names = _names_of(item.get("authors"), filename, notes)
+    names = _names_of(item.get("authors"), notes)
     if names:
         fields["author"] = names
 
-    keywords = _keywords_of(item.get("keywords"), filename, notes)
+    keywords = _keywords_of(item.get("keywords"), notes)
     if keywords:
         fields["keyword"] = keywords
 
-    issued = _issued_of(item, filename, notes)
+    issued = _issued_of(item, notes)
     if issued is not None:
         fields["issued"] = issued
 
     unknown = sorted(set(item) - _KNOWN)
     if unknown:
-        notes.append(f"{filename}: unknown key(s) not imported: {', '.join(unknown)}")
+        notes.append(f"unknown key(s) not imported: {', '.join(unknown)}")
 
     version = _text(item.get("cff-version")) or document_version
     custom = {"cff-version": version} if version else {}
@@ -250,19 +280,19 @@ def _read_entry(
     return entry, notes
 
 
-def _type_of(value: Any, filename: str, notes: list[str]) -> str:
+def _type_of(value: Any, notes: list[str]) -> str:
     """The CSL type for a CFF ``type``, defaulting to ``software`` as CFF does."""
     name = _text(value)
     if name is None:
         return "software"
     csl_type = _TYPES.get(name.lower())
     if csl_type is None:
-        notes.append(f"{filename}: unknown type {name!r}, imported as misc")
+        notes.append(f"unknown type {name!r}, imported as misc")
         return "misc"
     return csl_type
 
 
-def _doi_of(item: dict[str, Any], filename: str, notes: list[str]) -> str | None:
+def _doi_of(item: dict[str, Any], notes: list[str]) -> str | None:
     """The DOI from the top-level key or from an ``identifiers`` entry."""
     doi = _text(item.get("doi"))
     if doi:
@@ -271,7 +301,7 @@ def _doi_of(item: dict[str, Any], filename: str, notes: list[str]) -> str | None
     if identifiers is None:
         return None
     if not isinstance(identifiers, list):
-        notes.append(f"{filename}: identifiers is not a list, left out")
+        notes.append("identifiers is not a list, left out")
         return None
     other: list[str] = []
     found: str | None = None
@@ -287,13 +317,11 @@ def _doi_of(item: dict[str, Any], filename: str, notes: list[str]) -> str | None
         elif kind.lower() != "doi":
             other.append(kind)
     if other:
-        notes.append(
-            f"{filename}: identifier type(s) not imported: {', '.join(sorted(set(other)))}"
-        )
+        notes.append(f"identifier type(s) not imported: {', '.join(sorted(set(other)))}")
     return found
 
 
-def _names_of(value: Any, filename: str, notes: list[str]) -> list[dict[str, str]]:
+def _names_of(value: Any, notes: list[str]) -> list[dict[str, str]]:
     """CFF author objects as CSL name objects.
 
     ``name-particle`` and ``name-suffix`` keep their own CSL slots (``non-dropping-particle``
@@ -326,28 +354,26 @@ def _names_of(value: Any, filename: str, notes: list[str]) -> list[dict[str, str
         if name.get("family") or name.get("literal"):
             names.append(name)
         elif name:
-            notes.append(f"{filename}: author without a family name or literal left out")
+            notes.append("author without a family name or literal left out")
     if unknown:
-        notes.append(
-            f"{filename}: unknown author key(s) not imported: {', '.join(sorted(set(unknown)))}"
-        )
+        notes.append(f"unknown author key(s) not imported: {', '.join(sorted(set(unknown)))}")
     return names
 
 
-def _keywords_of(value: Any, filename: str, notes: list[str]) -> str:
+def _keywords_of(value: Any, notes: list[str]) -> str:
     """CFF's keyword list as the comma-separated ``keyword`` field CSL uses."""
     if value is None:
         return ""
     if isinstance(value, str):
         return value.strip()
     if not isinstance(value, list):
-        notes.append(f"{filename}: keywords is not a list, left out")
+        notes.append("keywords is not a list, left out")
         return ""
     words = [_text(item) for item in value]
     return ", ".join(word for word in words if word)
 
 
-def _issued_of(item: dict[str, Any], filename: str, notes: list[str]) -> dict[str, Any] | None:
+def _issued_of(item: dict[str, Any], notes: list[str]) -> dict[str, Any] | None:
     """``date-released`` (more precise) or ``year`` as CSL ``date-parts``."""
     for name in ("date-released", "year"):
         value = item.get(name)
@@ -356,7 +382,7 @@ def _issued_of(item: dict[str, Any], filename: str, notes: list[str]) -> dict[st
         parts = _date_parts(value)
         if parts is not None:
             return {"date-parts": [parts]}
-        notes.append(f"{filename}: {name} is not a date, left out")
+        notes.append(f"{name} is not a date, left out")
     return None
 
 
@@ -486,8 +512,20 @@ def _write_document(reference: Reference, path: Path) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+#: The only ``type`` values CFF 1.2 accepts at the top level of a document.
+_ROOT_TYPES = frozenset({"dataset", "software"})
+
+
 def _document_of(reference: Reference) -> dict[str, Any]:
-    """One reference as the top-level mapping a CFF file holds."""
+    """One reference as the top-level mapping a CFF file holds.
+
+    CFF 1.2 allows only ``software`` and ``dataset`` at the root. A record of another
+    type therefore travels as the ``preferred-citation`` of a software envelope, which
+    is the one shape the schema has for a book, report or article. A record without the
+    title and authors that block requires cannot be wrapped; its fields stay at the root
+    so the file still carries what the record says, even though it is then incomplete.
+    """
+    cff_type = _CSL_TYPES.get(reference.type, "misc")
     document: dict[str, Any] = {
         "cff-version": _version_of(reference),
         "message": _field_text(reference, "note") or DEFAULT_MESSAGE,
@@ -495,12 +533,25 @@ def _document_of(reference: Reference) -> dict[str, Any]:
     title = _field_text(reference, "title")
     if title:
         document["title"] = title
-    document["type"] = _CSL_TYPES.get(reference.type, "misc")
+    document["type"] = cff_type if cff_type in _ROOT_TYPES else "software"
 
     authors = _export_names(reference.fields.get("author"))
     if authors:
         document["authors"] = authors
 
+    if cff_type in _ROOT_TYPES:
+        _add_entry_fields(document, reference)
+    elif title and authors:
+        citation: dict[str, Any] = {"type": cff_type, "title": title, "authors": authors}
+        _add_entry_fields(citation, reference)
+        document["preferred-citation"] = citation
+    else:
+        _add_entry_fields(document, reference)
+    return document
+
+
+def _add_entry_fields(document: dict[str, Any], reference: Reference) -> None:
+    """Add the fields a root document and a preferred citation both may carry."""
     released = _released_of(reference)
     if released:
         document["date-released"] = released
@@ -519,11 +570,13 @@ def _document_of(reference: Reference) -> dict[str, Any]:
     keywords = _export_keywords(reference)
     if keywords:
         document["keywords"] = keywords
-    for name in ("license", "version"):
-        value = _field_text(reference, name)
-        if value:
-            document[name] = value
-    return document
+
+    license_identifier = _field_text(reference, "license")
+    if license_identifier in SPDX_LICENSES:
+        document["license"] = license_identifier
+    version = _field_text(reference, "version")
+    if version:
+        document["version"] = version
 
 
 def _version_of(reference: Reference) -> str:
@@ -574,23 +627,27 @@ def _export_keywords(reference: Reference) -> list[str]:
 
 
 def _released_of(reference: Reference) -> str:
-    """``issued`` as an ISO date at the precision the record has."""
+    """``issued`` as an ISO date when the record has a full one, empty otherwise.
+
+    CFF 1.2 requires ``YYYY-MM-DD``. A year or a month alone would need a month and a day
+    invented, which a citation would then show as the real release date, so a partial date
+    is left out instead.
+    """
     issued = reference.fields.get("issued")
     if not isinstance(issued, dict):
         return ""
     parts = issued.get("date-parts")
     if not isinstance(parts, list) or not parts or not isinstance(parts[0], list):
         return ""
-    values = [
-        part
-        for part in parts[0][:3]
-        if isinstance(part, int) and not isinstance(part, bool) and part
-    ]
-    if not values:
+    values = parts[0][:3]
+    if len(values) != 3 or any(
+        not isinstance(value, int) or isinstance(value, bool) for value in values
+    ):
         return ""
-    return "-".join(
-        f"{value:04d}" if position == 0 else f"{value:02d}" for position, value in enumerate(values)
-    )
+    try:
+        return datetime.date(*values).isoformat()
+    except ValueError:
+        return ""
 
 
 def _field_text(reference: Reference, name: str) -> str:

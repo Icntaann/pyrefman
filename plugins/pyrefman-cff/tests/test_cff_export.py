@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import yaml
 from cff_support import VALID, manager_at, write
 
@@ -65,6 +66,118 @@ def test_one_reference_is_one_file_holding_one_entry(tmp_path: Path) -> None:
     assert document["keywords"] == ["widgets", "tools"]
     assert document["license"] == "MIT"
     assert document["version"] == "2.1"
+
+
+@pytest.mark.parametrize("date_parts", [[2020], [2020, 5]])
+def test_a_date_without_a_day_is_left_out_rather_than_invented(
+    tmp_path: Path, date_parts: list[int]
+) -> None:
+    manager = manager_at(tmp_path / "library")
+    manager.add(
+        {"title": "Partial date", "issued": {"date-parts": [date_parts]}},
+        type="software",
+        key="partial",
+    )
+
+    written = manager.export_to(tmp_path / "CITATION.cff", fmt="cff")
+
+    document = yaml.safe_load(written.read_text(encoding="utf-8"))
+    assert "date-released" not in document, (
+        "CFF wants YYYY-MM-DD; a year or a month would need an invented day"
+    )
+
+
+def test_a_book_is_written_as_a_software_file_whose_preferred_citation_is_the_book(
+    tmp_path: Path,
+) -> None:
+    manager = manager_at(tmp_path / "library")
+    manager.add(
+        {
+            "title": "Widgets in Practice",
+            "author": [{"family": "Smith", "given": "Jane"}],
+            "issued": {"date-parts": [[2020, 5, 1]]},
+            "DOI": "10.1234/book",
+        },
+        type="book",
+        key="book",
+    )
+
+    written = manager.export_to(tmp_path / "CITATION.cff", fmt="cff")
+
+    document = yaml.safe_load(written.read_text(encoding="utf-8"))
+    assert document["type"] == "software", "CFF 1.2 allows only software or dataset at the root"
+    assert document["title"] == "Widgets in Practice"
+    assert document["authors"] == [{"family-names": "Smith", "given-names": "Jane"}]
+    citation = document["preferred-citation"]
+    assert citation["type"] == "book"
+    assert citation["title"] == "Widgets in Practice"
+    assert citation["authors"] == [{"family-names": "Smith", "given-names": "Jane"}]
+    assert citation["date-released"] == "2020-05-01"
+    assert citation["identifiers"] == [{"type": "doi", "value": "10.1234/book"}]
+
+
+def test_a_book_imports_back_as_a_book_from_its_software_envelope(tmp_path: Path) -> None:
+    first = manager_at(tmp_path / "first")
+    first.add(
+        {
+            "title": "Widgets in Practice",
+            "author": [{"family": "Smith", "given": "Jane"}],
+            "DOI": "10.1234/book",
+        },
+        type="book",
+        key="book",
+    )
+    written = first.export_to(tmp_path / "CITATION.cff", fmt="cff")
+
+    second = manager_at(tmp_path / "second")
+    report = second.import_from(written)
+
+    assert len(report.added) == 1, report.warnings
+    imported = second.find("Widgets in Practice")[0]
+    assert imported.type == "book"
+    assert imported.fields["DOI"] == "10.1234/book"
+
+
+def test_a_license_that_is_not_a_single_spdx_identifier_is_left_out(
+    tmp_path: Path,
+) -> None:
+    manager = manager_at(tmp_path / "library")
+    manager.add(
+        {"title": "Widget", "license": "All rights reserved"}, type="software", key="widget"
+    )
+
+    written = manager.export_to(tmp_path / "CITATION.cff", fmt="cff")
+
+    document = yaml.safe_load(written.read_text(encoding="utf-8"))
+    assert "license" not in document, "CFF 1.2 accepts only an SPDX identifier here"
+
+
+@pytest.mark.parametrize("license_text", ["MIT OR Apache-2.0", "mit"])
+def test_a_license_expression_or_wrong_case_is_not_written_as_an_spdx_identifier(
+    tmp_path: Path, license_text: str
+) -> None:
+    manager = manager_at(tmp_path / "library")
+    manager.add({"title": "Widget", "license": license_text}, type="software", key="widget")
+
+    written = manager.export_to(tmp_path / "CITATION.cff", fmt="cff")
+
+    document = yaml.safe_load(written.read_text(encoding="utf-8"))
+    assert "license" not in document
+
+
+def test_a_dataset_keeps_the_dataset_root_type(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+    manager.add(
+        {"title": "Widget measurements", "author": [{"literal": "Widget Lab"}]},
+        type="dataset",
+        key="measurements",
+    )
+
+    written = manager.export_to(tmp_path / "CITATION.cff", fmt="cff")
+
+    document = yaml.safe_load(written.read_text(encoding="utf-8"))
+    assert document["type"] == "dataset"
+    assert "preferred-citation" not in document
 
 
 def test_an_exported_file_imports_back_to_the_same_record(tmp_path: Path) -> None:
@@ -141,5 +254,5 @@ def test_an_empty_library_still_leaves_the_requested_path(tmp_path: Path) -> Non
 
     written = manager.export_to(tmp_path / "CITATION.cff", fmt="cff")
 
-    assert written.exists()
+    assert written == tmp_path / "CITATION.cff"
     assert written.read_text(encoding="utf-8") == ""
