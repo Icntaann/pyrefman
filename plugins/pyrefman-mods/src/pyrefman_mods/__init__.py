@@ -559,10 +559,8 @@ def _read_record(
     if editors:
         fields["editor"] = editors
 
-    if not fields and not genres and not resource:
-        return None, "empty record; skipped"
     if not title:
-        return None, "no title; skipped"
+        return None, "no title; skipped" if len(record) else "empty record; skipped"
     return ImportedEntry(key="", type=_type_of(genres, resource, host_genre), fields=fields), ""
 
 
