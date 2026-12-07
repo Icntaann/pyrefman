@@ -7,6 +7,12 @@ The words we use when talking about `pyrefman`. Language only, no implementation
 A single bibliographic work — a paper, a book, a software entry. Not to be confused with
 the *file* it lives in, or with an *entry* in an index.
 
+## Tagged record
+
+One block of tag lines in a tagged-text export, before it becomes a Reference. The readers
+say "record 2: no title" about this block; it is not a Record, which is the durable form on
+disk.
+
 ## Record
 
 The durable form of a Reference on disk: a `refman.csl.yaml` plus the files that belong to

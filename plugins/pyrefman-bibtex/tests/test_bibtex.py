@@ -122,7 +122,7 @@ def test_importing_the_same_file_twice_adds_nothing(tmp_path: Path) -> None:
 
 def test_an_unknown_extension_is_refused(tmp_path: Path) -> None:
     manager = ReferenceManager(tmp_path / "library")
-    stray = tmp_path / "notes.txt"
+    stray = tmp_path / "notes.dat"
     stray.write_text("hello", encoding="utf-8")
 
     try:

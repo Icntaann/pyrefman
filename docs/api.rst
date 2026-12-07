@@ -107,7 +107,7 @@ Plugins
 Bundled plugins
 ---------------
 
-The thirteen plugins that ship from this repository, each as its own distribution. A resolver
+The fourteen plugins that ship from this repository, each as its own distribution. A resolver
 answers a scheme; an importer answers a file extension; an exporter answers a format name.
 Installing one is all it takes for :class:`ReferenceManager <pyrefman.ReferenceManager>` to
 use it — see :doc:`plugins` for installation and for what each package writes about itself.
@@ -192,3 +192,15 @@ implementations are read together.
    * - :class:`pyrefman_mods.ModsExporter`
      - ``pyrefman-mods``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``mods``
+   * - :class:`pyrefman_tagged.IsiImporter`
+     - ``pyrefman-tagged``
+     - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.txt`` and ``.isi``
+   * - :class:`pyrefman_tagged.RefworksImporter`
+     - ``pyrefman-tagged``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.txt``
+   * - :class:`pyrefman_tagged.ReferImporter`
+     - ``pyrefman-tagged``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.txt``
+   * - :class:`pyrefman_tagged.OvidImporter`
+     - ``pyrefman-tagged``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.txt``

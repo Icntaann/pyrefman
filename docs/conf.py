@@ -79,6 +79,10 @@ IMPLEMENTATIONS = {
         "pyrefman_mods.ModsImporter",
         "pyrefman_pdf.PdfImporter",
         "pyrefman_ris.RisImporter",
+        "pyrefman_tagged.IsiImporter",
+        "pyrefman_tagged.OvidImporter",
+        "pyrefman_tagged.ReferImporter",
+        "pyrefman_tagged.RefworksImporter",
     ],
     "pyrefman.ports.Exporter": [
         "pyrefman_bibtex.BibTeXExporter",

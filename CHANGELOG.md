@@ -328,6 +328,48 @@ separately, so one entry per package.
   `relatedItem type="host"` and reads back as the same container title, volume, issue and
   page; a citation key is not written, because the importer has no mapped element for it.
 
+## pyrefman-tagged 0.1.0a1 — unreleased
+
+**Added**
+
+- Tagged plain-text formats as one distribution: `IsiImporter` under `pyrefman.importers`,
+  answering `isi` for ISI / Web of Science, INSPEC and MEDLINE-branded exports. The package
+  carries a shared parser for the shape all four roadmap dialects share — tag lines, a
+  record header, continuation lines and a blank line or end tag between records — and the
+  ISI dialect as a table, so RefWorks, Refer and Ovid become tables rather than parsers.
+- Citation fields survive: the item type from `PT`/`TY`/`DT`, authors (`AU`, one name per
+  tag line or semicolon, with `Family, Given` and `Given Family` both read), title, source
+  (`SO`/`JA`, with `JI`/`J9` as the short form), year and finer date (`PY`/`PD`), volume,
+  issue, the page range (`PS`/`AR` over `BP`/`EP`), DOI (`DI`/`DO`, or a DOI inside `ID`),
+  the WoS identifier (`UT`) in `custom.refman.identifiers`, abstract, keywords, language,
+  ISSN and publisher.
+- Declares the `FN ISI Export Format` banner as a literal prefix beside a line-start `PT`
+  tag (not MEDLINE's `PT  -` spelling), so a `.txt` file is claimed by its content among
+  several text importers. Reads through `pyrefman.core.encoding.read_text`, so UTF-16 and
+  Windows-1252 exports import too; needs `pyrefman` 0.1.0a9.
+- Refer / BibIX imports through the same package under the entry point named `refer`:
+  authors, title, journal (`%J`/`%B`), date, volume, issue, pages, DOI, URL, keywords and
+  abstract, with `%0` names mapped onto CSL types and an unknown name reported as it falls
+  back to `article`. The literal `%0 ` prefix outranks EndNote's line-start `%0` regex, so
+  a Refer file reaches this importer while an EndNote `.enw` still reaches `endnote`.
+- `entries_from_text(text)` parses a document already in memory and returns what
+  `load(path)` returns without the file name in its warnings (ADR-0007).
+- `RefworksImporter` under `pyrefman.importers`, answering `refworks` for RefWorks Tagged
+  exports. `RT` types map onto CSL (a value the table does not know imports as `article`
+  with a report line), `A1` is the author and `A2` the editor, and title, journal, year,
+  volume, issue, start and other page, DOI, URL, abstract and keywords land in their CSL
+  fields. A line-anchored `RT` signature lets a `.txt` file shared with ISI reach its own
+  importer in either registration order.
+- A tag outside the dialect table is named once per file, not once per record. A record
+  without a title is reported and skipped; an empty file, an unreadable file and a document
+  with no records are report lines, never exceptions.
+- `OvidImporter` under `pyrefman.importers`, answering `ovid` for Ovid's tagged `.txt`
+  export: the `<n>` record header, a field name with an indented value, and the accession
+  number, author, title, source, year, volume, issue, pages and DOI. `Source` is split into
+  journal, volume, issue, pages and year; the bracketed type suffix is stripped from the
+  title and affiliation markers from authors. It declares a `<n>`-header-plus-`Title`
+  signature, so the same `.txt` suffix is decided by content in either installation order.
+
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 
 **Added**
