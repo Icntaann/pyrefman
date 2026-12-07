@@ -9,21 +9,17 @@ line 54. The importer is registered under ``refworks`` and claims ``.txt``; its 
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
-from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.selection import Signature
 
-from .dialect import Dialect
-from .parser import read_tagged
+from .dialect import TWO_CHARACTER_TAG_LINE, Dialect
+from .parser import load_tagged, read_tagged
 
 __all__ = ["REFWORKS", "RefworksImporter", "entries_from_text"]
 
-#: A RefWorks tag line: two upper-case characters, one space, then the value. A tag may
-#: stand alone, and a line that does not start with a tag is not part of a record.
-_REFWORKS_TAG_LINE = re.compile(r"^([A-Z][A-Z0-9])(?:[ \t](.*))?$")
+#: RefWorks uses the two-character tag line the package shares with ISI.
 
 #: RefWorks ``RT`` values onto CSL item types, read from ``exportTypeMap`` and
 #: ``importTypeMap``. The lower-cased keys are what the parser matches after folding case
@@ -73,7 +69,7 @@ _REFWORKS_TYPES = {
 #: ``A2`` is the secondary author, which is the editor in CSL.
 REFWORKS = Dialect(
     name="refworks",
-    tag_line=_REFWORKS_TAG_LINE,
+    tag_line=TWO_CHARACTER_TAG_LINE,
     fields={
         "T1": "title",
         "JF": "container-title",
@@ -183,14 +179,7 @@ class RefworksImporter:
             imported as ``article``; tags outside the dialect table are named once for the
             file.
         """
-        try:
-            text = read_text(path)
-        except OSError as error:
-            return [], [f"{path.name}: unreadable file ({error})"]
-        if not text.strip():
-            return [], [f"{path.name}: empty file"]
-        entries, warnings = entries_from_text(text)
-        return entries, [f"{path.name}: {warning}" for warning in warnings]
+        return load_tagged(path, entries_from_text)
 
 
 def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:

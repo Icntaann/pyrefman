@@ -12,6 +12,9 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+#: How one author value splits into names when a dialect does not say otherwise.
+_AUTHOR_SEPARATOR = re.compile(r"\s*;\s*")
+
 
 @dataclass(frozen=True, kw_only=True)
 class Dialect:
@@ -28,6 +31,9 @@ class Dialect:
         Tag onto the CSL field it fills. A field is joined from its continuation lines.
     title_tag : str
         The tag whose absence means the record cannot become a reference.
+    title_fallback_tags : tuple of str
+        Further tags that can carry the title when ``title_tag`` is empty, tried in order.
+        Ovid writes a chapter's title under ``Chapter Title`` and leaves ``Title`` out.
     record_start : str or None
         Tag that opens a record, such as ``"PT"``. ``None`` means a blank line opens it.
     record_end : str or None
@@ -45,6 +51,9 @@ class Dialect:
         ``default_type``.
     author_tags : tuple of str
         Tags whose values are author names, one name per line or semicolon.
+    author_separator : re.Pattern of str
+        Splits one author value into several names. Semicolons by default; a dialect whose
+        export also separates names by two spaces can say so.
     editor_tags : tuple of str
         Tags whose values are editor names. They fill CSL ``editor`` instead of
         ``author``, so a dialect with a separate secondary-author tag does not turn an
@@ -70,6 +79,7 @@ class Dialect:
     tag_line: re.Pattern[str]
     fields: Mapping[str, str]
     title_tag: str = "TI"
+    title_fallback_tags: tuple[str, ...] = ()
     record_start: str | None = None
     record_end: str | None = None
     blank_line_ends: bool = False
@@ -78,6 +88,7 @@ class Dialect:
     default_type: str = "article"
     report_unknown_types: bool = False
     author_tags: tuple[str, ...] = ("AU",)
+    author_separator: re.Pattern[str] = _AUTHOR_SEPARATOR
     editor_tags: tuple[str, ...] = ()
     keyword_tags: tuple[str, ...] = ()
     date_tags: tuple[str, ...] = ("PY",)
@@ -90,9 +101,10 @@ class Dialect:
     structural_tags: frozenset[str] = frozenset()
 
 
-#: An ISI tag line: two upper-case characters, one space, then the value. A tag may stand
-#: alone (``ER``), and a continuation line starts with whitespace instead of a tag.
-_ISI_TAG_LINE = re.compile(r"^([A-Z][A-Z0-9])(?:[ \t](.*))?$")
+#: A tagged line shared by ISI and RefWorks: two upper-case characters, one space, then
+#: the value. A tag may stand alone (``ER``), and a continuation line starts with
+#: whitespace instead of a tag.
+TWO_CHARACTER_TAG_LINE = re.compile(r"^([A-Z][A-Z0-9])(?:[ \t](.*))?$")
 
 #: ISI's publication, document and type values onto CSL item types. The three tags overlap,
 #: so the parser tries them in the dialect's ``type_tags`` order and takes the first it knows.
@@ -180,7 +192,7 @@ _REFER_TYPES = {
 #: ISI / Web of Science and its INSPEC and MEDLINE-branded exports.
 ISI = Dialect(
     name="isi",
-    tag_line=_ISI_TAG_LINE,
+    tag_line=TWO_CHARACTER_TAG_LINE,
     fields={
         "TI": "title",
         "SO": "container-title",
@@ -211,55 +223,7 @@ ISI = Dialect(
     doi_tags=("DI", "DO"),
     doi_search_tags=("ID",),
     identifiers={"UT": "wos"},
-    structural_tags=frozenset(
-        {
-            "FN",
-            "VR",
-            "EF",
-            "ER",
-            "PT",
-            "TY",
-            "DT",
-            "AU",
-            "TI",
-            "SO",
-            "JA",
-            "JI",
-            "J9",
-            "VL",
-            "IS",
-            "BP",
-            "EP",
-            "PS",
-            "BR",
-            "SP",
-            "AR",
-            "PY",
-            "PD",
-            "DI",
-            "DO",
-            "UT",
-            "AB",
-            "KW",
-            "DE",
-            "ID",
-            "LA",
-            "SN",
-            "PU",
-            "PI",
-            "C1",
-            "RP",
-            "EM",
-            "CR",
-            "NR",
-            "TC",
-            "PG",
-            "SC",
-            "GA",
-            "PV",
-            "CO",
-        }
-    ),
+    structural_tags=frozenset({"FN", "VR", "EF"}),
 )
 
 

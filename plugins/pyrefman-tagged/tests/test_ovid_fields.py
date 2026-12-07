@@ -10,15 +10,16 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from ovid_support import manager_at, write
+from pyrefman_tagged import OvidImporter
 from pyrefman_tagged.ovid import OVID
+from tagged_support import manager_with, write
 
 from pyrefman import ReferenceManager
 
 
 def import_one(tmp_path: Path, body: str) -> ReferenceManager:
     """A library that imported one Ovid document made of the given field lines."""
-    manager = manager_at(tmp_path / "library")
+    manager = manager_with(tmp_path / "library", OvidImporter())
     manager.import_from(write(tmp_path / "one.txt", body))
     return manager
 

@@ -10,9 +10,7 @@ from pathlib import Path
 
 from pyrefman_tagged import RefworksImporter
 from pyrefman_tagged.refworks import entries_from_text
-from tagged_support import manager_with, write
-
-from pyrefman import ReferenceManager
+from tagged_support import refworks_manager_at, write
 
 UNKNOWN_TAG = """\
 RT Journal Article
@@ -34,13 +32,8 @@ T1 The record that survives
 """
 
 
-def manager_at(root: Path) -> ReferenceManager:
-    """A manager with the RefWorks importer registered."""
-    return manager_with(root, RefworksImporter())
-
-
 def test_an_unknown_tag_is_named_once_per_file_not_once_per_record(tmp_path: Path) -> None:
-    manager = manager_at(tmp_path / "library")
+    manager = refworks_manager_at(tmp_path / "library")
 
     report = manager.import_from(write(tmp_path / "export.txt", UNKNOWN_TAG))
 
@@ -49,7 +42,7 @@ def test_an_unknown_tag_is_named_once_per_file_not_once_per_record(tmp_path: Pat
 
 
 def test_a_record_without_a_title_is_reported_and_not_imported(tmp_path: Path) -> None:
-    manager = manager_at(tmp_path / "library")
+    manager = refworks_manager_at(tmp_path / "library")
 
     report = manager.import_from(write(tmp_path / "export.txt", NO_TITLE))
 
@@ -63,7 +56,7 @@ def test_a_record_without_a_title_is_reported_and_not_imported(tmp_path: Path) -
 def test_a_document_with_no_records_is_reported_not_read_as_an_empty_library(
     tmp_path: Path,
 ) -> None:
-    manager = manager_at(tmp_path / "library")
+    manager = refworks_manager_at(tmp_path / "library")
 
     report = manager.import_from(
         write(tmp_path / "export.txt", "Refworks Export Tagged Format\n\nRT=Reference Type\n")
@@ -74,7 +67,7 @@ def test_a_document_with_no_records_is_reported_not_read_as_an_empty_library(
 
 
 def test_an_empty_file_is_reported_rather_than_raised(tmp_path: Path) -> None:
-    manager = manager_at(tmp_path / "library")
+    manager = refworks_manager_at(tmp_path / "library")
 
     report = manager.import_from(write(tmp_path / "export.txt", ""))
 

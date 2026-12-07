@@ -46,7 +46,7 @@ def test_a_real_wos_export_imports_every_record(tmp_path: Path) -> None:
 
     report = manager.import_from(write(tmp_path / "export.txt", WOS))
 
-    assert report.added, report.warnings
+    assert len(report.added) == 2, report.warnings
     assert [reference.title for reference in manager.find("")] == [
         "Optical and photoelectric spectroscopy of photorefractive Sn2P2S6 crystals",
         "Optical waveguides in Sn2P2S6 by low fluence MeV He+ ion implantation",

@@ -20,13 +20,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.selection import Signature
 
 from .dialect import ISI
 from .ovid import OvidImporter
-from .parser import read_tagged
+from .parser import load_tagged, read_tagged
 from .refer import ReferImporter
 from .refworks import RefworksImporter
 
@@ -77,14 +76,7 @@ class IsiImporter:
             title is named and not imported; tags outside the dialect table are named once
             for the file.
         """
-        try:
-            text = read_text(path)
-        except OSError as error:
-            return [], [f"{path.name}: unreadable file ({error})"]
-        if not text.strip():
-            return [], [f"{path.name}: empty file"]
-        entries, warnings = entries_from_text(text)
-        return entries, [f"{path.name}: {warning}" for warning in warnings]
+        return load_tagged(path, entries_from_text)
 
 
 def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:

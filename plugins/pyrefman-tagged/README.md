@@ -87,7 +87,7 @@ The ISI importer claims `.txt` and `.isi` and declares two signatures — the li
 `.txt` with a line-start `RT` tag. The Refer importer claims `.txt` and declares the
 literal `%0 ` type line before a line-start percent tag, so its prefix outranks EndNote's
 `%0` regex. The Ovid importer claims `.txt` and declares a `<n>` record header followed by
-a `Title` field. A text file is therefore claimed by its content rather than by
+a field-name line. A text file is therefore claimed by its content rather than by
 installation order; `fmt="isi"`, `fmt="refworks"`, `fmt="refer"` or `fmt="ovid"`
 selects one explicitly when the suffix lies or two dialects are plausible.
 

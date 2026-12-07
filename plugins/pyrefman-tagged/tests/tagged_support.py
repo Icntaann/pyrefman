@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pyrefman_tagged import IsiImporter, ReferImporter
+from pyrefman_tagged import IsiImporter, ReferImporter, RefworksImporter
 
 from pyrefman import ReferenceManager
 from pyrefman.plugins import Registry
@@ -25,12 +25,15 @@ def manager_at(root: Path) -> ReferenceManager:
 
 def refer_manager_at(root: Path) -> ReferenceManager:
     """A manager with the Refer importer registered."""
-    registry = Registry()
-    registry.register("importers", ReferImporter())
-    return ReferenceManager(root, registry=registry)
+    return manager_with(root, ReferImporter())
 
 
-def write(path: Path, body: str) -> Path:
-    """Write text to a path and return it, for chaining into ``import_from``."""
-    path.write_text(body, encoding="utf-8")
+def refworks_manager_at(root: Path) -> ReferenceManager:
+    """A manager with the RefWorks importer registered."""
+    return manager_with(root, RefworksImporter())
+
+
+def write(path: Path, body: str, encoding: str = "utf-8") -> Path:
+    """Write text to a path in one encoding and return it, for chaining."""
+    path.write_bytes(body.encode(encoding))
     return path

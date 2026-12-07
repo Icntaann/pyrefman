@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ovid_support import manager_at, write
+from pyrefman_tagged import OvidImporter
+from tagged_support import manager_with, write
 
 ONE_RECORD = """\
 <1>
@@ -16,7 +17,7 @@ Source
 
 
 def test_a_utf16_file_imports(tmp_path: Path) -> None:
-    manager = manager_at(tmp_path / "library")
+    manager = manager_with(tmp_path / "library", OvidImporter())
 
     manager.import_from(write(tmp_path / "in.txt", ONE_RECORD, "utf-16"))
 
@@ -24,7 +25,7 @@ def test_a_utf16_file_imports(tmp_path: Path) -> None:
 
 
 def test_a_windows1252_file_imports(tmp_path: Path) -> None:
-    manager = manager_at(tmp_path / "library")
+    manager = manager_with(tmp_path / "library", OvidImporter())
 
     manager.import_from(write(tmp_path / "in.txt", ONE_RECORD, "cp1252"))
 
@@ -32,7 +33,7 @@ def test_a_windows1252_file_imports(tmp_path: Path) -> None:
 
 
 def test_a_record_without_a_title_is_a_report_line(tmp_path: Path) -> None:
-    manager = manager_at(tmp_path / "library")
+    manager = manager_with(tmp_path / "library", OvidImporter())
     body = "<1>\nAuthor\n  Doe, Jane\n\n<2>\nTitle\n  Kept\n"
 
     report = manager.import_from(write(tmp_path / "in.txt", body))
@@ -42,7 +43,7 @@ def test_a_record_without_a_title_is_a_report_line(tmp_path: Path) -> None:
 
 
 def test_an_unknown_field_is_named_once_per_file(tmp_path: Path) -> None:
-    manager = manager_at(tmp_path / "library")
+    manager = manager_with(tmp_path / "library", OvidImporter())
     body = "<1>\nTitle\n  One\nMystery\n  x\n\n<2>\nTitle\n  Two\nMystery\n  y\n"
 
     report = manager.import_from(write(tmp_path / "in.txt", body))
@@ -52,7 +53,7 @@ def test_an_unknown_field_is_named_once_per_file(tmp_path: Path) -> None:
 
 
 def test_a_file_without_records_is_a_report_line(tmp_path: Path) -> None:
-    manager = manager_at(tmp_path / "library")
+    manager = manager_with(tmp_path / "library", OvidImporter())
 
     report = manager.import_from(write(tmp_path / "in.txt", "just prose\n"))
 

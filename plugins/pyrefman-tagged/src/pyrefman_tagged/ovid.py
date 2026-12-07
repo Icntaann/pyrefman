@@ -17,12 +17,11 @@ import re
 from pathlib import Path
 from typing import Any
 
-from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.selection import Signature
 
 from .dialect import Dialect
-from .parser import read_tagged
+from .parser import load_tagged, read_tagged
 
 #: A field-name line: capitalised words, no value, an optional indented value below.
 _FIELD_LINE = re.compile(r"^([A-Z][A-Za-z]*(?:[ /&-][A-Za-z]+)*)(?:[ \t]+(.*))?$")
@@ -97,12 +96,14 @@ OVID = Dialect(
         "Pages": "page",
     },
     title_tag="Title",
+    title_fallback_tags=("Chapter Title",),
     record_start="Record",
     blank_line_ends=False,
     type_tags=("Publication Type",),
     type_names=_TYPE_NAMES,
     default_type="article-journal",
     author_tags=("Author",),
+    author_separator=re.compile(r"\s*;\s*|\s{2,}"),
     keyword_tags=("Author Keywords",),
     date_tags=("Year", "Publication Year"),
     doi_tags=("DOI Number", "DOI"),
@@ -135,8 +136,8 @@ class OvidImporter:
     extensions : tuple of str
         ``(".txt",)``. Ovid exports as plain text.
     signatures : tuple of Signature
-        A ``<n>`` record header followed by a ``Title`` field line, so a file shared with
-        the other text importers is claimed by its content.
+        A ``<n>`` record header immediately followed by a field-name line, so a file
+        shared with the other text importers is claimed by its content.
     priority : int
         ``0``. The header is specific to Ovid.
     """
@@ -146,7 +147,7 @@ class OvidImporter:
     signatures: tuple[Signature, ...] = (
         Signature(
             kind="regex",
-            value=r"(?m)^<\d+>[ \t]*$[\s\S]*?^Title[ \t]*$",
+            value=r"(?m)^<\d+>[ \t]*\r?\n[A-Z][A-Za-z]*(?:[ /&-][A-Za-z]+)*[ \t]*$",
         ),
     )
     priority = 0
@@ -167,14 +168,7 @@ class OvidImporter:
         warnings : list of str
             What was skipped or left out, prefixed with the file name.
         """
-        try:
-            text = read_text(path)
-        except OSError as error:
-            return [], [f"{path.name}: unreadable file ({error})"]
-        if not text.strip():
-            return [], [f"{path.name}: empty file"]
-        entries, warnings = entries_from_text(text)
-        return entries, [f"{path.name}: {warning}" for warning in warnings]
+        return load_tagged(path, entries_from_text)
 
 
 def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
@@ -225,12 +219,16 @@ def _read_source(entry: ImportedEntry) -> None:
         return
     chapter = _CHAPTER_SOURCE.search(source)
     if chapter is not None:
+        entry.fields.pop("container-title", None)
         _set_if_missing(entry.fields, "page", chapter.group("page"))
         _set_year(entry.fields, chapter.group("year"))
         return
     book = _BOOK_SOURCE.search(source)
     if book is not None:
+        entry.fields.pop("container-title", None)
         _set_year(entry.fields, book.group("year"))
+        return
+    entry.fields["container-title"] = source.rstrip(" .")
 
 
 def _set_if_missing(fields: dict[str, Any], name: str, value: str | None) -> None:

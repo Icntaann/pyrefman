@@ -39,14 +39,18 @@ def csl_name(value: str) -> dict[str, str] | None:
     return {"family": tokens[-1], "given": " ".join(tokens[:-1])}
 
 
-def authors_of(parts: Sequence[str]) -> list[dict[str, str]]:
+def authors_of(
+    parts: Sequence[str], separator: re.Pattern[str] = _SEPARATORS
+) -> list[dict[str, str]]:
     """Read every author a record carries, one name per tag line or continuation.
 
     Parameters
     ----------
     parts : sequence of str
         The raw lines of the author tags. Each line is one name, and one line may list
-        several names separated by semicolons.
+        several names separated by the dialect's ``separator``.
+    separator : re.Pattern of str
+        Splits one value into several names; semicolons unless a dialect says otherwise.
 
     Returns
     -------
@@ -55,7 +59,7 @@ def authors_of(parts: Sequence[str]) -> list[dict[str, str]]:
     """
     names: list[dict[str, str]] = []
     for part in parts:
-        for chunk in _SEPARATORS.split(part):
+        for chunk in separator.split(part):
             name = csl_name(chunk)
             if name is not None:
                 names.append(name)

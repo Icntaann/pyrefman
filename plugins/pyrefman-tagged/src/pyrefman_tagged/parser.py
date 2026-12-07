@@ -9,8 +9,11 @@ Ovid; only the tag names and boundaries differ. This module owns the shape; a
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
+from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
 
 from .dialect import Dialect
@@ -87,6 +90,39 @@ def read_tagged(text: str, dialect: Dialect) -> tuple[list[ImportedEntry], list[
     return entries, warnings
 
 
+def load_tagged(
+    path: Path,
+    parse: Callable[[str], tuple[list[ImportedEntry], list[str]]],
+) -> tuple[list[ImportedEntry], list[str]]:
+    """Read one tagged file and prefix its report lines with the file name.
+
+    Every dialect's ``load`` shares this policy: an unreadable or empty file is a report
+    line, and a line the parser wrote without a file name gets one.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        The file to read, decoded by :func:`pyrefman.core.encoding.read_text`.
+    parse : callable
+        The dialect's text parser, such as :func:`read_tagged` bound to a dialect.
+
+    Returns
+    ----------
+    entries : list of ImportedEntry
+        What the parser produced, in file order.
+    warnings : list of str
+        What was skipped or left out, each prefixed with the file name.
+    """
+    try:
+        text = read_text(path)
+    except OSError as error:
+        return [], [f"{path.name}: unreadable file ({error})"]
+    if not text.strip():
+        return [], [f"{path.name}: empty file"]
+    entries, warnings = parse(text)
+    return entries, [f"{path.name}: {warning}" for warning in warnings]
+
+
 def _known_tags(dialect: Dialect) -> set[str]:
     """Every tag the dialect reads, plus its structural bookkeeping."""
     tags = set(dialect.fields)
@@ -101,7 +137,9 @@ def _known_tags(dialect: Dialect) -> set[str]:
     tags.update(dialect.doi_search_tags)
     tags.update(dialect.identifiers)
     tags.update(dialect.type_tags)
+    tags.update(dialect.title_fallback_tags)
     tags.update(dialect.structural_tags)
+    tags.add(dialect.title_tag)
     if dialect.record_start is not None:
         tags.add(dialect.record_start)
     if dialect.record_end is not None:
@@ -157,7 +195,7 @@ def _entry(
     record: dict[str, list[str]], position: int, dialect: Dialect
 ) -> tuple[ImportedEntry | None, list[str]]:
     """One record as an entry, or the reason it cannot become one."""
-    title = _joined(record.get(dialect.title_tag, []))
+    title = _title(record, dialect)
     if not title:
         return None, [f"record {position}: no title; skipped"]
     fields: dict[str, Any] = {}
@@ -166,7 +204,7 @@ def _entry(
         if value:
             fields[name] = value
     author_parts = [part for tag in dialect.author_tags for part in record.get(tag, [])]
-    authors = authors_of(author_parts)
+    authors = authors_of(author_parts, dialect.author_separator)
     if authors:
         fields["author"] = authors
     editor_parts = [part for tag in dialect.editor_tags for part in record.get(tag, [])]
@@ -211,6 +249,16 @@ def _entry(
 def _joined(parts: list[str]) -> str:
     """The non-empty parts joined with one space, which unfolds a wrapped value."""
     return _SPACES.sub(" ", " ".join(part for part in parts if part)).strip()
+
+
+def _title(record: dict[str, list[str]], dialect: Dialect) -> str:
+    """The title from its own tag, else from the first fallback tag the record carries."""
+    title = _joined(record.get(dialect.title_tag, []))
+    for tag in dialect.title_fallback_tags:
+        if title:
+            break
+        title = _joined(record.get(tag, []))
+    return title
 
 
 def _last(parts: list[str]) -> str:

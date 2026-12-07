@@ -11,10 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pyrefman_tagged import RefworksImporter
-from tagged_support import manager_with, write
-
-from pyrefman import ReferenceManager
+from tagged_support import refworks_manager_at, write
 
 ARTICLE = """\
 RT Journal Article
@@ -59,13 +56,8 @@ YR 2021
 """
 
 
-def manager_at(root: Path) -> ReferenceManager:
-    """A manager with the RefWorks importer registered."""
-    return manager_with(root, RefworksImporter())
-
-
 def test_a_journal_record_maps_its_citation_fields(tmp_path: Path) -> None:
-    manager = manager_at(tmp_path / "library")
+    manager = refworks_manager_at(tmp_path / "library")
 
     manager.import_from(write(tmp_path / "export.txt", ARTICLE))
 
@@ -92,7 +84,7 @@ def test_a_journal_record_maps_its_citation_fields(tmp_path: Path) -> None:
 
 
 def test_a_blank_line_separates_two_records(tmp_path: Path) -> None:
-    manager = manager_at(tmp_path / "library")
+    manager = refworks_manager_at(tmp_path / "library")
 
     report = manager.import_from(write(tmp_path / "export.txt", ARTICLE))
 
@@ -108,7 +100,7 @@ def test_a_blank_line_separates_two_records(tmp_path: Path) -> None:
 
 
 def test_the_secondary_author_tag_maps_to_the_editor(tmp_path: Path) -> None:
-    manager = manager_at(tmp_path / "library")
+    manager = refworks_manager_at(tmp_path / "library")
 
     manager.import_from(write(tmp_path / "export.txt", EDITED))
 
