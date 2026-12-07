@@ -138,6 +138,196 @@ separately, so one entry per package.
   `paper-conference` — and a generic `article` writes a `Misc` parent, so export then import
   returns the record's type too.
 
+## pyrefman-cff 0.1.0a1 — unreleased
+
+**Added**
+
+- Citation File Format as its own distribution: `CffImporter` under
+  `pyrefman.importers`, so a `CITATION.cff` imports without a converter. One document is
+  one entry: a file with a `preferred-citation` block imports that block and the report
+  says so, and a document without a title is a report line rather than an empty record.
+- Titles, messages, authors with particles, suffixes, ORCIDs and affiliations, dates
+  (`date-released` or `year`), DOI (top-level or from `identifiers`), URL,
+  `repository-code`, abstracts (literal and folded blocks), keywords, licences and versions
+  map onto CSL. `cff-version` is kept in the record's `custom.refman` slot so a re-export
+  writes it again. A key outside the mapped set is named in the report and not taken;
+  CFF types map onto CSL, an unknown one becomes `misc`.
+- Reads through `pyrefman.core.encoding.read_text`, so UTF-16 and Windows-1252 files
+  import like UTF-8; needs `pyrefman` 0.1.0a9.
+- Exports CFF too: `CffExporter` under `pyrefman.exporters`, answering `fmt="cff"`. One
+  file per record — the first at the requested path, every further record beside it as
+  `<stem>-<key>.cff`, with the requested path returned — because the format describes one
+  work. UTF-8 YAML with a `|` block for a multiline abstract, `cff-version` from the
+  record or `1.2.0`, and the `cffinit` message when the record has no note.
+- A round-trip test proves that export then import returns the title, author names with
+  their particles and identifiers, DOI, URL, repository, date, abstract, keywords, licence,
+  version and type.
+
+**Fixed**
+
+- A non-software record no longer leaves with an illegal root `type`: CFF 1.2 allows only
+  `software` and `dataset` there, so a book, report or article travels as the
+  `preferred-citation` of a software envelope and imports back with its own type.
+- `date-released` is written only for a full date, because the schema requires
+  `YYYY-MM-DD`; a year or a month is left out instead of completed with an invented day.
+- An empty `preferred-citation` falls back to the top-level entry instead of costing the
+  file its title.
+- `license` is written only as a CFF 1.2 SPDX identifier; free text, an expression such as
+  `MIT OR Apache-2.0` and a differently cased identifier are left out instead of making
+  the file invalid.
+- `entries_from_text(text)` exposes the importer's parsing without a file, as ADR-0007
+  asks every format plugin to do.
+- `cff-version` is written as `1.2.0`, the only value the schema accepts. A record imported
+  from a 1.1.0 file keeps that version in `custom.refman` but no longer writes a file that
+  GitHub and Zenodo reject.
+
+## pyrefman-endnote 0.1.0a1 — unreleased
+
+**Added**
+
+- EndNote XML as its own distribution: `EndnoteImporter` under `pyrefman.importers`, so a
+  colleague's EndNote or Bookends export imports without a converter. One `<record>` from
+  `<xml><records>` becomes one reference.
+- `ref-type` is read by name first and by number second, so an export whose type name this
+  reader does not know still gets the nearest CSL type; a type it cannot place becomes
+  `article` with a report line.
+- Titles, authors, secondary authors, the secondary title, volume, issue, pages, year,
+  publisher, place, DOI, URL, abstract, keywords, ISBN and the label are read. Values are
+  collected recursively, so the optional `<style>` wrappers Bookends and EndNote add and
+  JabRef omits read the same way; an `<alt-title>` fills a missing `secondary-title`, and a
+  pub date is kept beside the year in `custom.refman.date` rather than dropped.
+- A record without a title is reported with its position and not created empty. Elements
+  outside the mapped set are named together in one line per file, while the export's own
+  bookkeeping stays silent.
+- Declares an `xml` root signature and insists on `<records>` inside it, so a contested
+  `.xml` file is decided by its content and a foreign `<xml>` document is reported instead
+  of importing as an empty library. Reads through `pyrefman.core.encoding.read_text`, so a
+  UTF-16 or Windows-1252 export imports; needs `pyrefman` 0.1.0a9.
+- `EndnoteExporter` under `pyrefman.exporters`, named `endnote`: writes `<xml><records>`
+  with one `<record>` per reference and only the elements this reader maps, so an export
+  imports back without a report line. Authors, secondary authors, the secondary title,
+  volume, issue, pages, year, publisher, place, DOI, URL, abstract, keywords, ISBN and the
+  label are written; a record without authors or a year still exports and re-imports. A CSL
+  type EndNote has no name for is written as `Generic`, which reads back as `article`.
+- EndNote's tagged text imports through the same `endnote` importer and the new `.enw`
+  extension; a line-start `%0` signature claims the file even when another text importer is
+  installed. `load()` dispatches on the content, so the XML path is unchanged.
+- Tags `%0`, `%A`, `%T`, `%J`, `%D`, `%V`, `%N`, `%P`, `%R`, `%U`, `%K`, `%X`, `%I` and
+  `%C` map onto the CSL fields of the same meaning. `%0` names map case-insensitively to
+  CSL types with an `article` fallback and a report line for an unknown name; a `doi:`
+  prefix is stripped from `%R`, and a repeated `%J` keeps the first value.
+- A new `%0` starts the next record even without a blank line, a field ends at the next tag
+  line and the last line may lack a newline. Tags outside the table are named once per
+  file, a record without `%0` is reported instead of created, and a record without a title
+  is skipped with a report line, the same threshold the XML reader applies.
+
+**Fixed**
+
+- An exported reference without a title no longer writes an empty `<title/>` that this
+  package's own reader then discards, and a list-valued field (keywords, a page list) is
+  written element by element instead of as a Python representation.
+- In tagged text, a continuation line lands on the field it belongs to even when the tag
+  repeats (`%A`, `%K`, `%A`), and it joins the value with a space: a wrap is a soft break,
+  not a paragraph. A record carrying only `%0` is reported instead of vanishing.
+- The `Generic` record type is written without a number, because EndNote's `13` means
+  "Document" — the reader trusts the name, and a file opened in EndNote now shows the same
+  type the name claims.
+- Both readers are reachable from memory through `entries_from_text(text)`, beside
+  `load(path)`, as ADR-0007 asks of every format plugin.
+
+## pyrefman-medline 0.1.0a1 — unreleased
+
+**Added**
+
+- PubMed as its own distribution: `MedlineImporter` under `pyrefman.importers`, answering
+  `medline` for both the tagged `.nbib` export and PubMed XML. One package reads both because
+  both describe the same record; the file's content decides which parser runs, so a renamed
+  export still imports.
+- Citation fields survive: title, authors (`FAU` over `AU`; a `CollectiveName` becomes a
+  literal), journal and its abbreviation (`TA`/`MedlineTA`), volume, issue, pages, publication
+  date and abstract (repeated values become paragraphs), the DOI from `LID`/`AID` with their
+  `[doi]` marker or from `ELocationID`/`ArticleId`, and the PMID in
+  `custom.refman.identifiers`.
+- Declares a line-start `PMID-` regex (with or without the space after the dash, the way
+  the parser reads a tag line) and the `PubmedArticleSet` XML root, so the importer is
+  claimed by content when another plugin also answers `.xml`. Reads through
+  `pyrefman.core.encoding.read_text`; needs `pyrefman` 0.1.0a9.
+- `entries_from_text(text)` parses a document already in memory — a response body — and
+  returns what `load(path)` returns without the file name in its warnings (ADR-0007).
+- `DP` fills `issued`, and `SO` is known but deliberately unmapped because it repeats the
+  fields their own tags carry. Every tag or XML element the importer does not read is named
+  once per file, so an unknown element no longer disappears; `ArticleDate` supplies the date
+  when the issue carries no `PubDate`.
+- MeSH headings and other clinical metadata are not mapped. They are named once per file in
+  the import report rather than once per record, and a record without a title is reported
+  instead of imported as a blank reference. A malformed XML document is a report line, not a
+  raise.
+
+## pyrefman-marc 0.1.0a1 — unreleased
+
+**Added**
+
+- MARCXML as its own distribution: `MarcImporter` under `pyrefman.importers`, so a catalogue
+  extract imports without a converter. A `collection`, a bare `record` and a catalogue's
+  SRU answer (`zs:searchRetrieveResponse`) all read, with or without a namespace declaration
+  and with or without the `marc:` prefix.
+- `245 $a` and `$b` become the title, `$c` the statement of responsibility (as a note), `100`
+  and `700` the authors, `260`/`264 ind2=1` the place, publisher and year, `020`/`022` the
+  ISBN and ISSN, `773` the container title, host ISSN and pages, `856 $u` the URL, `520` the
+  abstract and `041`/`008` the language. A `264 ind2=4` copyright statement never supplies
+  the year; an ISBN-13 wins over an ISBN-10.
+- A host item stays container information: the record is one entry whose `container-title`
+  is the parent, never a second record.
+- A `773 $g` page range keeps both ends whether the catalogue writes a single or MARC's
+  double hyphen (`447--473`), the date is the first `$c` that yields a year, and additional
+  `041 $a` language codes are named in the report rather than lost.
+- `entries_from_text(text)` parses a document already in memory and returns what
+  `load(path)` returns without the file name in its warnings (ADR-0007).
+- A tag outside the mapped set is named once per record, however often it occurs; a record
+  without a `245 $a` is reported and skipped, and a file that cannot be parsed is reported
+  rather than raised.
+- Declares the XML roots `collection` and `record` and a `sniff` for the SRU envelope, whose
+  root no MARCXML signature names. Reads through `pyrefman.core.encoding.read_text`, so a
+  UTF-16 or Windows-1252 file imports like any other; needs `pyrefman` 0.1.0a9.
+
+## pyrefman-mods 0.1.0a1 — unreleased
+
+**Added**
+
+- MODS as its own distribution: `ModsImporter` under `pyrefman.importers`, so a repository
+  export imports without a converter. One `<mods>` is one reference, each `<mods>` in a
+  `<modsCollection>` is one, and an empty `<mods>` or a record without a title yields none
+  and a report line.
+- Title and subtitle, personal and corporate names, `typeOfResource` and genre, the issued
+  date, publisher and place of `originInfo`, DOI/ISBN/ISSN, the location URL, abstract,
+  language and notes are mapped onto CSL. A genre literal decides the type; a specific
+  `typeOfResource` does when the genre is unknown.
+- `relatedItem type="host"` becomes container information — container title, volume, issue,
+  page range, ISSN/ISBN and, where the record has none of its own, publisher, place and
+  date — and never a second reference. Its genre refines the record's type. A page `extent`
+  is read with `unit="page"` or the repository-normal `"pages"`; an empty `publisher` element
+  sets no field.
+- `entries_from_text(text)` parses a document already in memory and returns what
+  `load(path)` returns without the file name in its warnings (ADR-0007).
+- Everything outside that subset is ignored and counted once per file, not once per
+  occurrence (`subject (20)`), including a qualifier the importer declines to guess such as
+  `titleInfo (type=alternative)`, `relatedItem (type=series)` or `name (role=translator)`.
+- Declares XML-root signatures for `mods` and `modsCollection`, so `.xml` is decided by the
+  root element rather than installation order, and reads namespace-agnostically whether the
+  namespace is the default or bound to a prefix. Reads through
+  `pyrefman.core.encoding.read_text`, so UTF-16 and Windows-1252 exports import too. Needs
+  `pyrefman` 0.1.0a9.
+- A file that is not well-formed XML, a file with no `<mods>` element and an empty record
+  are report lines, not exceptions.
+- `ModsExporter` under `pyrefman.exporters`, reached with `export_to(path, fmt="mods")`:
+  one `<modsCollection>` with one `<mods>` per reference, not a file per record. It writes
+  only the subset the importer reads, so exporting and importing the same file returns the
+  titles, names, dates and identifiers without a warning about unsupported elements. The
+  type becomes a `genre` (or a `typeOfResource` where no genre names it), a note one
+  `note` per line, and a page range a `start`/`end` pair. A record with a container writes
+  `relatedItem type="host"` and reads back as the same container title, volume, issue and
+  page; a citation key is not written, because the importer has no mapped element for it.
+
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 
 **Added**

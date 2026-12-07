@@ -64,23 +64,31 @@ html_theme_options = {
 # each. One map entry per plugin, nothing else to change.
 IMPLEMENTATIONS = {
     "pyrefman.ports.Resolver": [
-        "pyrefman_crossref.CrossrefResolver",
         "pyrefman_arxiv.ArxivResolver",
+        "pyrefman_crossref.CrossrefResolver",
     ],
     "pyrefman.ports.Importer": [
         "pyrefman_bibtex.BibTeXImporter",
+        "pyrefman_cff.CffImporter",
         "pyrefman_csl.CslJsonImporter",
         "pyrefman_csl.CslYamlImporter",
+        "pyrefman_endnote.EndnoteImporter",
         "pyrefman_hayagriva.HayagrivaImporter",
+        "pyrefman_marc.MarcImporter",
+        "pyrefman_medline.MedlineImporter",
+        "pyrefman_mods.ModsImporter",
         "pyrefman_pdf.PdfImporter",
         "pyrefman_ris.RisImporter",
     ],
     "pyrefman.ports.Exporter": [
         "pyrefman_bibtex.BibTeXExporter",
+        "pyrefman_cff.CffExporter",
         "pyrefman_csl.CslJsonExporter",
         "pyrefman_csl.CslYamlExporter",
         "pyrefman_csv.CsvExporter",
+        "pyrefman_endnote.EndnoteExporter",
         "pyrefman_hayagriva.HayagrivaExporter",
+        "pyrefman_mods.ModsExporter",
         "pyrefman_ris.RisExporter",
     ],
 }

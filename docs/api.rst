@@ -107,7 +107,7 @@ Plugins
 Bundled plugins
 ---------------
 
-The eight plugins that ship from this repository, each as its own distribution. A resolver
+The thirteen plugins that ship from this repository, each as its own distribution. A resolver
 answers a scheme; an importer answers a file extension; an exporter answers a format name.
 Installing one is all it takes for :class:`ReferenceManager <pyrefman.ReferenceManager>` to
 use it — see :doc:`plugins` for installation and for what each package writes about itself.
@@ -166,3 +166,29 @@ implementations are read together.
    * - :class:`pyrefman_hayagriva.HayagrivaExporter`
      - ``pyrefman-hayagriva``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``hayagriva``
+   * - :class:`pyrefman_cff.CffImporter`
+     - ``pyrefman-cff``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.cff``
+   * - :class:`pyrefman_cff.CffExporter`
+     - ``pyrefman-cff``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``cff``
+   * - :class:`pyrefman_endnote.EndnoteImporter`
+     - ``pyrefman-endnote``
+     - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.xml`` and ``.enw``
+       (XML and tagged text)
+   * - :class:`pyrefman_endnote.EndnoteExporter`
+     - ``pyrefman-endnote``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``endnote`` (writes XML)
+   * - :class:`pyrefman_medline.MedlineImporter`
+     - ``pyrefman-medline``
+     - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.nbib`` and ``.xml``
+       (tagged MEDLINE and PubMed XML)
+   * - :class:`pyrefman_marc.MarcImporter`
+     - ``pyrefman-marc``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.xml``
+   * - :class:`pyrefman_mods.ModsImporter`
+     - ``pyrefman-mods``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.xml``
+   * - :class:`pyrefman_mods.ModsExporter`
+     - ``pyrefman-mods``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``mods``

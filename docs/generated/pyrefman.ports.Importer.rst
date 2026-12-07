@@ -13,6 +13,14 @@ BibTeXImporter
 .. autoclass:: BibTeXImporter
    :members:
 
+.. currentmodule:: pyrefman_cff
+
+CffImporter
+-----------
+
+.. autoclass:: CffImporter
+   :members:
+
 .. currentmodule:: pyrefman_csl
 
 CslJsonImporter
@@ -27,12 +35,44 @@ CslYamlImporter
 .. autoclass:: CslYamlImporter
    :members:
 
+.. currentmodule:: pyrefman_endnote
+
+EndnoteImporter
+---------------
+
+.. autoclass:: EndnoteImporter
+   :members:
+
 .. currentmodule:: pyrefman_hayagriva
 
 HayagrivaImporter
 -----------------
 
 .. autoclass:: HayagrivaImporter
+   :members:
+
+.. currentmodule:: pyrefman_marc
+
+MarcImporter
+------------
+
+.. autoclass:: MarcImporter
+   :members:
+
+.. currentmodule:: pyrefman_medline
+
+MedlineImporter
+---------------
+
+.. autoclass:: MedlineImporter
+   :members:
+
+.. currentmodule:: pyrefman_mods
+
+ModsImporter
+------------
+
+.. autoclass:: ModsImporter
    :members:
 
 .. currentmodule:: pyrefman_pdf

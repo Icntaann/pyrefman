@@ -8,6 +8,8 @@ checklist into a test over ``plugins/*``.
 
 from __future__ import annotations
 
+import ast
+import re
 import tomllib
 from pathlib import Path
 
@@ -77,3 +79,94 @@ def test_a_plugin_ships_its_code_tests_and_documentation(
     assert any(version in line for line in mentions), (
         f"{name} {version} is never named together in CHANGELOG.md"
     )
+
+
+#: The English word for a plugin count, because the prose on the API page spells it out.
+_WORDS = (
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+)
+
+#: The entry-point group of a plugin, and the port page its implementations are listed on.
+_PORT_OF_GROUP = {
+    "pyrefman.importers": "pyrefman.ports.Importer",
+    "pyrefman.exporters": "pyrefman.ports.Exporter",
+    "pyrefman.resolvers": "pyrefman.ports.Resolver",
+}
+
+
+def implementations() -> dict[str, list[str]]:
+    """The ``IMPLEMENTATIONS`` map of ``docs/conf.py``, read without importing Sphinx."""
+    tree = ast.parse((DOCS / "conf.py").read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            getattr(target, "id", "") == "IMPLEMENTATIONS" for target in node.targets
+        ):
+            return ast.literal_eval(node.value)  # type: ignore[no-any-return]
+    raise AssertionError("docs/conf.py no longer assigns IMPLEMENTATIONS")
+
+
+def test_the_api_page_counts_every_plugin() -> None:
+    """The prose names the number of packages, which drifts the moment one is added."""
+    api_rst = (DOCS / "api.rst").read_text(encoding="utf-8")
+    counted = re.search(r"The (\w+) plugins that ship from this repository", api_rst)
+
+    assert counted is not None, "docs/api.rst no longer says how many plugins ship"
+    assert counted.group(1) == _WORDS[len(PLUGINS)], (
+        f"docs/api.rst says {counted.group(1)!r} plugins; the tree holds {len(PLUGINS)}"
+    )
+
+
+def test_each_plugin_gets_one_row_in_the_plugin_index() -> None:
+    plugins_rst = (DOCS / "plugins.rst").read_text(encoding="utf-8")
+
+    for directory, project in PLUGINS:
+        name = str(project["name"])
+        rows = plugins_rst.count(f"``{name}``")
+        assert rows == 1, f"docs/plugins.rst names {name} {rows} times, not once"
+
+
+def test_each_entry_point_gets_one_row_in_the_api_index() -> None:
+    api_rst = (DOCS / "api.rst").read_text(encoding="utf-8")
+
+    for directory, project in PLUGINS:
+        name = str(project["name"])
+        entry_points = project["entry-points"]
+        expected = sum(len(entries) for entries in entry_points.values())
+        rows = api_rst.count(f"``{name}``")
+        assert rows == expected, (
+            f"docs/api.rst names {name} {rows} times; it has {expected} entry point(s)"
+        )
+
+
+def test_every_entry_point_is_documented_on_its_port_page() -> None:
+    documented = implementations()
+
+    for directory, project in PLUGINS:
+        module = f"pyrefman_{str(project['name']).removeprefix('pyrefman-').replace('-', '_')}"
+        for group, entries in project["entry-points"].items():
+            port = _PORT_OF_GROUP[group]
+            for target in entries.values():
+                qualified = f"{module}.{str(target).split(':')[1]}"
+                assert qualified in documented.get(port, []), (
+                    f"docs/conf.py does not list {qualified} under {port}"
+                )
+
+
+def test_the_port_pages_list_their_implementations_in_order() -> None:
+    for port, entries in implementations().items():
+        assert entries == sorted(entries), f"docs/conf.py lists {port} out of order"
