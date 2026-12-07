@@ -1,10 +1,10 @@
 # pyrefman-endnote
 
-Reads and writes EndNote XML and tagged-text exports for [pyrefman](https://github.com/Icntaann/pyrefman):
-a `pyrefman.importers` entry point and a `pyrefman.exporters` entry point, both named
-`endnote`. This is the format EndNote, Bookends and a few library tools write when a
-colleague sends a whole library as one file, in either the XML form or the older
-percent-tagged form.
+Reads and writes EndNote exports for [pyrefman](https://github.com/Icntaann/pyrefman): an
+importer under `pyrefman.importers` and an exporter under `pyrefman.exporters`, both named
+`endnote`. Both the XML form and the older percent-tagged form are read; the exporter writes
+the XML form. This is the format EndNote, Bookends and a few library tools write when a
+colleague sends a whole library as one file.
 
 ```sh
 pip install pyrefman pyrefman-endnote
