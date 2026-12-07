@@ -64,8 +64,8 @@ html_theme_options = {
 # each. One map entry per plugin, nothing else to change.
 IMPLEMENTATIONS = {
     "pyrefman.ports.Resolver": [
-        "pyrefman_crossref.CrossrefResolver",
         "pyrefman_arxiv.ArxivResolver",
+        "pyrefman_crossref.CrossrefResolver",
     ],
     "pyrefman.ports.Importer": [
         "pyrefman_bibtex.BibTeXImporter",
