@@ -163,6 +163,21 @@ separately, so one entry per package.
   their particles and identifiers, DOI, URL, repository, date, abstract, keywords, licence,
   version and type.
 
+**Fixed**
+
+- A non-software record no longer leaves with an illegal root `type`: CFF 1.2 allows only
+  `software` and `dataset` there, so a book, report or article travels as the
+  `preferred-citation` of a software envelope and imports back with its own type.
+- `date-released` is written only for a full date, because the schema requires
+  `YYYY-MM-DD`; a year or a month is left out instead of completed with an invented day.
+- An empty `preferred-citation` falls back to the top-level entry instead of costing the
+  file its title.
+- `license` is written only as a CFF 1.2 SPDX identifier; free text, an expression such as
+  `MIT OR Apache-2.0` and a differently cased identifier are left out instead of making
+  the file invalid.
+- `entries_from_text(text)` exposes the importer's parsing without a file, as ADR-0007
+  asks every format plugin to do.
+
 ## pyrefman-endnote 0.1.0a1 — unreleased
 
 **Added**
