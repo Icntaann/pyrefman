@@ -1,13 +1,15 @@
-"""Reading EndNote exports.
+"""Reading and writing EndNote exports.
 
 An EndNote XML export is one file per library: ``<xml><records>`` with one ``<record>`` per
 reference. The importer is registered under ``endnote`` and claims ``.xml``; its signature
 declares the ``xml`` root, and the reader itself insists on a ``<records>`` child so a
-foreign ``<xml>`` document is reported instead of read as an empty EndNote library.
+foreign ``<xml>`` document is reported instead of read as an empty EndNote library. The
+exporter answers the same name and writes that shape back.
 
-The XML reader lives in :mod:`pyrefman_endnote.xml`. :meth:`EndnoteImporter.load` dispatches
-on the file's content, so a second text form of the format can sit beside it without
-touching the XML path.
+The XML reader lives in :mod:`pyrefman_endnote.xml` and the writer in
+:mod:`pyrefman_endnote.export`. :meth:`EndnoteImporter.load` dispatches on the file's
+content, so a second text form of the format can sit beside it without touching the XML
+path.
 """
 
 from __future__ import annotations
@@ -18,9 +20,10 @@ from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.selection import Signature
 
+from .export import EndnoteExporter
 from .xml import read_xml
 
-__all__ = ["EndnoteImporter"]
+__all__ = ["EndnoteExporter", "EndnoteImporter"]
 
 
 class EndnoteImporter:

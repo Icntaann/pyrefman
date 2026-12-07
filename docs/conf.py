@@ -84,6 +84,7 @@ IMPLEMENTATIONS = {
         "pyrefman_csv.CsvExporter",
         "pyrefman_hayagriva.HayagrivaExporter",
         "pyrefman_ris.RisExporter",
+        "pyrefman_endnote.EndnoteExporter",
     ],
 }
 

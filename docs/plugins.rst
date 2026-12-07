@@ -37,8 +37,8 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - reads and writes Hayagriva bibliographies for Typst
      - :class:`pyrefman_hayagriva.HayagrivaImporter`, :class:`pyrefman_hayagriva.HayagrivaExporter`
    * - ``pyrefman-endnote``
-     - reads EndNote XML exports
-     - :class:`pyrefman_endnote.EndnoteImporter`
+     - reads and writes EndNote XML exports
+     - :class:`pyrefman_endnote.EndnoteImporter`, :class:`pyrefman_endnote.EndnoteExporter`
    * - ``pyrefman-medline``
      - imports PubMed ``.nbib`` exports and PubMed XML
      - :class:`pyrefman_medline.MedlineImporter`

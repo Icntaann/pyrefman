@@ -173,3 +173,6 @@ implementations are read together.
      - ``pyrefman-medline``
      - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.nbib`` and ``.xml``
        (tagged MEDLINE and PubMed XML)
+   * - :class:`pyrefman_endnote.EndnoteExporter`
+     - ``pyrefman-endnote``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``endnote``
