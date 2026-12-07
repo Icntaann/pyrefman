@@ -114,8 +114,9 @@ def _records(text: str) -> list[dict[str, list[str]]]:
     """Split the file at ``%0`` lines and group every field's values by its tag.
 
     A line that is not a tag line continues the field above it, so a value wrapped over
-    several lines survives. A blank line between records is ignored: the next ``%0`` is
-    the separator, not the blank line.
+    several lines survives as one value: the break is a soft wrap, not a paragraph, and
+    joining with a space keeps a name or a title readable. A blank line between records is
+    ignored: the next ``%0`` is the separator, not the blank line.
     """
     records: list[dict[str, list[str]]] = []
     current: dict[str, list[str]] = {}
@@ -124,7 +125,7 @@ def _records(text: str) -> list[dict[str, list[str]]]:
         match = _TAG_LINE.match(raw)
         if match is None:
             if raw.strip() and current and last_tag:
-                current[last_tag][-1] = f"{current[last_tag][-1]}\n{raw.strip()}".strip()
+                current[last_tag][-1] = f"{current[last_tag][-1]} {raw.strip()}".strip()
             continue
         tag, value = match.group(1), (match.group(2) or "").strip()
         if tag == "0":

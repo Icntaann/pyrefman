@@ -181,7 +181,7 @@ def test_a_continuation_line_stays_with_the_tag_above_it(tmp_path: Path) -> None
     reference = manager.find("A title")[0]
     assert reference.fields["author"] == [
         {"family": "First", "given": "A."},
-        {"family": "Second", "given": "B.\ncontinued"},
+        {"family": "Second", "given": "B. continued"},
     ]
     assert reference.fields["keyword"] == "a keyword"
 

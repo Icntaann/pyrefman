@@ -14,9 +14,11 @@ from pyrefman.core.model import Reference
 
 #: CSL item types onto the EndNote ``ref-type`` name and number the importer reads back.
 #: The name is what the package's importer trusts; EndNote itself records the number, so a
-#: file opened there shows the same type. A type with no name here falls back to ``Generic``.
+#: file opened there shows the same type. A number is left out where EndNote's code means
+#: something else: its ``13`` is "Document", not the generic article written here. A type
+#: with no name in this table falls back to ``Generic``.
 _REF_TYPES = {
-    "article": ("Generic", "13"),
+    "article": ("Generic", ""),
     "article-journal": ("Journal Article", "17"),
     "article-magazine": ("Magazine Article", "19"),
     "article-newspaper": ("Newspaper Article", "23"),
@@ -35,7 +37,7 @@ _REF_TYPES = {
 
 #: What a type without an EndNote counterpart becomes: a generic record, read back as
 #: ``article``, without a report line.
-_FALLBACK_REF_TYPE = ("Generic", "13")
+_FALLBACK_REF_TYPE = ("Generic", "")
 
 
 class EndnoteExporter:

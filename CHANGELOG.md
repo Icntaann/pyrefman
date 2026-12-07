@@ -216,7 +216,21 @@ separately, so one entry per package.
 - A new `%0` starts the next record even without a blank line, a field ends at the next tag
   line and the last line may lack a newline. Tags outside the table are named once per
   file, a record without `%0` is reported instead of created, and a record without a title
-  is kept because the tagged format allows one.
+  is skipped with a report line, the same threshold the XML reader applies.
+
+**Fixed**
+
+- An exported reference without a title no longer writes an empty `<title/>` that this
+  package's own reader then discards, and a list-valued field (keywords, a page list) is
+  written element by element instead of as a Python representation.
+- In tagged text, a continuation line lands on the field it belongs to even when the tag
+  repeats (`%A`, `%K`, `%A`), and it joins the value with a space: a wrap is a soft break,
+  not a paragraph. A record carrying only `%0` is reported instead of vanishing.
+- The `Generic` record type is written without a number, because EndNote's `13` means
+  "Document" — the reader trusts the name, and a file opened in EndNote now shows the same
+  type the name claims.
+- Both readers are reachable from memory through `entries_from_text(text)`, beside
+  `load(path)`, as ADR-0007 asks of every format plugin.
 
 ## pyrefman-medline 0.1.0a1 — unreleased
 

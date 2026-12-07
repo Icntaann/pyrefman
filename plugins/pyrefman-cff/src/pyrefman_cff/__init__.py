@@ -668,6 +668,25 @@ def _field_text_of(fields: dict[str, Any], name: str) -> str:
 class _Dumper(yaml.SafeDumper):
     """A safe YAML dumper that writes multiline text as a readable literal block."""
 
+    def ignore_aliases(self, data: object) -> bool:
+        """Never write an anchor and an alias for one value.
+
+        A record whose type is not ``software`` repeats its authors in the top-level
+        entry and in ``preferred-citation``. PyYAML would write the second as ``*id001``,
+        which a person editing the file cannot read and a CFF reader does not expect.
+
+        Parameters
+        ----------
+        data : object
+            The value about to be represented. Ignored: every value is written in full.
+
+        Returns
+        -------
+        bool
+            Always ``True``.
+        """
+        return True
+
 
 def _represent_text(dumper: yaml.SafeDumper, value: str) -> yaml.ScalarNode:
     """Write a string with line breaks as ``|``, the shape a CFF abstract has."""
