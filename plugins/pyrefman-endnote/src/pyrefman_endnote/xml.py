@@ -12,6 +12,8 @@ from typing import Any
 
 from pyrefman.core.importing import ImportedEntry
 
+from .names import csl_name
+
 #: Runs of whitespace inside a value collapse to one space, the shape the fields have.
 _SPACES = re.compile(r"\s+")
 
@@ -258,7 +260,7 @@ def _contributors(
     unknown: set[str] = set()
     for group in element:
         tag = _local(group.tag)
-        names = [name for name in map(_name, map(_text, _children(group, "author"))) if name]
+        names = [name for name in map(csl_name, map(_text, _children(group, "author"))) if name]
         if tag == "authors":
             authors.extend(names)
         elif tag == "secondary-authors":
@@ -308,17 +310,6 @@ def _urls(element: ET.Element) -> list[str]:
         for group in _children(element, kind):
             found.extend(value for value in map(_text, _children(group, "url")) if value)
     return found
-
-
-def _name(value: str) -> dict[str, str]:
-    """One EndNote ``Family, Given`` author as a CSL name object."""
-    family, comma, given = value.partition(",")
-    if not comma:
-        return {"literal": value} if value else {}
-    name = {"family": family.strip()}
-    if given.strip():
-        name["given"] = given.strip()
-    return name if name["family"] else {}
 
 
 def _text(element: ET.Element | None) -> str:

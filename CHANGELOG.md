@@ -185,6 +185,23 @@ separately, so one entry per package.
   `.xml` file is decided by its content and a foreign `<xml>` document is reported instead
   of importing as an empty library. Reads through `pyrefman.core.encoding.read_text`, so a
   UTF-16 or Windows-1252 export imports; needs `pyrefman` 0.1.0a9.
+- `EndnoteExporter` under `pyrefman.exporters`, named `endnote`: writes `<xml><records>`
+  with one `<record>` per reference and only the elements this reader maps, so an export
+  imports back without a report line. Authors, secondary authors, the secondary title,
+  volume, issue, pages, year, publisher, place, DOI, URL, abstract, keywords, ISBN and the
+  label are written; a record without authors or a year still exports and re-imports. A CSL
+  type EndNote has no name for is written as `Generic`, which reads back as `article`.
+- EndNote's tagged text imports through the same `endnote` importer and the new `.enw`
+  extension; a line-start `%0` signature claims the file even when another text importer is
+  installed. `load()` dispatches on the content, so the XML path is unchanged.
+- Tags `%0`, `%A`, `%T`, `%J`, `%D`, `%V`, `%N`, `%P`, `%R`, `%U`, `%K`, `%X`, `%I` and
+  `%C` map onto the CSL fields of the same meaning. `%0` names map case-insensitively to
+  CSL types with an `article` fallback and a report line for an unknown name; a `doi:`
+  prefix is stripped from `%R`, and a repeated `%J` keeps the first value.
+- A new `%0` starts the next record even without a blank line, a field ends at the next tag
+  line and the last line may lack a newline. Tags outside the table are named once per
+  file, a record without `%0` is reported instead of created, and a record without a title
+  is kept because the tagged format allows one.
 
 ## pyrefman-medline 0.1.0a1 — unreleased
 

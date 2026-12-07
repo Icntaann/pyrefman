@@ -1,13 +1,16 @@
-"""Reading EndNote exports.
+"""Reading and writing EndNote exports, XML and tagged text.
 
 An EndNote XML export is one file per library: ``<xml><records>`` with one ``<record>`` per
-reference. The importer is registered under ``endnote`` and claims ``.xml``; its signature
-declares the ``xml`` root, and the reader itself insists on a ``<records>`` child so a
-foreign ``<xml>`` document is reported instead of read as an empty EndNote library.
+reference. The importer is registered under ``endnote``, claims ``.xml`` and ``.enw``, and
+declares the ``xml`` root beside a line-start ``%0``: a contested file is decided by its
+content, not by registration order. The XML reader insists on a ``<records>`` child, so a
+foreign ``<xml>`` document is reported instead of read as an empty EndNote library. The
+exporter answers the same name and writes the XML shape back.
 
-The XML reader lives in :mod:`pyrefman_endnote.xml`. :meth:`EndnoteImporter.load` dispatches
-on the file's content, so a second text form of the format can sit beside it without
-touching the XML path.
+The XML reader lives in :mod:`pyrefman_endnote.xml`, the tagged reader in
+:mod:`pyrefman_endnote.tagged` and the writer in :mod:`pyrefman_endnote.export`.
+:meth:`EndnoteImporter.load` dispatches on the file's content, so the two forms stay
+independent.
 """
 
 from __future__ import annotations
@@ -18,31 +21,36 @@ from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.selection import Signature
 
+from .export import EndnoteExporter
+from .tagged import read_tagged
 from .xml import read_xml
 
-__all__ = ["EndnoteImporter"]
+__all__ = ["EndnoteExporter", "EndnoteImporter"]
 
 
 class EndnoteImporter:
-    """Reads an EndNote XML export and hands the core CSL-shaped entries.
+    """Reads an EndNote export, XML or tagged text, and hands the core CSL-shaped entries.
 
     Attributes
     ----------
     name : str
         ``"endnote"``, recorded as the provenance source of every field it produces.
     extensions : tuple of str
-        ``(".xml",)``.
+        ``(".xml", ".enw")``.
     signatures : tuple of Signature
-        The ``xml`` root element, so a ``.xml`` file is claimed by its content rather than
-        by registration order.
+        The ``xml`` root element and a line-start ``%0``, so a contested ``.xml`` or
+        ``.enw`` file is claimed by its content rather than by registration order.
     priority : int
-        ``0``. The root decides between the XML exporters; a tie within one root is not
+        ``0``. Each signature is specific to one form; a tie within one form is not
         expected.
     """
 
     name = "endnote"
-    extensions: tuple[str, ...] = (".xml",)
-    signatures: tuple[Signature, ...] = (Signature(kind="xml-root", value="xml"),)
+    extensions: tuple[str, ...] = (".xml", ".enw")
+    signatures: tuple[Signature, ...] = (
+        Signature(kind="xml-root", value="xml"),
+        Signature(kind="regex", value=r"(?m)^%0 "),
+    )
     priority = 0
 
     def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]:
@@ -57,7 +65,8 @@ class EndnoteImporter:
         Returns
         -------
         entries : list of ImportedEntry
-            One per record that carries a title, in file order.
+            One per record, in file order. The tagged reader keeps a record without a
+            title; the XML reader skips one.
         warnings : list of str
             What was skipped, guessed or left out, prefixed with the file name.
         """
@@ -69,4 +78,4 @@ class EndnoteImporter:
             return [], [f"{path.name}: empty file"]
         if text.lstrip().startswith("<"):
             return read_xml(text, path.name)
-        return [], [f"{path.name}: not EndNote XML; no reader for this text form yet"]
+        return read_tagged(text, path.name)
