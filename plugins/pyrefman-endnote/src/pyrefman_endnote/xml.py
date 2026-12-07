@@ -117,55 +117,49 @@ _PLAIN = {
 _ISSUE_ELEMENTS = ("issue", "number")
 
 
-def read_xml(text: str, filename: str) -> tuple[list[ImportedEntry], list[str]]:
+def read_xml(text: str) -> tuple[list[ImportedEntry], list[str]]:
     """Read the records of an EndNote XML export.
 
     Parameters
     ----------
     text : str
         The whole file, already decoded.
-    filename : str
-        The file's name, prefixed to every report line so a directory import says which
-        file a line came from.
 
     Returns
     -------
     entries : list of ImportedEntry
-        One per record that carries a title, in file order.
+        One per record that carries a title, in document order.
     warnings : list of str
         Records that were skipped and why, an unrecognised ``ref-type``, and one line
-        naming every element outside the mapped set.
+        naming every element outside the mapped set; each is keyed by record position,
+        because the text carries no file name.
     """
     try:
         root = ET.fromstring(text)
     except ET.ParseError as error:
-        return [], [f"{filename}: unreadable XML ({error})"]
+        return [], [f"unreadable XML ({error})"]
 
     records = _first_child(root, "records")
     if _local(root.tag) != "xml" or records is None:
-        return [], [
-            f"{filename}: not an EndNote XML export (no <records> under <{_local(root.tag)}>)"
-        ]
+        return [], [f"not an EndNote XML export (no <records> under <{_local(root.tag)}>)"]
 
     entries: list[ImportedEntry] = []
     warnings: list[str] = []
     unmapped: set[str] = set()
     for position, element in enumerate(_children(records, "record"), start=1):
-        entry, notes, unknown = _record(element, position, filename)
+        entry, notes, unknown = _record(element, position)
         warnings.extend(notes)
         unmapped |= unknown
         if entry is not None:
             entries.append(entry)
     if unmapped:
-        warnings.append(f"{filename}: unmapped element(s): {', '.join(sorted(unmapped))}")
+        warnings.append(f"unmapped element(s): {', '.join(sorted(unmapped))}")
     return entries, warnings
 
 
-def _record(
-    element: ET.Element, position: int, filename: str
-) -> tuple[ImportedEntry | None, list[str], set[str]]:
+def _record(element: ET.Element, position: int) -> tuple[ImportedEntry | None, list[str], set[str]]:
     """One ``<record>`` as an entry, or the reason it cannot become one."""
-    where = f"{filename}: record {position}"
+    where = f"record {position}"
     unknown: set[str] = set()
     plain: dict[str, str] = {}
     key = ""

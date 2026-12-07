@@ -26,6 +26,10 @@ Both forms go through the same entry point, so a `.enw` file needs no other call
 report = manager.import_from("older-export.enw")
 ```
 
+`entries_from_text()` parses EndNote XML or tagged text that is already in memory — for a
+resolver that received it over HTTP instead of from a file. It picks the form from the
+content, exactly as `load()` does.
+
 ## What it reads
 
 An EndNote XML export is `<xml><records>` with one `<record>` per reference. Every record

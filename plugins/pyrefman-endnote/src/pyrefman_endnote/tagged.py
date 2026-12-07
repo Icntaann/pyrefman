@@ -67,16 +67,13 @@ _SINGLE_FIELDS = {
 _KNOWN_TAGS = frozenset(_SINGLE_FIELDS) | frozenset({"0", "A", "D", "K", "R"})
 
 
-def read_tagged(text: str, filename: str) -> tuple[list[ImportedEntry], list[str]]:
+def read_tagged(text: str) -> tuple[list[ImportedEntry], list[str]]:
     """Read the records of an EndNote tagged-text export.
 
     Parameters
     ----------
     text : str
         The whole file, already decoded.
-    filename : str
-        The file's name, prefixed to every report line so a directory import says which
-        file a line came from.
 
     Returns
     -------
@@ -85,14 +82,15 @@ def read_tagged(text: str, filename: str) -> tuple[list[ImportedEntry], list[str
         order. A record without a title is skipped like one in the XML reader.
     warnings : list of str
         Records without ``%0``, records that carry no field beside it, records without a
-        title, unknown record types, and one line naming every tag outside the mapped set.
+        title, unknown record types, and one line naming every tag outside the mapped
+        set; each is keyed by record position, because the text carries no file name.
     """
     records = _records(text)
     entries: list[ImportedEntry] = []
     warnings: list[str] = []
     unmapped: set[str] = set()
     for position, record in enumerate(records, start=1):
-        where = f"{filename}: record {position}"
+        where = f"record {position}"
         if "0" not in record:
             warnings.append(f"{where}: no %0 record type; skipped")
             continue
@@ -106,7 +104,7 @@ def read_tagged(text: str, filename: str) -> tuple[list[ImportedEntry], list[str
             entries.append(entry)
     if unmapped:
         warnings.append(
-            f"{filename}: unmapped EndNote tag(s) not imported: "
+            f"unmapped EndNote tag(s) not imported: "
             f"{', '.join('%' + tag for tag in sorted(unmapped))}"
         )
     return entries, warnings
