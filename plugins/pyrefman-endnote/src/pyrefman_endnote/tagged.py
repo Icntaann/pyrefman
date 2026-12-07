@@ -67,37 +67,35 @@ _SINGLE_FIELDS = {
 _KNOWN_TAGS = frozenset(_SINGLE_FIELDS) | frozenset({"0", "A", "D", "K", "R"})
 
 
-def read_tagged(text: str, filename: str) -> tuple[list[ImportedEntry], list[str]]:
+def read_tagged(text: str) -> tuple[list[ImportedEntry], list[str]]:
     """Read the records of an EndNote tagged-text export.
 
     Parameters
     ----------
     text : str
         The whole file, already decoded.
-    filename : str
-        The file's name, prefixed to every report line so a directory import says which
-        file a line came from.
 
     Returns
     -------
     entries : list of ImportedEntry
-        One per ``%0`` record that carries at least one further tag, in file order. A
-        record without a title is kept: the tagged format lets a library hold one, and
-        the core derives a key for it.
+        One per ``%0`` record that carries a title and at least one further tag, in file
+        order. A record without a title is skipped like one in the XML reader.
     warnings : list of str
-        Records without ``%0``, unknown record types, and one line naming every tag
-        outside the mapped set.
+        Records without ``%0``, records that carry no field beside it, records without a
+        title, unknown record types, and one line naming every tag outside the mapped
+        set; each is keyed by record position, because the text carries no file name.
     """
     records = _records(text)
     entries: list[ImportedEntry] = []
     warnings: list[str] = []
     unmapped: set[str] = set()
     for position, record in enumerate(records, start=1):
-        where = f"{filename}: record {position}"
+        where = f"record {position}"
         if "0" not in record:
             warnings.append(f"{where}: no %0 record type; skipped")
             continue
         if set(record) <= {"0"}:
+            warnings.append(f"{where}: no fields; skipped")
             continue
         unmapped |= set(record) - _KNOWN_TAGS
         entry, notes = _entry(record, where)
@@ -106,7 +104,7 @@ def read_tagged(text: str, filename: str) -> tuple[list[ImportedEntry], list[str
             entries.append(entry)
     if unmapped:
         warnings.append(
-            f"{filename}: unmapped EndNote tag(s) not imported: "
+            f"unmapped EndNote tag(s) not imported: "
             f"{', '.join('%' + tag for tag in sorted(unmapped))}"
         )
     return entries, warnings
@@ -121,22 +119,24 @@ def _records(text: str) -> list[dict[str, list[str]]]:
     """
     records: list[dict[str, list[str]]] = []
     current: dict[str, list[str]] = {}
+    last_tag = ""
     for raw in text.splitlines():
         match = _TAG_LINE.match(raw)
         if match is None:
-            if raw.strip() and current:
-                last = next(reversed(current))
-                current[last][-1] = f"{current[last][-1]}\n{raw.rstrip()}".strip()
+            if raw.strip() and current and last_tag:
+                current[last_tag][-1] = f"{current[last_tag][-1]}\n{raw.strip()}".strip()
             continue
         tag, value = match.group(1), (match.group(2) or "").strip()
         if tag == "0":
             if current:
                 records.append(current)
             current = {"0": [value]}
+            last_tag = tag
             continue
         if not current:
             current = {}
         current.setdefault(tag, []).append(value)
+        last_tag = tag
     if current:
         records.append(current)
     return records
@@ -171,6 +171,9 @@ def _entry(record: dict[str, list[str]], where: str) -> tuple[ImportedEntry | No
 
     raw_type = _last(record["0"])
     csl_type, notes = _type_of(raw_type, where)
+    if not fields.get("title"):
+        notes.append(f"{where}: no title; skipped")
+        return None, notes
     return ImportedEntry(key="", type=csl_type, fields=fields, custom=custom), notes
 
 

@@ -77,3 +77,19 @@ def test_a_tagged_file_is_claimed_by_its_record_type_line(tmp_path: Path) -> Non
     assert [reference.fields["title"] for reference in manager.find("claimed by %0")] == [
         "A record claimed by %0"
     ]
+
+
+def test_a_tagged_file_with_a_bare_record_type_line_is_claimed(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register("importers", OtherTaggedImporter())
+    registry.register("importers", EndnoteImporter())
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+    path = tmp_path / "in.enw"
+    path.write_text("%0\n%T A record claimed by a bare %0\n", encoding="utf-8")
+
+    report = manager.import_from(path)
+
+    assert len(report.added) == 1, report.warnings
+    assert [reference.fields["title"] for reference in manager.find("bare %0")] == [
+        "A record claimed by a bare %0"
+    ]

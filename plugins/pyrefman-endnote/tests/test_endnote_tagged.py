@@ -46,6 +46,7 @@ TORTURE = """\
 %0 Review
 %0 Thesis
 %0 Test0
+%T testT0
 %7 test7
 %C testC
 %D testD
@@ -54,11 +55,14 @@ TORTURE = """\
 %J testJ1
 %B testB2
 %0 Journal
+%T testTJournal
 %B testB0
 %0 Book
+%T testTBook
 %B testB1
 %I testI0
 %0 Thesis
+%T testTLast
 %I testI1
 %P testP
 %V testV
@@ -106,6 +110,7 @@ def test_tag_torture_splits_at_every_record_type_and_keeps_the_last_record(
     report = manager.import_from(write(tmp_path / "in.enw", TORTURE))
 
     assert len(report.added) == 5, report.warnings
+    assert sum("no fields; skipped" in line for line in report.warnings) == 8, report.warnings
     records = manager.find("")
     assert [reference.type for reference in records] == [
         "article",
@@ -167,6 +172,30 @@ def test_a_record_without_a_record_type_is_reported_not_created(tmp_path: Path, 
     assert any("no %0" in line for line in report.warnings), report.warnings
 
 
+def test_a_continuation_line_stays_with_the_tag_above_it(tmp_path: Path) -> None:
+    body = "%0 Book\n%A First, A.\n%K a keyword\n%A Second, B.\n    continued\n%T A title\n"
+    manager = manager_at(tmp_path / "library")
+
+    manager.import_from(write(tmp_path / "in.enw", body))
+
+    reference = manager.find("A title")[0]
+    assert reference.fields["author"] == [
+        {"family": "First", "given": "A."},
+        {"family": "Second", "given": "B.\ncontinued"},
+    ]
+    assert reference.fields["keyword"] == "a keyword"
+
+
+def test_a_record_without_a_title_is_reported_not_created(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+
+    report = manager.import_from(write(tmp_path / "in.enw", "%0 Book\n%A Anonymous, A.\n"))
+
+    assert report.added == []
+    assert report.skipped == [str(tmp_path / "in.enw")]
+    assert any("no title" in line for line in report.warnings), report.warnings
+
+
 def test_a_file_that_only_names_a_record_type_yields_no_record(tmp_path: Path) -> None:
     manager = manager_at(tmp_path / "library")
 
@@ -174,6 +203,7 @@ def test_a_file_that_only_names_a_record_type_yields_no_record(tmp_path: Path) -
 
     assert report.added == []
     assert report.skipped == [str(tmp_path / "in.enw")]
+    assert any("no fields" in line for line in report.warnings), report.warnings
 
 
 def test_a_utf16_tagged_export_imports(tmp_path: Path) -> None:
