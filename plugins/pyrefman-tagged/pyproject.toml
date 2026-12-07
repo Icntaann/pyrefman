@@ -24,6 +24,7 @@ dev = ["pytest>=8"]
 [project.entry-points."pyrefman.importers"]
 isi = "pyrefman_tagged:IsiImporter"
 refworks = "pyrefman_tagged:RefworksImporter"
+refer = "pyrefman_tagged:ReferImporter"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyrefman_tagged"]

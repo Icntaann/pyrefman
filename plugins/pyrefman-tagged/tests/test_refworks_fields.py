@@ -116,4 +116,6 @@ def test_an_unknown_reference_type_falls_back_to_article_and_is_reported() -> No
     entries, warnings = entries_from_text(body)
 
     assert entries[0].type == "article"
-    assert warnings == ["record 1: unknown REFWORKS type 'Mystery Format'; imported as article"]
+    assert warnings == [
+        "record 1: unknown REFWORKS record type 'Mystery Format'; imported as article"
+    ]

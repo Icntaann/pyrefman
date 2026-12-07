@@ -1,4 +1,4 @@
-"""Importing ISI / Web of Science tagged text, the first dialect of a shared parser.
+"""Importing tagged plain-text exports, one dialect per format over a shared parser.
 
 A Web of Science, INSPEC or MEDLINE-branded ISI export is a run of ``XX value`` lines: a
 ``PT`` record header, continuation lines indented by three spaces, and an ``ER`` end tag.
@@ -6,8 +6,11 @@ The importer is registered under ``isi`` and claims ``.txt`` and ``.isi``. It de
 ``FN ISI Export Format`` banner as a literal prefix beside a line-start ``PT``, so a
 contested text file is chosen by its content rather than by installation order.
 
-The parser in :mod:`pyrefman_tagged.parser` is the same for every dialect this package will
-carry; :mod:`pyrefman_tagged.dialect` holds the tag table that makes it ISI.
+A Refer / BibIX export is a run of ``%X value`` lines with ``%0`` naming the type and a blank
+line between records; it is registered under ``refer`` and claims ``.txt``.
+
+The parser in :mod:`pyrefman_tagged.parser` is the same for every dialect in this package;
+:mod:`pyrefman_tagged.dialect` holds the tag table that makes it ISI or Refer.
 """
 
 from __future__ import annotations
@@ -20,9 +23,10 @@ from pyrefman.core.selection import Signature
 
 from .dialect import ISI
 from .parser import read_tagged
+from .refer import ReferImporter
 from .refworks import RefworksImporter
 
-__all__ = ["IsiImporter", "RefworksImporter", "entries_from_text"]
+__all__ = ["IsiImporter", "ReferImporter", "RefworksImporter", "entries_from_text"]
 
 
 class IsiImporter:

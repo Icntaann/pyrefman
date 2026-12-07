@@ -99,6 +99,12 @@ IsiImporter
 .. autoclass:: IsiImporter
    :members:
 
+ReferImporter
+-------------
+
+.. autoclass:: ReferImporter
+   :members:
+
 RefworksImporter
 ----------------
 

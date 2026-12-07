@@ -98,6 +98,7 @@ REFWORKS = Dialect(
     type_tags=("RT",),
     type_names=_REFWORKS_TYPES,
     default_type="article",
+    report_unknown_types=True,
     author_tags=("A1",),
     editor_tags=("A2",),
     keyword_tags=("K1",),

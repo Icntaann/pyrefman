@@ -3,9 +3,9 @@
 Imports tagged plain-text reference exports for
 [pyrefman](https://github.com/Icntaann/pyrefman). The formats in this family share a shape —
 `Tag value` lines and a blank line or end tag between records — so they share one parser;
-each format is a dialect table. This package ships the ISI / Web of Science dialect under the
-`pyrefman.importers` entry point named `isi`, and the RefWorks Tagged dialect under
-`refworks`.
+each format is a dialect table. This package ships the ISI / Web of Science, RefWorks
+Tagged and Refer / BibIX dialects under the `pyrefman.importers` entry points named `isi`,
+`refworks` and `refer`.
 
 ```sh
 pip install pyrefman pyrefman-tagged
@@ -42,27 +42,28 @@ An author line is one name, and a line may list several names separated by semic
 `BP`/`EP` pair. The DOI also comes from a bracketed identifier in `ID` when no `DI` is
 present.
 
-## RefWorks Tagged
-
-A RefWorks export opens each record with `RT` and separates records with a blank line. Tags
-are two upper-case characters, and `A1` is the primary author while `A2` is the secondary
-author, imported as the CSL editor.
-
-| RefWorks tag | CSL | RefWorks tag | CSL |
-|---|---|---|---|
-| `RT` | item type | `YR`, `FD` | `issued` |
-| `A1` | `author` | `VO` | `volume` |
-| `A2` | `editor` | `IS` | `issue` |
-| `T1` | `title` | `SP` + `OP` | `page` |
-| `T2`, `JF` | `container-title` | `DO` | `DOI` |
-| `JO` | `container-title-short` | `UL` | `URL` |
-| `AB` | `abstract` | `K1` | `keyword` |
-| `PB`, `PP` | publisher, place | `SN`, `LA` | ISSN, language |
-
 `RT` values map onto CSL types through the translator's own type table — `Journal Article`,
 `Book, Whole`, `Book, Section`, `Conference Proceedings`, `Dissertation`, `Report`, `Web
 Page` and the rest. A value the table does not know imports as `article` and adds a report
 line naming it, so a new RefWorks type is visible instead of silent.
+
+## Refer / BibIX
+
+A Refer export is a run of `%X value` lines: `%0` names the item type, a blank line starts
+the next record, and a line that is not a tag continues the value above it.
+
+| Refer tag | CSL | Refer tag | CSL |
+|---|---|---|---|
+| `%0` | item type | `%D` | `issued` |
+| `%A` | `author` | `%V` | `volume` |
+| `%T` | `title` | `%N` | `issue` |
+| `%J`, `%B` | `container-title` | `%P` | `page` |
+| `%R` | `DOI` | `%U` | `URL` |
+| `%K` | `keyword` | `%X` | `abstract` |
+
+`%0` names map onto CSL types (`Book` → `book`, `Book Section` → `chapter`, `Conference
+Paper` → `paper-conference`, and so on); an unknown name imports as `article` with a report
+line naming it.
 
 ## What it reports
 
@@ -82,10 +83,12 @@ and bad bytes never raise.
 
 ## Detection
 
-The importer claims `.txt` and `.isi` and declares two signatures — the literal
-`FN ISI Export Format` banner and a line-start `PT` tag. A text file is therefore claimed
-by its content rather than by installation order, and `fmt="isi"` selects the importer when
-the suffix lies.
+The ISI importer claims `.txt` and `.isi` and declares two signatures — the literal
+`FN ISI Export Format` banner and a line-start `PT` tag. The Refer importer claims `.txt`
+and declares the literal `%0 ` type line before a line-start percent tag, so its prefix
+outranks EndNote's `%0` regex. A text file is therefore claimed by its content rather than
+by installation order, and `fmt="isi"` or `fmt="refer"` selects the importer when the
+suffix lies.
 
 The RefWorks importer claims `.txt` with a line-start `RT` tag. With both installed, an ISI
 file is claimed by `FN`/`PT` and a RefWorks file by `RT`; `fmt="refworks"` selects it

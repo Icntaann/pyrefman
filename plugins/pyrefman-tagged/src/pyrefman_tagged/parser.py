@@ -160,7 +160,6 @@ def _entry(
     title = _joined(record.get(dialect.title_tag, []))
     if not title:
         return None, [f"record {position}: no title; skipped"]
-    item_type, unknown_type = _item_type(record, dialect)
     fields: dict[str, Any] = {}
     for tag, name in dialect.fields.items():
         value = _joined(record.get(tag, []))
@@ -196,6 +195,7 @@ def _entry(
     }
     if identifiers:
         custom["identifiers"] = identifiers
+    item_type, type_notes = _item_type(record, position, dialect)
     return (
         ImportedEntry(
             key="",
@@ -204,7 +204,7 @@ def _entry(
             source=dialect.name,
             custom=custom,
         ),
-        _type_warning(dialect, unknown_type, item_type, position),
+        type_notes,
     )
 
 
@@ -345,27 +345,27 @@ def _month_of(token: str) -> int | None:
     return _MONTHS.get(text[:3])
 
 
-def _item_type(record: dict[str, list[str]], dialect: Dialect) -> tuple[str, str]:
-    """The CSL type and, when nothing matched, the first type value the record carried."""
+def _item_type(
+    record: dict[str, list[str]], position: int, dialect: Dialect
+) -> tuple[str, list[str]]:
+    """The CSL type named by the dialect's type tags, else its default.
+
+    Returns the type and any report line. A dialect that sets ``report_unknown_types``
+    names the first value it could not place, so a fallback is visible instead of silent.
+    """
+    unknown = ""
     for tag in dialect.type_tags:
         for value in record.get(tag, []):
+            if not value.strip():
+                continue
             item_type = dialect.type_names.get(" ".join(value.lower().split()))
             if item_type is not None:
-                return item_type, ""
-    for tag in dialect.type_tags:
-        for value in record.get(tag, []):
-            if value:
-                return dialect.default_type, value
-    return dialect.default_type, ""
-
-
-def _type_warning(dialect: Dialect, unknown: str, item_type: str, position: int) -> list[str]:
-    """A report line for a type value no dialect row knows, else nothing."""
-    if not unknown:
-        return []
-    return [
-        (
-            f"record {position}: unknown {dialect.name.upper()} type {unknown!r}; "
-            f"imported as {item_type}"
+                return item_type, []
+            unknown = unknown or value
+    if unknown and dialect.report_unknown_types:
+        note = (
+            f"record {position}: unknown {dialect.name.upper()} record type "
+            f"{unknown!r}; imported as {dialect.default_type}"
         )
-    ]
+        return dialect.default_type, [note]
+    return dialect.default_type, []
