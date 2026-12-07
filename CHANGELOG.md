@@ -349,6 +349,12 @@ separately, so one entry per package.
   Windows-1252 exports import too; needs `pyrefman` 0.1.0a9.
 - `entries_from_text(text)` parses a document already in memory and returns what
   `load(path)` returns without the file name in its warnings (ADR-0007).
+- `RefworksImporter` under `pyrefman.importers`, answering `refworks` for RefWorks Tagged
+  exports. `RT` types map onto CSL (a value the table does not know imports as `article`
+  with a report line), `A1` is the author and `A2` the editor, and title, journal, year,
+  volume, issue, start and other page, DOI, URL, abstract and keywords land in their CSL
+  fields. A line-anchored `RT` signature lets a `.txt` file shared with ISI reach its own
+  importer in either registration order.
 - A tag outside the dialect table is named once per file, not once per record. A record
   without a title is reported and skipped; an empty file, an unreadable file and a document
   with no records are report lines, never exceptions.

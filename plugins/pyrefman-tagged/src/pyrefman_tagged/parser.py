@@ -91,6 +91,7 @@ def _known_tags(dialect: Dialect) -> set[str]:
     """Every tag the dialect reads, plus its structural bookkeeping."""
     tags = set(dialect.fields)
     tags.update(dialect.author_tags)
+    tags.update(dialect.editor_tags)
     tags.update(dialect.keyword_tags)
     tags.update(dialect.date_tags)
     tags.update(dialect.start_page_tags)
@@ -159,6 +160,7 @@ def _entry(
     title = _joined(record.get(dialect.title_tag, []))
     if not title:
         return None, [f"record {position}: no title; skipped"]
+    item_type, unknown_type = _item_type(record, dialect)
     fields: dict[str, Any] = {}
     for tag, name in dialect.fields.items():
         value = _joined(record.get(tag, []))
@@ -168,6 +170,10 @@ def _entry(
     authors = authors_of(author_parts)
     if authors:
         fields["author"] = authors
+    editor_parts = [part for tag in dialect.editor_tags for part in record.get(tag, [])]
+    editors = authors_of(editor_parts)
+    if editors:
+        fields["editor"] = editors
     keywords = _keywords(record, dialect)
     if keywords:
         fields["keyword"] = keywords
@@ -193,12 +199,12 @@ def _entry(
     return (
         ImportedEntry(
             key="",
-            type=_item_type(record, dialect),
+            type=item_type,
             fields=fields,
             source=dialect.name,
             custom=custom,
         ),
-        [],
+        _type_warning(dialect, unknown_type, item_type, position),
     )
 
 
@@ -224,12 +230,17 @@ def _first(parts: list[str]) -> str:
 
 
 def _keywords(record: dict[str, list[str]], dialect: Dialect) -> str:
-    """Every keyword the record carries, one comma-separated CSL ``keyword`` value."""
+    """Every keyword the record carries, one comma-separated CSL ``keyword`` value.
+
+    A repeated tag line and a semicolon-separated value both carry one keyword each, so
+    RefWorks' one ``K1`` per keyword and ISI's ``KW a; b`` read the same way.
+    """
     keywords: list[str] = []
     for tag in dialect.keyword_tags:
-        for chunk in _KEYWORD_SEPARATOR.split(_joined(record.get(tag, []))):
-            if chunk.strip():
-                keywords.append(chunk.strip())
+        for part in record.get(tag, []):
+            for chunk in _KEYWORD_SEPARATOR.split(part):
+                if chunk.strip():
+                    keywords.append(chunk.strip())
     return ", ".join(keywords)
 
 
@@ -334,11 +345,27 @@ def _month_of(token: str) -> int | None:
     return _MONTHS.get(text[:3])
 
 
-def _item_type(record: dict[str, list[str]], dialect: Dialect) -> str:
-    """The CSL type named by the dialect's type tags, else its default."""
+def _item_type(record: dict[str, list[str]], dialect: Dialect) -> tuple[str, str]:
+    """The CSL type and, when nothing matched, the first type value the record carried."""
     for tag in dialect.type_tags:
         for value in record.get(tag, []):
             item_type = dialect.type_names.get(" ".join(value.lower().split()))
             if item_type is not None:
-                return item_type
-    return dialect.default_type
+                return item_type, ""
+    for tag in dialect.type_tags:
+        for value in record.get(tag, []):
+            if value:
+                return dialect.default_type, value
+    return dialect.default_type, ""
+
+
+def _type_warning(dialect: Dialect, unknown: str, item_type: str, position: int) -> list[str]:
+    """A report line for a type value no dialect row knows, else nothing."""
+    if not unknown:
+        return []
+    return [
+        (
+            f"record {position}: unknown {dialect.name.upper()} type {unknown!r}; "
+            f"imported as {item_type}"
+        )
+    ]

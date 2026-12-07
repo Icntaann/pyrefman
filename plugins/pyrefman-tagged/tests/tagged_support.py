@@ -10,11 +10,17 @@ from pyrefman import ReferenceManager
 from pyrefman.plugins import Registry
 
 
+def manager_with(root: Path, *importers: object) -> ReferenceManager:
+    """A manager with exactly the named importers registered, in that order."""
+    registry = Registry()
+    for importer in importers:
+        registry.register("importers", importer)
+    return ReferenceManager(root, registry=registry)
+
+
 def manager_at(root: Path) -> ReferenceManager:
     """A manager with the ISI importer registered."""
-    registry = Registry()
-    registry.register("importers", IsiImporter())
-    return ReferenceManager(root, registry=registry)
+    return manager_with(root, IsiImporter())
 
 
 def write(path: Path, body: str) -> Path:
