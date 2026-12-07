@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from mods_support import manager_at, write, write_encoded
-from pyrefman_mods import ModsImporter
+from pyrefman_mods import ModsImporter, entries_from_text
 
 from pyrefman import ReferenceManager
 from pyrefman.core.selection import Signature
@@ -151,6 +151,16 @@ IDENTIFIERS = """\
   </location>
 </mods>
 """
+
+
+def test_a_host_item_with_a_plural_pages_extent_keeps_the_page_range(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+    body = HOST.replace('unit="page"', 'unit="pages"')
+
+    report = manager.import_from(write(tmp_path / "host.xml", body))
+
+    assert report.warnings == [], "a plural pages extent is the normal repository export"
+    assert manager.find("Benthic response")[0].fields["page"] == "610-620"
 
 
 def test_identifiers_and_the_location_url_survive(tmp_path: Path) -> None:
@@ -354,19 +364,56 @@ GENRE_ONLY = """\
 """
 
 
-def test_a_genre_alone_still_produces_an_entry(tmp_path: Path) -> None:
+def test_a_genre_alone_does_not_create_a_titleless_record(tmp_path: Path) -> None:
     manager = manager_at(tmp_path / "library")
+    source = write(tmp_path / "genre.xml", GENRE_ONLY)
 
-    report = manager.import_from(write(tmp_path / "genre.xml", GENRE_ONLY))
+    report = manager.import_from(source)
 
-    assert len(report.added) == 1, report.warnings
-    assert manager.find("anon")[0].type == "paper-conference"
+    assert report.added == [], "a record without a title is skipped, as in EndNote and MEDLINE"
+    assert report.skipped == [str(source)]
     assert report.warnings == [
+        "genre.xml: mods 1: no title; skipped",
         (
             "genre.xml: element(s) outside the supported subset not imported: "
             "identifier (type=citekey) (1)"
-        )
+        ),
     ]
+
+
+def test_an_empty_publisher_is_not_written_as_an_empty_field(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+    body = """\
+<mods xmlns="http://www.loc.gov/mods/v3">
+  <titleInfo>
+    <title>A record without a named publisher</title>
+  </titleInfo>
+  <originInfo>
+    <publisher></publisher>
+    <place>
+      <placeTerm type="text">Heidelberg</placeTerm>
+    </place>
+  </originInfo>
+</mods>
+"""
+
+    manager.import_from(write(tmp_path / "publisher.xml", body))
+
+    record = manager.find("without a named publisher")[0]
+    assert "publisher" not in record.fields, "an empty element is not a publisher"
+    assert record.fields["publisher-place"] == "Heidelberg"
+
+
+def test_entries_from_text_parses_the_same_records_as_load(tmp_path: Path) -> None:
+    path = write(tmp_path / "outside.xml", OUTSIDE)
+
+    entries, warnings = entries_from_text(OUTSIDE)
+    loaded, load_warnings = ModsImporter().load(path)
+
+    assert entries == loaded, "the text function is the same parse as load()"
+    assert load_warnings == [f"{path.name}: {warning}" for warning in warnings], (
+        "load() adds the file name; the text function does not"
+    )
 
 
 BROKEN = '<mods xmlns="http://www.loc.gov/mods/v3"><titleInfo><title>x</titleInfo></mods>'

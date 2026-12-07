@@ -20,7 +20,9 @@ manager.export_to("deposit.xml", fmt="mods")
 ```
 
 One `<mods>` element is one reference; inside a `<modsCollection>` every `<mods>` becomes
-its own reference, in document order. An empty `<mods>` yields nothing.
+its own reference, in document order. An empty `<mods>` yields nothing. A record without a
+title is reported and skipped, as in EndNote and MEDLINE: a blank reference is worse than a
+reported omission.
 
 ## What it reads
 
@@ -41,6 +43,8 @@ report, so a record is usable without carrying the whole element universe:
 A personal name keeps its `family` and `given` parts; a corporate name, a name part without
 a type, or a name with no parts becomes a CSL literal. A name whose role is neither
 `author`, `creator` nor `editor` is not guessed into an author — it is named in the report.
+An empty `publisher` element is not a value: `publisher` is only set when the element
+carries text, the same way `place` only sets `publisher-place` when a `placeTerm` does.
 
 The genre literal decides the CSL type (`journalArticle` → `article-journal`,
 `Conference Publication` → `paper-conference`, `book` → `book`, and so on), because the
@@ -59,7 +63,7 @@ it becomes container information:
 | `titleInfo/title` | `container-title` |
 | `part/detail type="volume"/number` | `volume` |
 | `part/detail type="issue"/number` | `issue` |
-| `part/extent unit="page"` `start`/`end` | `page`, as `"610-620"` |
+| `part/extent unit="page"` or `"pages"` `start`/`end` | `page`, as `"610-620"` |
 | `identifier type="issn"` or `"isbn"` | `ISSN` or `ISBN` |
 | `originInfo` publisher, place, date | `publisher`, `publisher-place`, `issued` |
 
@@ -100,7 +104,21 @@ line. The same applies to a qualifier the importer declines to guess, such as
 `identifier (type=citekey)`. The record imports anyway; nothing raises for the content.
 
 A file that is not well-formed XML, a file with no `<mods>` element and an empty `<mods>`
-are report lines too — the import continues with the next file.
+are report lines too — the import continues with the next file. A record that carries no
+`titleInfo/title` is reported as `no title; skipped` and is not imported, whatever else it
+contains.
+
+## Reading from text
+
+`entries_from_text(text)` parses a document that is already in memory without writing a
+temporary file. It returns the same entries and warnings as `load(path)`, with the warnings
+not prefixed by a file name.
+
+```python
+from pyrefman_mods import entries_from_text
+
+entries, warnings = entries_from_text(response.text)
+```
 
 ## Detection
 
