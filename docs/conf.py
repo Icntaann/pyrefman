@@ -74,6 +74,7 @@ IMPLEMENTATIONS = {
         "pyrefman_hayagriva.HayagrivaImporter",
         "pyrefman_pdf.PdfImporter",
         "pyrefman_ris.RisImporter",
+        "pyrefman_cff.CffImporter",
     ],
     "pyrefman.ports.Exporter": [
         "pyrefman_bibtex.BibTeXExporter",
@@ -82,6 +83,7 @@ IMPLEMENTATIONS = {
         "pyrefman_csv.CsvExporter",
         "pyrefman_hayagriva.HayagrivaExporter",
         "pyrefman_ris.RisExporter",
+        "pyrefman_cff.CffExporter",
     ],
 }
 
