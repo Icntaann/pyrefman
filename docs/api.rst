@@ -174,10 +174,11 @@ implementations are read together.
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``cff``
    * - :class:`pyrefman_endnote.EndnoteImporter`
      - ``pyrefman-endnote``
-     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.xml``
+     - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.xml`` and ``.enw``
+       (XML and tagged text)
    * - :class:`pyrefman_endnote.EndnoteExporter`
      - ``pyrefman-endnote``
-     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``endnote``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``endnote`` (writes XML)
    * - :class:`pyrefman_medline.MedlineImporter`
      - ``pyrefman-medline``
      - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.nbib`` and ``.xml``

@@ -40,7 +40,7 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - reads and writes Citation File Format files, one entry per file
      - :class:`pyrefman_cff.CffImporter`, :class:`pyrefman_cff.CffExporter`
    * - ``pyrefman-endnote``
-     - reads and writes EndNote XML exports
+     - reads EndNote XML and tagged ``.enw`` text, writes XML
      - :class:`pyrefman_endnote.EndnoteImporter`, :class:`pyrefman_endnote.EndnoteExporter`
    * - ``pyrefman-medline``
      - imports PubMed ``.nbib`` exports and PubMed XML
