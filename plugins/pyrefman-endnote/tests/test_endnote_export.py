@@ -242,6 +242,9 @@ def test_the_exporter_is_reachable_by_its_format_name(tmp_path: Path) -> None:
 
     written = manager.export_to(tmp_path / "out.xml", fmt="endnote")
 
+    root = ET.parse(written).getroot()
     assert written == tmp_path / "out.xml"
-    assert written.exists()
+    assert [element.text for element in root.findall("./records/record/titles/title")] == [
+        "Reachable"
+    ]
     assert written.read_text(encoding="utf-8").startswith("<?xml")
