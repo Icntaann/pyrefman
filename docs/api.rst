@@ -195,3 +195,6 @@ implementations are read together.
    * - :class:`pyrefman_tagged.IsiImporter`
      - ``pyrefman-tagged``
      - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.txt`` and ``.isi``
+   * - :class:`pyrefman_tagged.OvidImporter`
+     - ``pyrefman-tagged``
+     - :class:`Importer <pyrefman.ports.Importer>`, extension ``.txt``

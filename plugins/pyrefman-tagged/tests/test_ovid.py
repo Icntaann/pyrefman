@@ -1,0 +1,99 @@
+"""Ovid import at the façade: a real Ovid export puts every record in the library.
+
+Both records are lifted from JabRef's ``OvidImporterTest3.txt`` fixture; the expected
+values are the ones that fixture asserts in ``OvidImporterTest.java``.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from ovid_support import manager_at, write
+
+EXPORT = """\
+<1337>
+Score
+  *****
+Accession Number
+  00042637-900000000-99667.
+Author
+  Holstiege, Jakob 1;  Mathes, Tim 2;  Pieper, Dawid 2
+Institution
+  (1)Institute of Research in Rehabilitational Medicine at Ulm University
+Title
+  Effects of computer-aided clinical decision support systems in improving antibiotic
+  prescribing by primary care providers: a systematic review.[Review]
+Source
+  Journal of the American Medical Informatics Association.   21(6):1039-1046, November 2014.
+Abstract
+  Lorem ipsum abstract
+Author Keywords
+  computer-aided clinical decision support;  CDSS;  medical decision-making
+ISSN
+  1067-5027
+DOI Number
+  10.1136/amiajnl-2014-002886
+
+<1338>
+Title
+  Listening: Important to the Stuff of a Life.[Miscellaneous]
+Source
+  Nursing Science Quarterly.   28(2):103-106, April 2015.
+DOI Number
+  10.1177/0894318415571606
+"""
+
+
+def test_a_real_export_imports_every_record(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+
+    report = manager.import_from(write(tmp_path / "export.txt", EXPORT))
+
+    assert len(report.added) == 2, report.warnings
+    assert [reference.title for reference in manager.find("")] == [
+        (
+            "Effects of computer-aided clinical decision support systems in improving "
+            "antibiotic prescribing by primary care providers: a systematic review"
+        ),
+        "Listening: Important to the Stuff of a Life",
+    ], "the bracketed Ovid type suffix is not part of the title"
+
+
+def test_a_record_maps_its_citation_fields(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+
+    manager.import_from(write(tmp_path / "export.txt", EXPORT))
+
+    reference = manager.find("clinical decision support")[0]
+    assert reference.type == "article-journal"
+    assert reference.fields["author"] == [
+        {"family": "Holstiege", "given": "Jakob"},
+        {"family": "Mathes", "given": "Tim"},
+        {"family": "Pieper", "given": "Dawid"},
+    ], "a trailing affiliation marker is not part of the name"
+    assert reference.fields["container-title"] == (
+        "Journal of the American Medical Informatics Association"
+    )
+    assert reference.fields["volume"] == "21"
+    assert reference.fields["issue"] == "6"
+    assert reference.fields["page"] == "1039-1046"
+    assert reference.fields["issued"] == {"date-parts": [[2014]]}
+    assert reference.fields["DOI"] == "10.1136/amiajnl-2014-002886"
+    assert reference.fields["keyword"] == (
+        "computer-aided clinical decision support, CDSS, medical decision-making"
+    )
+    assert ("ovid", "00042637-900000000-99667") in reference.identifiers()
+
+
+def test_the_second_record_keeps_its_own_source_fields(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+
+    manager.import_from(write(tmp_path / "export.txt", EXPORT))
+
+    reference = manager.find("Stuff of a Life")[0]
+    assert reference.fields["container-title"] == "Nursing Science Quarterly"
+    assert reference.fields["volume"] == "28"
+    assert reference.fields["issue"] == "2"
+    assert reference.fields["page"] == "103-106"
+    assert reference.fields["issued"] == {"date-parts": [[2015]]}
+    assert reference.fields["DOI"] == "10.1177/0894318415571606"

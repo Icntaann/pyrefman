@@ -98,3 +98,9 @@ IsiImporter
 
 .. autoclass:: IsiImporter
    :members:
+
+OvidImporter
+------------
+
+.. autoclass:: OvidImporter
+   :members:

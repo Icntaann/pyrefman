@@ -6,8 +6,9 @@ The importer is registered under ``isi`` and claims ``.txt`` and ``.isi``. It de
 ``FN ISI Export Format`` banner as a literal prefix beside a line-start ``PT``, so a
 contested text file is chosen by its content rather than by installation order.
 
-The parser in :mod:`pyrefman_tagged.parser` is the same for every dialect this package will
-carry; :mod:`pyrefman_tagged.dialect` holds the tag table that makes it ISI.
+The parser in :mod:`pyrefman_tagged.parser` is the same for every dialect this package
+carries; :mod:`pyrefman_tagged.dialect` holds the tag table that makes it ISI, and
+:mod:`pyrefman_tagged.ovid` adds Ovid's record header and its ``Source`` line.
 """
 
 from __future__ import annotations
@@ -19,9 +20,10 @@ from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.selection import Signature
 
 from .dialect import ISI
+from .ovid import OvidImporter
 from .parser import read_tagged
 
-__all__ = ["IsiImporter", "entries_from_text"]
+__all__ = ["IsiImporter", "OvidImporter", "entries_from_text"]
 
 
 class IsiImporter:

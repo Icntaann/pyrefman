@@ -23,6 +23,7 @@ dev = ["pytest>=8"]
 
 [project.entry-points."pyrefman.importers"]
 isi = "pyrefman_tagged:IsiImporter"
+ovid = "pyrefman_tagged:OvidImporter"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyrefman_tagged"]
