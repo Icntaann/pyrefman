@@ -18,6 +18,8 @@ separately, so one entry per package.
 - A whole-file reader, `pyrefman.core.encoding.read_text`: an importer decodes UTF-8, a
   byte-order mark, UTF-16 with or without one and Windows-1252 with a single policy, and
   bad bytes never raise. `pyrefman-bibtex` reads through it.
+- The documentation dependencies are a declared `docs` group, and a CI docs job builds the
+  site with warnings as errors, so documentation cannot drift unnoticed.
 
 **Changed**
 

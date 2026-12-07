@@ -36,3 +36,21 @@ jobs:
       - name: Plugin tests
         run: |
           for plugin in plugins/*/; do uv run pytest -q "$plugin/tests"; done
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          uv sync --group docs
+          uv pip install -e .
+          for plugin in plugins/*/; do uv pip install -e "$plugin"; done
+
+      - name: Build docs
+        run: uv run sphinx-build -W -b html docs .tmp/docs-build

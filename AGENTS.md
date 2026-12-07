@@ -11,6 +11,8 @@ Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
 - Checks: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`,
   `uv run pytest`. The pre-commit hook runs the same four, so a commit that cannot pass CI
   cannot be made locally either.
+- Docs: `uv sync --group docs`, then `uv run sphinx-build -W -b html docs .tmp/docs-build`.
+  CI has a docs job that does the same; a warning fails it.
 - **After every push, look at the result**: `gh run list --limit 1`. CI has failed twice while
   the local loop looked green, and nobody noticed until much later.
 - Long files: write a skeleton under 40 lines, then extend it with `edit` in blocks under

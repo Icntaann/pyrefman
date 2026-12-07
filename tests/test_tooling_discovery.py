@@ -45,6 +45,28 @@ def test_ci_installs_and_tests_plugins_from_a_glob() -> None:
         assert "plugins/pyrefman-" not in steps[name], f"{name} still names a plugin"
 
 
+def test_docs_dependencies_are_a_declared_group() -> None:
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    docs = config["dependency-groups"]["docs"]
+    names = {dependency.split(">=")[0].strip() for dependency in docs}
+
+    assert {"sphinx", "numpydoc", "myst-parser", "pydata-sphinx-theme"} <= names, (
+        "the docs build must be installable from one dependency group"
+    )
+
+
+def test_ci_builds_the_docs_from_that_group() -> None:
+    workflow = yaml.safe_load(
+        (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    )
+    steps = {
+        step["name"]: step["run"] for step in workflow["jobs"]["docs"]["steps"] if "run" in step
+    }
+
+    assert "--group docs" in steps["Install"], "the docs job must install the docs group"
+    assert "sphinx-build -W" in steps["Build docs"], "docs warnings must fail the job"
+
+
 def test_the_docs_import_every_plugin_without_a_per_package_entry() -> None:
     conf = (ROOT / "docs" / "conf.py").read_text(encoding="utf-8")
 
