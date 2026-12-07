@@ -363,6 +363,12 @@ separately, so one entry per package.
 - A tag outside the dialect table is named once per file, not once per record. A record
   without a title is reported and skipped; an empty file, an unreadable file and a document
   with no records are report lines, never exceptions.
+- `OvidImporter` under `pyrefman.importers`, answering `ovid` for Ovid's tagged `.txt`
+  export: the `<n>` record header, a field name with an indented value, and the accession
+  number, author, title, source, year, volume, issue, pages and DOI. `Source` is split into
+  journal, volume, issue, pages and year; the bracketed type suffix is stripped from the
+  title and affiliation markers from authors. It declares a `<n>`-header-plus-`Title`
+  signature, so the same `.txt` suffix is decided by content in either installation order.
 
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 

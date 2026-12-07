@@ -6,11 +6,14 @@ The importer is registered under ``isi`` and claims ``.txt`` and ``.isi``. It de
 ``FN ISI Export Format`` banner as a literal prefix beside a line-start ``PT``, so a
 contested text file is chosen by its content rather than by installation order.
 
-A Refer / BibIX export is a run of ``%X value`` lines with ``%0`` naming the type and a blank
-line between records; it is registered under ``refer`` and claims ``.txt``.
+A RefWorks export opens each record with ``RT``; a Refer / BibIX export is a run of
+``%X value`` lines with ``%0`` naming the type and a blank line between records; an Ovid
+export writes a ``<n>`` record header, one field name per line and an indented value. They
+are registered under ``refworks``, ``refer`` and ``ovid``, and all claim ``.txt``.
 
 The parser in :mod:`pyrefman_tagged.parser` is the same for every dialect in this package;
-:mod:`pyrefman_tagged.dialect` holds the tag table that makes it ISI or Refer.
+:mod:`pyrefman_tagged.dialect` holds the tag tables, and :mod:`pyrefman_tagged.ovid` adds
+Ovid's record header and its ``Source`` line.
 """
 
 from __future__ import annotations
@@ -22,11 +25,12 @@ from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.selection import Signature
 
 from .dialect import ISI
+from .ovid import OvidImporter
 from .parser import read_tagged
 from .refer import ReferImporter
 from .refworks import RefworksImporter
 
-__all__ = ["IsiImporter", "ReferImporter", "RefworksImporter", "entries_from_text"]
+__all__ = ["IsiImporter", "OvidImporter", "ReferImporter", "RefworksImporter", "entries_from_text"]
 
 
 class IsiImporter:
