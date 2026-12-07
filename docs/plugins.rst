@@ -51,6 +51,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-mods``
      - reads and writes MODS records from repository exports
      - :class:`pyrefman_mods.ModsImporter`, :class:`pyrefman_mods.ModsExporter`
+   * - ``pyrefman-tagged``
+     - imports ISI / Web of Science tagged text, the first of the tagged-text dialects
+     - :class:`pyrefman_tagged.IsiImporter`
 
 The notes each package ships with
 ---------------------------------
@@ -71,3 +74,4 @@ The notes each package ships with
    plugin-medline
    plugin-marc
    plugin-mods
+   plugin-tagged
