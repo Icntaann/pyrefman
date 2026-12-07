@@ -90,3 +90,11 @@ RisImporter
 
 .. autoclass:: RisImporter
    :members:
+
+.. currentmodule:: pyrefman_tagged
+
+IsiImporter
+-----------
+
+.. autoclass:: IsiImporter
+   :members:
