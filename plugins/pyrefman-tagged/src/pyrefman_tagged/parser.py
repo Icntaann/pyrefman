@@ -190,15 +190,16 @@ def _entry(
     }
     if identifiers:
         custom["identifiers"] = identifiers
+    item_type, type_notes = _item_type(record, position, dialect)
     return (
         ImportedEntry(
             key="",
-            type=_item_type(record, dialect),
+            type=item_type,
             fields=fields,
             source=dialect.name,
             custom=custom,
         ),
-        [],
+        type_notes,
     )
 
 
@@ -334,11 +335,27 @@ def _month_of(token: str) -> int | None:
     return _MONTHS.get(text[:3])
 
 
-def _item_type(record: dict[str, list[str]], dialect: Dialect) -> str:
-    """The CSL type named by the dialect's type tags, else its default."""
+def _item_type(
+    record: dict[str, list[str]], position: int, dialect: Dialect
+) -> tuple[str, list[str]]:
+    """The CSL type named by the dialect's type tags, else its default.
+
+    Returns the type and any report line. A dialect that sets ``report_unknown_types``
+    names the first value it could not place, so a fallback is visible instead of silent.
+    """
+    unknown = ""
     for tag in dialect.type_tags:
         for value in record.get(tag, []):
+            if not value.strip():
+                continue
             item_type = dialect.type_names.get(" ".join(value.lower().split()))
             if item_type is not None:
-                return item_type
-    return dialect.default_type
+                return item_type, []
+            unknown = unknown or value
+    if unknown and dialect.report_unknown_types:
+        note = (
+            f"record {position}: unknown {dialect.name.upper()} record type "
+            f"{unknown!r}; imported as {dialect.default_type}"
+        )
+        return dialect.default_type, [note]
+    return dialect.default_type, []

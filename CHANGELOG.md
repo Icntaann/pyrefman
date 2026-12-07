@@ -347,6 +347,11 @@ separately, so one entry per package.
   tag (not MEDLINE's `PT  -` spelling), so a `.txt` file is claimed by its content among
   several text importers. Reads through `pyrefman.core.encoding.read_text`, so UTF-16 and
   Windows-1252 exports import too; needs `pyrefman` 0.1.0a9.
+- Refer / BibIX imports through the same package under the entry point named `refer`:
+  authors, title, journal (`%J`/`%B`), date, volume, issue, pages, DOI, URL, keywords and
+  abstract, with `%0` names mapped onto CSL types and an unknown name reported as it falls
+  back to `article`. The literal `%0 ` prefix outranks EndNote's line-start `%0` regex, so
+  a Refer file reaches this importer while an EndNote `.enw` still reaches `endnote`.
 - `entries_from_text(text)` parses a document already in memory and returns what
   `load(path)` returns without the file name in its warnings (ADR-0007).
 - A tag outside the dialect table is named once per file, not once per record. A record

@@ -3,8 +3,8 @@
 Imports tagged plain-text reference exports for
 [pyrefman](https://github.com/Icntaann/pyrefman). The formats in this family share a shape —
 `Tag value` lines and a blank line or end tag between records — so they share one parser;
-each format is a dialect table. This package starts with the ISI / Web of Science dialect
-under the `pyrefman.importers` entry point named `isi`.
+each format is a dialect table. This package carries the ISI / Web of Science dialect under
+the `pyrefman.importers` entry point named `isi`, and Refer / BibIX under `refer`.
 
 ```sh
 pip install pyrefman pyrefman-tagged
@@ -41,6 +41,24 @@ An author line is one name, and a line may list several names separated by semic
 `BP`/`EP` pair. The DOI also comes from a bracketed identifier in `ID` when no `DI` is
 present.
 
+## Refer / BibIX
+
+A Refer export is a run of `%X value` lines: `%0` names the item type, a blank line starts
+the next record, and a line that is not a tag continues the value above it.
+
+| Refer tag | CSL | Refer tag | CSL |
+|---|---|---|---|
+| `%0` | item type | `%D` | `issued` |
+| `%A` | `author` | `%V` | `volume` |
+| `%T` | `title` | `%N` | `issue` |
+| `%J`, `%B` | `container-title` | `%P` | `page` |
+| `%R` | `DOI` | `%U` | `URL` |
+| `%K` | `keyword` | `%X` | `abstract` |
+
+`%0` names map onto CSL types (`Book` → `book`, `Book Section` → `chapter`, `Conference
+Paper` → `paper-conference`, and so on); an unknown name imports as `article` with a report
+line naming it.
+
 ## What it reports
 
 - A record without a title is skipped with its position (`record 3: no title`) instead of
@@ -59,10 +77,12 @@ and bad bytes never raise.
 
 ## Detection
 
-The importer claims `.txt` and `.isi` and declares two signatures — the literal
-`FN ISI Export Format` banner and a line-start `PT` tag. A text file is therefore claimed
-by its content rather than by installation order, and `fmt="isi"` selects the importer when
-the suffix lies.
+The ISI importer claims `.txt` and `.isi` and declares two signatures — the literal
+`FN ISI Export Format` banner and a line-start `PT` tag. The Refer importer claims `.txt`
+and declares the literal `%0 ` type line before a line-start percent tag, so its prefix
+outranks EndNote's `%0` regex. A text file is therefore claimed by its content rather than
+by installation order, and `fmt="isi"` or `fmt="refer"` selects the importer when the
+suffix lies.
 
 `entries_from_text(text)` parses a document already in memory and returns the same entries
 and warnings as `load(path)`, without the file-name prefix.

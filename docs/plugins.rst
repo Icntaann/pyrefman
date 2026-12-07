@@ -52,8 +52,8 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - reads and writes MODS records from repository exports
      - :class:`pyrefman_mods.ModsImporter`, :class:`pyrefman_mods.ModsExporter`
    * - ``pyrefman-tagged``
-     - imports ISI / Web of Science tagged text, the first of the tagged-text dialects
-     - :class:`pyrefman_tagged.IsiImporter`
+     - imports ISI / Web of Science and Refer / BibIX tagged text
+     - :class:`pyrefman_tagged.IsiImporter`, :class:`pyrefman_tagged.ReferImporter`
 
 The notes each package ships with
 ---------------------------------

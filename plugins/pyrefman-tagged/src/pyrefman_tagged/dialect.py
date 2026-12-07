@@ -40,6 +40,9 @@ class Dialect:
         Lower-cased type value onto its CSL item type.
     default_type : str
         CSL type used when no type value is recognised.
+    report_unknown_types : bool
+        Whether an unrecognised type value is named in the warnings, not only replaced by
+        ``default_type``.
     author_tags : tuple of str
         Tags whose values are author names, one name per line or semicolon.
     keyword_tags : tuple of str
@@ -69,6 +72,7 @@ class Dialect:
     type_tags: tuple[str, ...] = ()
     type_names: Mapping[str, str] = field(default_factory=dict)
     default_type: str = "article"
+    report_unknown_types: bool = False
     author_tags: tuple[str, ...] = ("AU",)
     keyword_tags: tuple[str, ...] = ()
     date_tags: tuple[str, ...] = ("PY",)
@@ -111,6 +115,62 @@ _ISI_TYPES = {
     "erratum": "article-journal",
     "news item": "article-journal",
 }
+
+#: A Refer tag line: ``%`` and one code (letters, digits, ``*``, ``$`` or ``@``), then the
+#: value after one space. A bare ``%0`` is accepted; the value may be empty.
+_REFER_TAG_LINE = re.compile(r"^%([A-Z0-9*$@])(?:[ \t](.*))?$")
+
+#: Refer / BibIX ``%0`` values onto CSL item types. The names are Zotero's ``typeMap`` and
+#: ``inputTypeMap`` values, lower-cased; anything else falls back to ``article``.
+_REFER_TYPES = {
+    "ancient text": "book",
+    "artwork": "graphic",
+    "audio": "song",
+    "audiovisual material": "motion_picture",
+    "bill": "legislation",
+    "book": "book",
+    "book section": "chapter",
+    "case": "legal_case",
+    "chart or table": "graphic",
+    "classical work": "book",
+    "computer program": "software",
+    "conference paper": "paper-conference",
+    "conference proceedings": "paper-conference",
+    "dictionary": "entry-dictionary",
+    "dictionary entry": "entry-dictionary",
+    "edited book": "book",
+    "electronic article": "article-journal",
+    "electronic book": "book",
+    "electronic source": "webpage",
+    "encyclopedia": "entry-encyclopedia",
+    "encyclopedia article": "entry-encyclopedia",
+    "equation": "graphic",
+    "figure": "graphic",
+    "film or broadcast": "motion_picture",
+    "generic": "article",
+    "government document": "document",
+    "grant": "document",
+    "hearing": "hearing",
+    "interview": "personal_communication",
+    "journal article": "article-journal",
+    "legal rule or regulation": "legislation",
+    "letter": "personal_communication",
+    "magazine article": "article-magazine",
+    "manuscript": "manuscript",
+    "map": "map",
+    "newspaper article": "article-newspaper",
+    "online database": "webpage",
+    "online multimedia": "webpage",
+    "patent": "patent",
+    "personal communication": "personal_communication",
+    "presentation": "report",
+    "report": "report",
+    "statute": "legislation",
+    "thesis": "thesis",
+    "unpublished work": "manuscript",
+    "web page": "webpage",
+}
+
 
 #: ISI / Web of Science and its INSPEC and MEDLINE-branded exports.
 ISI = Dialect(
@@ -195,4 +255,34 @@ ISI = Dialect(
             "CO",
         }
     ),
+)
+
+
+#: Refer / BibIX, the percent-tagged format older bibliographic tools wrote. ``%0`` names
+#: the type, a blank line separates records, and the remaining tags are fields.
+REFER = Dialect(
+    name="refer",
+    tag_line=_REFER_TAG_LINE,
+    fields={
+        "T": "title",
+        "J": "container-title",
+        "B": "container-title",
+        "V": "volume",
+        "N": "issue",
+        "U": "URL",
+        "X": "abstract",
+    },
+    title_tag="T",
+    record_start=None,
+    record_end=None,
+    blank_line_ends=True,
+    type_tags=("0",),
+    type_names=_REFER_TYPES,
+    default_type="article",
+    report_unknown_types=True,
+    author_tags=("A",),
+    keyword_tags=("K",),
+    date_tags=("D",),
+    range_page_tags=("P",),
+    doi_tags=("R",),
 )
