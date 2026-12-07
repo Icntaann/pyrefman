@@ -156,10 +156,11 @@ def test_every_record_type_the_exports_use_maps_to_its_csl_type(
     assert [reference.type for reference in manager.find("record of this type")] == [csl_type]
 
 
-def test_a_record_without_a_record_type_is_reported_not_created(tmp_path: Path) -> None:
+@pytest.mark.parametrize("body", ["%A testA", "%E testE"])
+def test_a_record_without_a_record_type_is_reported_not_created(tmp_path: Path, body: str) -> None:
     manager = manager_at(tmp_path / "library")
 
-    report = manager.import_from(write(tmp_path / "in.enw", "%A testA"))
+    report = manager.import_from(write(tmp_path / "in.enw", body))
 
     assert report.added == []
     assert report.skipped == [str(tmp_path / "in.enw")]
