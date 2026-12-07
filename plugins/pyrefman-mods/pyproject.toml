@@ -24,6 +24,9 @@ dev = ["pytest>=8"]
 [project.entry-points."pyrefman.importers"]
 mods = "pyrefman_mods:ModsImporter"
 
+[project.entry-points."pyrefman.exporters"]
+mods = "pyrefman_mods:ModsExporter"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyrefman_mods"]
 

@@ -1,8 +1,9 @@
 # pyrefman-mods
 
-Reads [MODS](https://www.loc.gov/standards/mods/) records for
-[pyrefman](https://github.com/Icntaann/pyrefman): a `pyrefman.importers` entry point named
-`mods`. MODS is the metadata format repository exports and library catalogues write.
+Reads and writes [MODS](https://www.loc.gov/standards/mods/) records for
+[pyrefman](https://github.com/Icntaann/pyrefman): a `pyrefman.importers` and
+`pyrefman.exporters` entry point named `mods`. MODS is the metadata format repository
+exports and library catalogues write.
 
 ```sh
 pip install pyrefman pyrefman-mods
@@ -14,6 +15,8 @@ from pyrefman import ReferenceManager
 manager = ReferenceManager("library")
 report = manager.import_from("export.xml")
 print(report.added, report.warnings)
+
+manager.export_to("deposit.xml", fmt="mods")
 ```
 
 One `<mods>` element is one reference; inside a `<modsCollection>` every `<mods>` becomes
@@ -64,6 +67,29 @@ A host value only fills a field the record does not describe itself. The host's 
 refines the record's type when the record has none: a periodical makes an
 `article-journal`, a book a `chapter`, proceedings a `paper-conference`. The host is never
 a second reference.
+
+## What it writes
+
+`export_to(path, fmt="mods")` writes one `<modsCollection>` with one `<mods>` per
+reference, in library order — never one file per record. Only the elements the importer
+reads are written, so the file imports back without a report line:
+
+| CSL | MODS |
+|---|---|
+| `title` | `titleInfo/title` |
+| `author`, `editor` | `name` with `namePart` family/given or a literal, and the role word |
+| CSL item type | `genre` (or `typeOfResource` where no genre names it) |
+| `issued` | `originInfo/dateIssued`, at the record's precision |
+| `publisher`, `publisher-place` | `originInfo/publisher`, `place/placeTerm` |
+| `DOI`, `ISBN`, `ISSN` | `identifier type="doi"`, `"isbn"`, `"issn"` |
+| `URL` | `location/url` |
+| `abstract`, `language`, `note` | `abstract`, `languageTerm type="text"`, one `note` per line |
+| `container-title`, `volume`, `issue`, `page` | `relatedItem type="host"`, see above |
+
+The round trip keeps titles, names, dates, identifiers and the host item. A citation key
+is not written: MODS has no element the importer maps for one, and an `identifier` of an
+unknown kind would only add a report line. The importer derives a key from the record, as
+it does for any foreign MODS file.
 
 ## What it does not read
 

@@ -1,8 +1,10 @@
-"""Reading MODS records, the shape repository exports and library catalogues write.
+"""Reading and writing MODS, the shape repository exports and library catalogues write.
 
 A MODS document is one ``mods`` element or a ``modsCollection`` holding one per record.
 The importer maps a deliberately small subset onto CSL, counts everything else once per
-file and names it in the import report, and never raises for the content.
+file and names it in the import report, and never raises for the content. The exporter
+writes that same subset back as one collection document, so its own output imports without
+a report line.
 """
 
 from __future__ import annotations
@@ -15,9 +17,293 @@ from xml.etree import ElementTree
 
 from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
+from pyrefman.core.model import Reference
 from pyrefman.core.selection import Signature
 
-__all__ = ["ModsImporter"]
+__all__ = ["ModsExporter", "ModsImporter"]
+
+#: The MODS namespace every document this package writes is bound to.
+MODS_NAMESPACE = "http://www.loc.gov/mods/v3"
+
+
+def _mods_tag(name: str) -> str:
+    """A child element name in the MODS namespace, so the root can bind it as default."""
+    return f"{{{MODS_NAMESPACE}}}{name}"
+
+
+class ModsExporter:
+    """Writes references as one MODS collection document.
+
+    Every record becomes one ``mods`` element inside a single ``modsCollection``, in the
+    order the library lists them. Only the elements the package's importer reads are
+    written, so the file imports back without a report line about unsupported content.
+
+    Attributes
+    ----------
+    name : str
+        ``"mods"``, the format name ``export_to`` asks for.
+    extensions : tuple of str
+        ``(".xml",)``.
+    """
+
+    name = "mods"
+    extensions: tuple[str, ...] = (".xml",)
+
+    def write(self, references: list[Reference], path: Path) -> Path:
+        """Write references to one ``.xml`` collection document.
+
+        Parameters
+        ----------
+        references : list of Reference
+            The records to write, in the order given.
+        path : pathlib.Path
+            The file to write. Overwritten if it exists; UTF-8.
+
+        Returns
+        -------
+        pathlib.Path
+            The file that was written, so a caller can chain or assert on it.
+        """
+        root = ElementTree.Element(_mods_tag("modsCollection"))
+        for reference in references:
+            _record_element(root, reference)
+        ElementTree.indent(root, space="  ")
+        ElementTree.register_namespace("", MODS_NAMESPACE)
+        body = ElementTree.tostring(root, encoding="unicode")
+        path.write_text('<?xml version="1.0" encoding="UTF-8"?>\n' + body + "\n", encoding="utf-8")
+        return path
+
+
+def _record_element(parent: ElementTree.Element, reference: Reference) -> ElementTree.Element:
+    """Append one ``mods`` record for a reference and return it."""
+    record = ElementTree.SubElement(parent, _mods_tag("mods"))
+    _title_element(record, reference.title)
+    _names_element(record, reference.fields.get("author"), "author")
+    _names_element(record, reference.fields.get("editor"), "editor")
+    _type_elements(record, reference.type)
+    _origin_element(record, reference)
+    _language_element(record, reference)
+    _abstract_element(record, reference)
+    _note_elements(record, reference)
+    _host_element(record, reference)
+    _identifier_elements(record, reference)
+    _location_element(record, reference)
+    return record
+
+
+#: A CSL item type onto the MODS genre literal this package's importer reads back.
+_TYPE_GENRES = {
+    "article": "article",
+    "article-journal": "journalArticle",
+    "article-newspaper": "newspaper article",
+    "paper-conference": "conference publication",
+    "book": "book",
+    "chapter": "chapter",
+    "thesis": "thesis",
+    "report": "report",
+    "software": "software",
+    "dataset": "dataset",
+    "webpage": "webpage",
+    "map": "map",
+    "graphic": "photograph",
+}
+
+#: A CSL item type with no genre of its own onto the ``typeOfResource`` that names it.
+_TYPE_RESOURCES = {
+    "motion_picture": "moving image",
+    "musical_score": "notated music",
+}
+
+#: A CSL type onto the genre of the host item it sits in.
+_HOST_GENRES = {
+    "article-journal": "periodical",
+    "article-newspaper": "newspaper",
+    "chapter": "book",
+    "paper-conference": "proceedings",
+}
+
+#: A CSL page string split into its ends; a word processor may have used a dash.
+_PAGE_RANGE = re.compile(r"^\s*(\S+?)\s*[-\u2013\u2014]\s*(\S+)\s*$")
+
+
+def _field_text(reference: Reference, name: str) -> str:
+    """A scalar field as stripped text, empty when the record does not carry one."""
+    value = reference.fields.get(name)
+    if value is None or isinstance(value, bool):
+        return ""
+    if isinstance(value, str | int | float):
+        return str(value).strip()
+    return ""
+
+
+def _title_element(record: ElementTree.Element, title: str) -> None:
+    """Write a record's title as the primary ``titleInfo``."""
+    if not title:
+        return
+    title_info = ElementTree.SubElement(record, _mods_tag("titleInfo"))
+    ElementTree.SubElement(title_info, _mods_tag("title")).text = title
+
+
+def _names_element(record: ElementTree.Element, value: object, role: str) -> None:
+    """Write a CSL name list as ``name`` elements carrying the importer's role word."""
+    if not isinstance(value, list):
+        return
+    for name in value:
+        if not isinstance(name, dict):
+            continue
+        family = str(name.get("family") or "").strip()
+        given = str(name.get("given") or "").strip()
+        literal = str(name.get("literal") or "").strip()
+        if not family and not given and not literal:
+            continue
+        element = ElementTree.SubElement(record, _mods_tag("name"))
+        if family:
+            element.set("type", "personal")
+            _name_part(element, "family", family)
+            if given:
+                _name_part(element, "given", given)
+        else:
+            element.set("type", "corporate" if literal else "personal")
+            _name_part(element, "", literal or given)
+        role_element = ElementTree.SubElement(element, _mods_tag("role"))
+        term = ElementTree.SubElement(
+            role_element, _mods_tag("roleTerm"), {"authority": "marcrelator", "type": "text"}
+        )
+        term.text = role
+
+
+def _name_part(parent: ElementTree.Element, kind: str, text: str) -> None:
+    """One ``namePart``; no type is the bare form the importer reads as a literal."""
+    part = ElementTree.SubElement(parent, _mods_tag("namePart"))
+    if kind:
+        part.set("type", kind)
+    part.text = text
+
+
+def _type_elements(record: ElementTree.Element, item_type: str) -> None:
+    """Write the genre, or the resource, that makes the importer return this type."""
+    genre = _TYPE_GENRES.get(item_type)
+    if genre:
+        element = ElementTree.SubElement(record, _mods_tag("genre"), {"authority": "local"})
+        element.text = genre
+    resource = _TYPE_RESOURCES.get(item_type)
+    if resource:
+        ElementTree.SubElement(record, _mods_tag("typeOfResource")).text = resource
+
+
+def _origin_element(record: ElementTree.Element, reference: Reference) -> None:
+    """Write the issued date, publisher and place as ``originInfo``."""
+    date = _date_text(reference)
+    publisher = _field_text(reference, "publisher")
+    place = _field_text(reference, "publisher-place")
+    if not date and not publisher and not place:
+        return
+    origin = ElementTree.SubElement(record, _mods_tag("originInfo"))
+    if date:
+        ElementTree.SubElement(origin, _mods_tag("dateIssued"), {"keyDate": "yes"}).text = date
+    if publisher:
+        ElementTree.SubElement(origin, _mods_tag("publisher")).text = publisher
+    if place:
+        place_element = ElementTree.SubElement(origin, _mods_tag("place"))
+        term = ElementTree.SubElement(place_element, _mods_tag("placeTerm"), {"type": "text"})
+        term.text = place
+
+
+def _date_text(reference: Reference) -> str:
+    """``issued`` as ``YYYY``, ``YYYY-MM`` or ``YYYY-MM-DD``, the precision it has."""
+    issued = reference.fields.get("issued")
+    if not isinstance(issued, dict):
+        return ""
+    parts = issued.get("date-parts")
+    if not isinstance(parts, list) or not parts or not isinstance(parts[0], list):
+        return ""
+    values = [
+        part
+        for part in parts[0][:3]
+        if isinstance(part, int) and not isinstance(part, bool) and part
+    ]
+    if not values:
+        return ""
+    text = f"{values[0]:04d}"
+    for value in values[1:]:
+        text += f"-{value:02d}"
+    return text
+
+
+def _language_element(record: ElementTree.Element, reference: Reference) -> None:
+    """Write the language as a text ``languageTerm``, the form the importer reads."""
+    language = _field_text(reference, "language")
+    if not language:
+        return
+    element = ElementTree.SubElement(record, _mods_tag("language"))
+    ElementTree.SubElement(element, _mods_tag("languageTerm"), {"type": "text"}).text = language
+
+
+def _abstract_element(record: ElementTree.Element, reference: Reference) -> None:
+    """Write the abstract as one ``abstract`` element."""
+    abstract = _field_text(reference, "abstract")
+    if abstract:
+        ElementTree.SubElement(record, _mods_tag("abstract")).text = abstract
+
+
+def _note_elements(record: ElementTree.Element, reference: Reference) -> None:
+    """Write each line of the note as its own ``note``, the shape the importer joins."""
+    note = _field_text(reference, "note")
+    for line in note.splitlines():
+        if line.strip():
+            ElementTree.SubElement(record, _mods_tag("note")).text = line
+
+
+def _host_element(record: ElementTree.Element, reference: Reference) -> None:
+    """Write the container, volume, issue and pages as ``relatedItem type=\"host\"``."""
+    container = _field_text(reference, "container-title")
+    volume = _field_text(reference, "volume")
+    issue = _field_text(reference, "issue")
+    page = _field_text(reference, "page")
+    if not container and not volume and not issue and not page:
+        return
+    host = ElementTree.SubElement(record, _mods_tag("relatedItem"), {"type": "host"})
+    if container:
+        _title_element(host, container)
+    genre = _HOST_GENRES.get(reference.type)
+    if genre:
+        ElementTree.SubElement(host, _mods_tag("genre"), {"authority": "marc"}).text = genre
+    if volume or issue or page:
+        part = ElementTree.SubElement(host, _mods_tag("part"))
+        for kind, number in (("volume", volume), ("issue", issue)):
+            if number:
+                detail = ElementTree.SubElement(part, _mods_tag("detail"), {"type": kind})
+                ElementTree.SubElement(detail, _mods_tag("number")).text = number
+        if page:
+            _page_element(part, page)
+
+
+def _page_element(part: ElementTree.Element, page: str) -> None:
+    """Write a page string as a page ``extent``, splitting a range at its dash."""
+    extent = ElementTree.SubElement(part, _mods_tag("extent"), {"unit": "page"})
+    match = _PAGE_RANGE.match(page)
+    if match is None:
+        ElementTree.SubElement(extent, _mods_tag("start")).text = page
+        return
+    ElementTree.SubElement(extent, _mods_tag("start")).text = match.group(1)
+    ElementTree.SubElement(extent, _mods_tag("end")).text = match.group(2)
+
+
+def _identifier_elements(record: ElementTree.Element, reference: Reference) -> None:
+    """Write DOI, ISBN and ISSN as the identifier kinds the importer maps."""
+    for csl_name, kind in (("DOI", "doi"), ("ISBN", "isbn"), ("ISSN", "issn")):
+        value = _field_text(reference, csl_name)
+        if value:
+            ElementTree.SubElement(record, _mods_tag("identifier"), {"type": kind}).text = value
+
+
+def _location_element(record: ElementTree.Element, reference: Reference) -> None:
+    """Write the URL as the ``location/url`` the importer reads."""
+    url = _field_text(reference, "URL")
+    if not url:
+        return
+    location = ElementTree.SubElement(record, _mods_tag("location"))
+    ElementTree.SubElement(location, _mods_tag("url")).text = url
 
 
 class ModsImporter:

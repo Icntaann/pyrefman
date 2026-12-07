@@ -49,8 +49,8 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - reads MARCXML from library catalogues
      - :class:`pyrefman_marc.MarcImporter`
    * - ``pyrefman-mods``
-     - reads MODS records from repository exports
-     - :class:`pyrefman_mods.ModsImporter`
+     - reads and writes MODS records from repository exports
+     - :class:`pyrefman_mods.ModsImporter`, :class:`pyrefman_mods.ModsExporter`
 
 The notes each package ships with
 ---------------------------------
