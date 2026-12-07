@@ -138,6 +138,28 @@ separately, so one entry per package.
   `paper-conference` — and a generic `article` writes a `Misc` parent, so export then import
   returns the record's type too.
 
+## pyrefman-marc 0.1.0a1 — unreleased
+
+**Added**
+
+- MARCXML as its own distribution: `MarcImporter` under `pyrefman.importers`, so a catalogue
+  extract imports without a converter. A `collection`, a bare `record` and a catalogue's
+  SRU answer (`zs:searchRetrieveResponse`) all read, with or without a namespace declaration
+  and with or without the `marc:` prefix.
+- `245 $a` and `$b` become the title, `$c` the statement of responsibility (as a note), `100`
+  and `700` the authors, `260`/`264 ind2=1` the place, publisher and year, `020`/`022` the
+  ISBN and ISSN, `773` the container title, host ISSN and pages, `856 $u` the URL, `520` the
+  abstract and `041`/`008` the language. A `264 ind2=4` copyright statement never supplies
+  the year; an ISBN-13 wins over an ISBN-10.
+- A host item stays container information: the record is one entry whose `container-title`
+  is the parent, never a second record.
+- A tag outside the mapped set is named once per record, however often it occurs; a record
+  without a `245 $a` is reported and skipped, and a file that cannot be parsed is reported
+  rather than raised.
+- Declares the XML roots `collection` and `record` and a `sniff` for the SRU envelope, whose
+  root no MARCXML signature names. Reads through `pyrefman.core.encoding.read_text`, so a
+  UTF-16 or Windows-1252 file imports like any other; needs `pyrefman` 0.1.0a9.
+
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 
 **Added**
