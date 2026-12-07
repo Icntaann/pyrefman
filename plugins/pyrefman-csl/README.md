@@ -53,20 +53,22 @@ model's bookkeeping under `custom.refman`. UTF-8, two-space indent, one trailing
 
 A `references:` root of CSL items, behind the `---` document marker, with each item's `id`
 set to its citation key. Field names follow JabRef's layout, so `DOI` and `URL` are written
-as `doi` and `url`; the other fields keep their schema names. UTF-8.
+as `doi` and `url`; the other fields keep their schema names. Dates are written in JabRef's
+scalar shape at the record's precision. UTF-8.
 
 #### Deliberate divergences from JabRef
 
 - **Names are CSL name objects.** `author: [{family: Müller, given: Jana}]` rather than
   JabRef's literal-only `author: [{literal: "Test Author"}]`, so a given name survives. A
-  literal name imports as a literal, so JabRef's files still read.
-- **`issued` is CSL `date-parts`.** `issued: {date-parts: [[2020, 5, 1]]}` rather than
-  JabRef's scalar `issued: 2020-05-01`, because that is the shape a record holds and a
-  year-only date must not become `2020-00-00`. Scalar dates import, so both directions work
-  across the two tools.
+  literal name imports as a literal, so JabRef's files still read. This is the one
+  deliberate divergence.
 - **The model's bookkeeping is not written.** `aliases`, `attachments` and `provenance`
   describe this library, not the work, and a file may not set them on import. Our own extra
   slots and other tools' `custom` keys are kept.
+
+Dates are not a divergence: a year-only date is an integer, a year and month `YYYY-MM`, and
+a full date a YAML date (`2020-10-14`), exactly as JabRef's layout writes them. The
+importer also accepts CSL `date-parts`, so both tools' files read.
 
 ## Custom blocks
 

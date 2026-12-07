@@ -44,6 +44,16 @@ _TYPES = {
     "software": "software",
 }
 
+#: A generic ``Article``'s parent kind, lower-cased, onto the CSL type it means. The
+#: exporter writes these kinds for the specific article types, so a round trip recovers
+#: the type; a generic ``article`` writes ``Misc`` and stays ``article``.
+_ARTICLE_PARENTS = {
+    "periodical": "article-journal",
+    "newspaper": "article-newspaper",
+    "proceedings": "paper-conference",
+    "conference": "paper-conference",
+}
+
 #: Plain Hayagriva fields and the CSL field each one fills.
 _FIELDS = {
     "note": "note",
@@ -76,10 +86,12 @@ _KNOWN = frozenset(
 _SPACES = re.compile(r"\s+")
 _DATE_SEPARATORS = re.compile(r"[-/.]")
 
-#: A CSL YAML root behind optional comments, the other dialect. A leading ``---`` is left out
-#: deliberately: the CSL YAML importer's signature or sniff handles every spelling of it, and a
-#: root it misses reaches this plugin's sniff so the file is reported instead of raised over.
+#: A CSL YAML root behind optional comments, blank lines and a ``---`` marker, the other
+#: dialect. The marker may sit behind comments too, the spelling the CSL YAML importer now
+#: claims for itself; this copy keeps a root it misses from being claimed as Hayagriva.
 _CSL_ROOT = re.compile(
+    r"(?:[ \t]*(?:#[^\r\n]*)?\r?\n)*"
+    r"(?:---[ \t]*\r?\n)?"
     r"(?:[ \t]*(?:#[^\r\n]*)?\r?\n)*"
     r"[ \t]*references:[ \t]*(?:\[\])?[ \t]*(?:\r?\n|$)"
 )
@@ -129,8 +141,9 @@ class HayagrivaImporter:
         -------
         bool
             ``False`` for an empty head and for a ``references:`` root after optional
-            comments — the CSL YAML importer's own sniff covers that one. ``True``
-            otherwise, so the file reaches :meth:`load` and is named there.
+            comments, blank lines and a ``---`` marker — the CSL YAML importer's own
+            signature and sniff cover that one. ``True`` otherwise, so the file reaches
+            :meth:`load` and is named there.
         """
         if not head.strip():
             return False
@@ -221,6 +234,10 @@ def _read_entry(
     if entry_type is None:
         entry_type = "article"
         notes.append(f"{filename}: entry {where}: unknown type {raw_type!r}, imported as article")
+    elif entry_type == "article":
+        refined = _ARTICLE_PARENTS.get(_parent_kind_of(item.get("parent")) or "")
+        if refined is not None:
+            entry_type = refined
 
     fields: dict[str, Any] = {}
     title = _text_of(item.get("title"))
@@ -398,6 +415,17 @@ def _parent_fields(value: Any) -> tuple[str | None, str | None]:
         if container and publisher:
             break
     return container, publisher
+
+
+def _parent_kind_of(value: Any) -> str | None:
+    """The first parent's ``type``, lower-cased, or ``None`` when no parent names one."""
+    parents = value if isinstance(value, list) else [value]
+    for parent in parents:
+        if isinstance(parent, dict):
+            kind = parent.get("type")
+            if isinstance(kind, str) and kind.strip():
+                return kind.strip().lower()
+    return None
 
 
 def _neither_dialect(filename: str, reason: str) -> str:
@@ -583,9 +611,13 @@ def _entry_of(reference: Reference) -> dict[str, Any]:
 
 
 def _parent_type(hayagriva_type: str) -> str:
-    """The parent kind for a container when the CSL type does not name one."""
-    if hayagriva_type == "Article":
-        return "Periodical"
+    """The parent kind for a container when the CSL type does not name one.
+
+    A generic ``Article`` gets ``Misc`` rather than ``Periodical``: the importer refines
+    ``Article`` by a ``Periodical`` parent into ``article-journal``, which would lose the
+    record's own type. The specific article types name their parent in
+    :data:`_PARENT_TYPES`.
+    """
     if hayagriva_type in {"Book", "Chapter"}:
         return "Book"
     return "Misc"

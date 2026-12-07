@@ -10,9 +10,7 @@ import re
 from pathlib import Path
 
 from pyrefman_hayagriva import HayagrivaImporter
-
-from pyrefman import ReferenceManager
-from pyrefman.plugins import Registry
+from support import manager_at, write
 
 REAL = """\
 # Taken from the Hayagriva test suite.
@@ -60,17 +58,6 @@ references:
 """
 
 
-def manager_at(root: Path) -> ReferenceManager:
-    registry = Registry()
-    registry.register("importers", HayagrivaImporter())
-    return ReferenceManager(root, registry=registry)
-
-
-def write(path: Path, body: str) -> Path:
-    path.write_text(body, encoding="utf-8")
-    return path
-
-
 def test_a_real_hayagriva_file_imports(tmp_path: Path) -> None:
     manager = manager_at(tmp_path / "library")
 
@@ -79,7 +66,9 @@ def test_a_real_hayagriva_file_imports(tmp_path: Path) -> None:
     assert len(report.added) == 2, report.warnings
     zygos = manager.find("ZygOS")[0]
     assert zygos.citation_key == "zygos"
-    assert zygos.type == "article"
+    assert zygos.type == "paper-conference", (
+        "the entry's parent is Proceedings, so the generic Article refines to a conference paper"
+    )
     assert zygos.fields["author"] == [
         {"family": "Prekas", "given": "George"},
         {"family": "Kogias", "given": "Marios"},
@@ -403,8 +392,8 @@ def test_the_sniff_defers_a_csl_root_and_claims_anything_else() -> None:
     assert importer.sniff("# a comment\nreferences:\n- id: test\n") is False, (
         "the CSL YAML importer's own sniff covers a commented root"
     )
-    assert importer.sniff("# a comment\n---\nreferences:\n- id: test\n") is True, (
-        "a root the CSL sniff misses is claimed here so it is reported, not raised over"
+    assert importer.sniff("# a comment\n---\nreferences:\n- id: test\n") is False, (
+        "the marker behind a comment is still the CSL YAML root; defer to its importer"
     )
     assert importer.sniff("") is False
     assert importer.sniff("zygos:\n    type: Article\n") is True

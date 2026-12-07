@@ -6,10 +6,8 @@ import json
 from pathlib import Path
 
 import pytest
-from pyrefman_csl import CslJsonExporter, CslJsonImporter, entries_from_text
-
-from pyrefman import ReferenceManager
-from pyrefman.plugins import Registry
+from pyrefman_csl import entries_from_text
+from support import manager_at, write
 
 ITEM = {
     "id": "item-1",
@@ -22,18 +20,6 @@ ITEM = {
 }
 
 
-def manager_at(root: Path) -> ReferenceManager:
-    registry = Registry()
-    registry.register("importers", CslJsonImporter())
-    registry.register("exporters", CslJsonExporter())
-    return ReferenceManager(root, registry=registry)
-
-
-def write(path: Path, document: object) -> Path:
-    path.write_text(json.dumps(document), encoding="utf-8")
-    return path
-
-
 def test_an_array_of_items_imports(tmp_path: Path) -> None:
     second = {
         **ITEM,
@@ -44,7 +30,7 @@ def test_an_array_of_items_imports(tmp_path: Path) -> None:
     }
     manager = manager_at(tmp_path / "library")
 
-    report = manager.import_from(write(tmp_path / "in.json", [ITEM, second]))
+    report = manager.import_from(write(tmp_path / "in.json", json.dumps([ITEM, second])))
 
     assert len(report.added) == 2, report.warnings
     assert [reference.citation_key for reference in manager.find("")] == ["smith2020", "doe2021"]
@@ -53,7 +39,7 @@ def test_an_array_of_items_imports(tmp_path: Path) -> None:
 def test_the_wrapped_shape_imports_too(tmp_path: Path) -> None:
     manager = manager_at(tmp_path / "library")
 
-    report = manager.import_from(write(tmp_path / "in.json", {"items": [ITEM]}))
+    report = manager.import_from(write(tmp_path / "in.json", json.dumps({"items": [ITEM]})))
 
     assert len(report.added) == 1, report.warnings
 
@@ -61,7 +47,7 @@ def test_the_wrapped_shape_imports_too(tmp_path: Path) -> None:
 def test_a_single_item_object_imports(tmp_path: Path) -> None:
     manager = manager_at(tmp_path / "library")
 
-    report = manager.import_from(write(tmp_path / "in.json", ITEM))
+    report = manager.import_from(write(tmp_path / "in.json", json.dumps(ITEM)))
 
     assert len(report.added) == 1, report.warnings
 
@@ -69,7 +55,7 @@ def test_a_single_item_object_imports(tmp_path: Path) -> None:
 def test_fields_and_type_come_across(tmp_path: Path) -> None:
     manager = manager_at(tmp_path / "library")
 
-    manager.import_from(write(tmp_path / "in.json", [ITEM]))
+    manager.import_from(write(tmp_path / "in.json", json.dumps([ITEM])))
 
     reference = manager.find("widgets")[0]
     assert reference.type == "article-journal"
@@ -81,7 +67,9 @@ def test_fields_and_type_come_across(tmp_path: Path) -> None:
 def test_an_item_without_a_type_is_skipped_and_named(tmp_path: Path) -> None:
     manager = manager_at(tmp_path / "library")
 
-    report = manager.import_from(write(tmp_path / "in.json", [{"title": "No type here"}]))
+    report = manager.import_from(
+        write(tmp_path / "in.json", json.dumps([{"title": "No type here"}]))
+    )
 
     assert report.added == []
     assert any("no type" in warning for warning in report.warnings)
@@ -104,7 +92,7 @@ def test_a_file_that_is_not_json_is_reported_not_raised(tmp_path: Path) -> None:
 def test_an_object_without_items_says_so(tmp_path: Path) -> None:
     manager = manager_at(tmp_path / "library")
 
-    report = manager.import_from(write(tmp_path / "in.json", {"data": []}))
+    report = manager.import_from(write(tmp_path / "in.json", json.dumps({"data": []})))
 
     assert report.added == []
     assert any("no items" in warning for warning in report.warnings)
@@ -129,7 +117,7 @@ def test_a_custom_block_comes_across(tmp_path: Path) -> None:
     }
     manager = manager_at(tmp_path / "library")
 
-    report = manager.import_from(write(tmp_path / "in.json", [item]))
+    report = manager.import_from(write(tmp_path / "in.json", json.dumps([item])))
 
     reference = manager.find("widgets")[0]
     assert reference.refman_extra["identifiers"] == {"arxiv": "2101.00001"}
@@ -144,7 +132,7 @@ def test_model_owned_custom_keys_are_not_taken_from_a_file(tmp_path: Path) -> No
     }
     manager = manager_at(tmp_path / "library")
 
-    report = manager.import_from(write(tmp_path / "in.json", [item]))
+    report = manager.import_from(write(tmp_path / "in.json", json.dumps([item])))
 
     reference = manager.find("widgets")[0]
     assert reference.aliases == [], "a file may not make a record answer to other keys"
@@ -187,7 +175,7 @@ def test_a_library_survives_a_round_trip(tmp_path: Path) -> None:
 def test_the_schema_keys_are_not_fields(tmp_path: Path) -> None:
     manager = manager_at(tmp_path / "library")
 
-    manager.import_from(write(tmp_path / "in.json", [ITEM]))
+    manager.import_from(write(tmp_path / "in.json", json.dumps([ITEM])))
 
     reference = manager.find("widgets")[0]
     for name in ("id", "type", "citation-key", "custom"):

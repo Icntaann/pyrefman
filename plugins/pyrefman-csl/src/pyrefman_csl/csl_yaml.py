@@ -1,15 +1,16 @@
 """CSL YAML as JabRef's layout writes it, and the same items written back.
 
 Both dialects under ``.yaml`` cannot be told apart by suffix, so the file's content decides:
-a CSL YAML file opens with ``references:``, a Hayagriva file with a citation key or a
-``type:`` mapping. This importer claims the former by signature, leaves the latter to the
-Hayagriva plugin and, when neither shape fits, says so in the report instead of raising.
+a CSL YAML file opens with the ``references:`` root — possibly behind comments, blank lines
+and a ``---`` marker — while a Hayagriva file opens with a citation key or a ``type:``
+mapping. This importer claims the former by signature, leaves the latter to the Hayagriva
+plugin and, when neither shape fits, says so in the report instead of raising.
 
-JabRef's layout is not quite the CSL-JSON schema: it writes ``issued`` as a scalar date and
-names ``doi`` and ``url`` in lower case. The importer reads both spellings and the
-exporter keeps the layout's field names, but writes real CSL name objects and CSL
-``date-parts`` — a deliberate improvement over JabRef's literal-only names, noted in the
-README.
+JabRef's layout is not quite the CSL-JSON schema: it writes dates as scalars and names
+``doi`` and ``url`` in lower case. The importer reads both spellings and both date shapes;
+the exporter keeps the layout's field names and scalar dates, and writes real CSL name
+objects instead of JabRef's literal-only names — the one deliberate divergence, noted in
+the README.
 """
 
 from __future__ import annotations
@@ -33,7 +34,8 @@ _NOT_FIELDS = frozenset({"id", "type", "citation-key", "custom"})
 #: Where an item's key may hide, best first: the schema's own name, then the layout's.
 _KEY_FIELDS = ("citation-key", "id")
 
-#: Fields whose value is a date. The schema wants date-parts; JabRef writes a scalar.
+#: Fields whose value is a date. The schema wants date-parts; JabRef writes a scalar, and
+#: the exporter follows the layout. The importer accepts both shapes.
 _DATE_FIELDS = frozenset({"issued", "accessed", "event-date", "original-date", "submitted"})
 
 #: The layout's lower-case spellings, back to the schema's names.
@@ -47,8 +49,19 @@ _NAME_FIELDS = frozenset({"author", "editor", "translator", "container-author", 
 
 _SPACES = re.compile(r"\s+")
 
-#: A CSL YAML file starts with the ``references:`` root, optionally behind a marker.
-_CSL_YAML = r"^(?:---[ \t]*\r?\n)?references:[ \t]*(?:\[\])?[ \t]*(?:\r?\n|$)"
+#: Blank lines and full-line comments, as YAML allows before a root or a document marker.
+_LEADING = r"(?:[ \t]*(?:#[^\r\n]*)?\r?\n)*"
+
+#: A CSL YAML file starts with the ``references:`` root, behind optional comments, blank
+#: lines and a ``---`` marker. The marker may itself sit behind comments and blank lines.
+_CSL_YAML = (
+    r"^"
+    + _LEADING
+    + r"(?:---[ \t]*\r?\n"
+    + _LEADING
+    + r")?"
+    + r"[ \t]*references:[ \t]*(?:\[\])?[ \t]*(?:\r?\n|$)"
+)
 
 #: A Hayagriva entry: a column-zero key whose mapping carries an indented ``type:``.
 _HAYAGRIVA_ENTRY = re.compile(r"(?m)^[A-Za-z0-9_.\"'-]+:\s*\r?\n[ \t]+type:\s*\S+")
@@ -56,11 +69,14 @@ _HAYAGRIVA_ENTRY = re.compile(r"(?m)^[A-Za-z0-9_.\"'-]+:\s*\r?\n[ \t]+type:\s*\S
 #: A Hayagriva single entry, unwrapped: a top-level ``type:`` line.
 _HAYAGRIVA_TYPED = re.compile(r"(?m)^type:\s*[A-Za-z][\w-]*\s*$")
 
-#: The first meaningful line of a YAML mapping: ``key:`` or ``key: value``.
+#: The first meaningful line of a YAML mapping: ``key:`` or ``key: value``, after the
+#: comments, blank lines and optional ``---`` marker that may precede it.
 _YAML_MAPPING = re.compile(
-    r"(?:^---[ \t]*\r?\n)?"  # optional document marker
-    r"(?:[ \t]*(?:#[^\r\n]*)?\r?\n)*"  # blank and comment lines before the first key
-    r"[ \t]*[^\s#\-][^:\r\n]*:(?:[ \t]+[^\r\n]+|[ \t]*)(?:\r?\n|$)"
+    r"^"
+    + _LEADING  # blank and comment lines before the marker
+    + r"(?:---[ \t]*\r?\n)?"  # optional document marker
+    + _LEADING  # blank and comment lines between the marker and the first key
+    + r"[ \t]*[^\s#\-][^:\r\n]*:(?:[ \t]+[^\r\n]+|[ \t]*)(?:\r?\n|$)"
 )
 
 
@@ -83,7 +99,8 @@ class CslYamlImporter:
     extensions : tuple of str
         ``(".yaml",)``.
     signatures : tuple of Signature
-        One anchored regex for the ``references:`` root, behind an optional ``---``.
+        One anchored regex for the ``references:`` root after optional comments, blank
+        lines and a ``---`` marker.
     priority : int
         ``0``; Hayagriva declares the lower one, because its signature is the more
         specific claim on the file.
@@ -112,8 +129,8 @@ class CslYamlImporter:
         -------
         bool
             ``True`` for a document whose first meaningful line is a ``key:`` mapping
-            entry, after optional ``---`` marker, comments and blank lines. ``False`` for
-            an empty head, a sequence, or anything that does not look like YAML.
+            entry, after optional comments, blank lines and a ``---`` marker. ``False``
+            for an empty head, a sequence, or anything that does not look like YAML.
         """
         return _YAML_MAPPING.match(head) is not None
 
@@ -333,9 +350,10 @@ class CslYamlExporter:
 
     Each record becomes one CSL item whose ``id`` is the citation key. Field names follow
     the layout, so ``DOI`` and ``URL`` are written as ``doi`` and ``url``; everything else
-    keeps its schema name. Names stay real CSL name objects and ``issued`` stays CSL
-    ``date-parts`` — the two places this deliberately differs from JabRef's literal-only
-    names and scalar date, because a round trip through here should keep both.
+    keeps its schema name. Names stay real CSL name objects rather than JabRef's
+    literal-only form — the one deliberate divergence. Dates follow JabRef's scalar shape
+    at the record's precision, and the importer reads both that and CSL ``date-parts``, so
+    a round trip keeps the parts the record carried.
 
     The model's bookkeeping (``aliases``, ``attachments``, ``provenance``) is not written:
     it describes this library, not the work, and a file may not set it on import. Our own
@@ -389,7 +407,12 @@ def _item_of(reference: Reference) -> dict[str, Any]:
     """One reference as the layout's item: identity, fields, then what survives of custom."""
     item: dict[str, Any] = {"id": reference.citation_key, "type": reference.type}
     item.update(
-        {_FIELD_TO_LAYOUT.get(name, name): value for name, value in reference.fields.items()}
+        {
+            _FIELD_TO_LAYOUT.get(name, name): (
+                _scalar_date(value) if name in _DATE_FIELDS else value
+            )
+            for name, value in reference.fields.items()
+        }
     )
     custom = dict(reference.foreign_custom)
     ours = {
@@ -400,3 +423,32 @@ def _item_of(reference: Reference) -> dict[str, Any]:
     if custom:
         item["custom"] = custom
     return item
+
+
+def _scalar_date(value: Any) -> Any:
+    """A CSL ``date-parts`` field as JabRef's scalar, at the record's precision.
+
+    A year-only date is an integer, a year and month an ``YYYY-MM`` string, and a full
+    date a :class:`datetime.date`, so PyYAML emits it unquoted (``2020-10-14``). A value
+    that is not ``date-parts`` is left as it came, so a malformed field is not discarded.
+    """
+    if not isinstance(value, dict):
+        return value
+    parts = value.get("date-parts")
+    if not isinstance(parts, list) or not parts or not isinstance(parts[0], list):
+        return value
+    numbers = [
+        part
+        for part in parts[0][:3]
+        if isinstance(part, int) and not isinstance(part, bool) and part
+    ]
+    if not numbers:
+        return value
+    if len(numbers) == 1:
+        return numbers[0]
+    if len(numbers) >= 3:
+        try:
+            return date(numbers[0], numbers[1], numbers[2])
+        except ValueError:
+            numbers = numbers[:2]
+    return f"{numbers[0]:04d}-{numbers[1]:02d}"

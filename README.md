@@ -15,6 +15,11 @@ release notes.
 - create references and find them again; records land on disk as `refman.csl.yaml`
 - import BibTeX and BibLaTeX and export BibLaTeX through the `pyrefman-bibtex` plugin,
   folding duplicates instead of adding them twice
+- import and export CSL-JSON and CSL YAML through `pyrefman-csl`, import and export
+  Hayagriva for Typst through `pyrefman-hayagriva`, and import and export RIS from library
+  catalogues through `pyrefman-ris`
+- write a CSV table through `pyrefman-csv`, and read a PDF's embedded metadata through
+  `pyrefman-pdf`
 - merge two references with per-field precedence and a report of every disagreement
 - attach files, change the filing layout, move the library onto it
 - report drift between records and index without deleting anything
@@ -24,9 +29,9 @@ release notes.
 - swap the file store for SQLite when the properties of files are not wanted
 
 `docs/specs/pyrefman-v1.rst` records what was built and where it deliberately stops. The
-five plugins — BibTeX, CSL-JSON, Crossref, arXiv, PDF — ship from this repository, each as
-its own package under `plugins/`. The core installs and works without any of them; install
-the ones you need, e.g. `pip install pyrefman pyrefman-bibtex`.
+eight plugins — BibTeX/BibLaTeX, CSL, CSV, Crossref, arXiv, Hayagriva, PDF and RIS — ship
+from this repository, each as its own package under `plugins/`. The core installs and works
+without any of them; install the ones you need, e.g. `pip install pyrefman pyrefman-bibtex`.
 
 ## License
 
@@ -36,7 +41,8 @@ MIT. See [LICENSE](LICENSE).
 
 - `docs/specs/pyrefman-v1.rst` — the specification and its user stories
 - `docs/adr/` — the decisions behind it, with the rejected alternatives
-- `plugins/` — the Crossref, arXiv and PDF packages, each installable on its own
+- `plugins/` — the plugin packages (BibTeX, CSL, CSV, Crossref, arXiv, Hayagriva, PDF,
+  RIS), each installable on its own
 - `GLOSSARY.md` — the vocabulary the spec and the code use
 - `docs/agents/` — how the engineering skills operate in this repo
 - branch `prototype/refman-proto` — the throwaway prototype that answered the open questions

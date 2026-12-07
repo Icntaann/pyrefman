@@ -46,7 +46,6 @@ FIELD_TAGS: dict[str, tuple[str, ...]] = {
     "issued": ("Y1", "PY", "DA"),
     "volume": ("VL",),
     "issue": ("IS",),
-    "page": ("SP", "EP"),
     "DOI": ("DO",),
     "URL": ("UR",),
     "abstract": ("AB",),
@@ -54,5 +53,8 @@ FIELD_TAGS: dict[str, tuple[str, ...]] = {
     "note": ("N1",),
 }
 
+#: A page range's start and end tags, in order; the pair becomes one CSL page string.
+PAGE_TAGS = ("SP", "EP")
+
 #: Every non-framing tag this plugin maps. Anything else is named in the report.
-KNOWN_TAGS = frozenset(tag for tags in FIELD_TAGS.values() for tag in tags)
+KNOWN_TAGS = frozenset(tag for tags in FIELD_TAGS.values() for tag in tags) | frozenset(PAGE_TAGS)

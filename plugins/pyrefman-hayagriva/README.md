@@ -79,6 +79,11 @@ the entry's own fields describe the work. A field outside the table is named in 
 and not guessed into a CSL field, so a file with `affiliated` or `organization` still
 imports its bibliographic data.
 
+A generic `Article` is refined by its parent's `type`, case-insensitively: `Periodical`
+becomes `article-journal`, `Newspaper` `article-newspaper`, and `Proceedings` or
+`Conference` `paper-conference`. With no parent it stays `article`. The exporter writes a
+matching parent kind, so those specific types round-trip.
+
 ## What it writes
 
 `export_to(path, fmt="hayagriva")` writes the library back as a Hayagriva mapping: one
@@ -105,16 +110,21 @@ written as the bare `serial-number` the importer reads back.
 
 A record with a `container-title` writes a `parent` block: the container becomes its
 title, the record's publisher moves into it, and its type follows the work (`Periodical`
-for an article, `Book` for a chapter, `Proceedings` for a conference paper). A record
-without a container keeps its publisher at the top level.
+for `article-journal` and `article-magazine`, `Newspaper` for `article-newspaper`,
+`Proceedings` for `paper-conference`, `Book` for a chapter, and `Misc` for a generic
+`article`, so the record's own type survives the round trip). A record without a container
+keeps its publisher at the top level.
 
 ## What it deliberately does not do
 
-CSL types that share one Hayagriva name collapse on the way back: `article-journal` and
-`paper-conference` write `Article`, which the importer reads as `article`. A type outside
-the table writes `Misc`, which the importer reports as unknown and keeps as `article`. If a
-record's exact type has to survive, use one of `article`, `book`, `chapter`, `webpage`,
-`report`, `thesis` and `software`.
+CSL types that share one Hayagriva name can still collapse when the parent does not
+distinguish them: `article-magazine` and `review` write `Article` with a `Periodical`
+parent and read back as `article-journal`. `article-journal`, `article-newspaper` and
+`paper-conference` round-trip through their parent kinds, and a generic `article` writes a
+`Misc` parent, so it stays `article`. A type outside the table writes `Misc`, which the
+importer reports as unknown and keeps as `article`. If a record's exact type has to
+survive, use one of `article`, `article-journal`, `article-newspaper`, `paper-conference`,
+`book`, `chapter`, `webpage`, `report`, `thesis` and `software`.
 
 Hayagriva's `affiliated` roles, `organization`, `runtime`, `genre`, totals and other
 presentation fields are not mapped — they are named in the report rather than guessed into

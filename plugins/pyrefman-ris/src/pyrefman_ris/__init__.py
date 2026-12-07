@@ -22,6 +22,7 @@ from .tables import (
     FALLBACK_TYPE,
     FIELD_TAGS,
     KNOWN_TAGS,
+    PAGE_TAGS,
     TYPE_TO_CSL,
 )
 
@@ -250,9 +251,10 @@ def _name(value: str) -> dict[str, str]:
 
 
 def _page(values: dict[str, list[str]]) -> str:
-    """``SP`` and ``EP`` as one CSL page string, ``"2309-2327"``."""
-    start = _first(values, ("SP",))
-    end = _first(values, ("EP",))
+    """A block's page range as one CSL page string, ``"2309-2327"``."""
+    start_tag, end_tag = PAGE_TAGS
+    start = _first(values, (start_tag,))
+    end = _first(values, (end_tag,))
     if start and end:
         return f"{start}-{end}"
     return start or end

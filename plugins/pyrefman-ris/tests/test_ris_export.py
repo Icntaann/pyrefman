@@ -4,17 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pyrefman_ris import RisExporter, RisImporter
-
-from pyrefman import ReferenceManager
-from pyrefman.plugins import Registry
-
-
-def manager_at(root: Path) -> ReferenceManager:
-    registry = Registry()
-    registry.register("importers", RisImporter())
-    registry.register("exporters", RisExporter())
-    return ReferenceManager(root, registry=registry)
+from support import manager_at
 
 
 def test_export_writes_one_framed_block_per_record_in_library_order(tmp_path: Path) -> None:

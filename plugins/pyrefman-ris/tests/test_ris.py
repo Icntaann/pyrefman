@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from pyrefman_ris import RisImporter
+from support import manager_at, write_ris
 
 from pyrefman import ReferenceManager
 from pyrefman.plugins import Registry
@@ -33,18 +34,6 @@ N1  - Export Date: 1 April 2016
 UR  - http://www.scopus.com/inward/record.url?eid=2-s2.0-4544289390&partnerID=40
 ER  - 
 """
-
-
-def manager_at(root: Path) -> ReferenceManager:
-    registry = Registry()
-    registry.register("importers", RisImporter())
-    return ReferenceManager(root, registry=registry)
-
-
-def write_ris(tmp_path: Path, text: str) -> Path:
-    path = tmp_path / "inbox.ris"
-    path.write_text(text, encoding="utf-8")
-    return path
 
 
 def test_a_catalogue_export_imports_every_field(tmp_path: Path) -> None:

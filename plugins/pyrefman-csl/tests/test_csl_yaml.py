@@ -8,11 +8,13 @@ stub for the other dialect — the real Hayagriva plugin has its own tests.
 from __future__ import annotations
 
 import re
+from datetime import date
 from pathlib import Path
 
 import pytest
 import yaml
-from pyrefman_csl import CslYamlExporter, CslYamlImporter
+from pyrefman_csl import CslYamlImporter
+from support import manager_at, write
 
 from pyrefman import ReferenceManager
 from pyrefman.core.selection import Signature
@@ -29,18 +31,6 @@ references:
   issued: 2020-10-14
   url: http://example.com
 """
-
-
-def manager_at(root: Path) -> ReferenceManager:
-    registry = Registry()
-    registry.register("importers", CslYamlImporter())
-    registry.register("exporters", CslYamlExporter())
-    return ReferenceManager(root, registry=registry)
-
-
-def write(path: Path, body: str) -> Path:
-    path.write_text(body, encoding="utf-8")
-    return path
 
 
 def test_a_jabref_yaml_file_imports(tmp_path: Path) -> None:
@@ -132,10 +122,48 @@ def test_export_writes_a_references_root_with_csl_items(tmp_path: Path) -> None:
     assert item["author"] == [{"family": "Müller", "given": "Jana"}], (
         "CSL name objects, unlike JabRef's literal-only form"
     )
-    assert item["issued"] == {"date-parts": [[2020, 5, 1]]}, (
-        "CSL date-parts, unlike JabRef's scalar date"
+    assert item["issued"] == date(2020, 5, 1), (
+        "JabRef's scalar date shape, which the importer reads back"
     )
     assert "DOI" not in item and "URL" not in item
+
+
+def test_export_writes_scalar_dates_at_the_record_precision(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+    manager.add({"title": "Year", "issued": {"date-parts": [[2020]]}}, key="year")
+    manager.add({"title": "Month", "issued": {"date-parts": [[2020, 5]]}}, key="month")
+    manager.add({"title": "Day", "issued": {"date-parts": [[2020, 5, 1]]}}, key="day")
+
+    written = manager.export_to(tmp_path / "out.yaml", fmt="csl-yaml")
+
+    document = yaml.safe_load(written.read_text(encoding="utf-8"))
+    items = {item["id"]: item for item in document["references"]}
+    assert items["year"]["issued"] == 2020
+    assert items["month"]["issued"] == "2020-05"
+    assert items["day"]["issued"] == date(2020, 5, 1)
+    assert "issued: 2020-05-01" in written.read_text(encoding="utf-8"), (
+        "a full date is a YAML date, unquoted, as JabRef writes it"
+    )
+
+
+def test_every_date_field_is_written_as_a_scalar(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+    manager.add(
+        {
+            "title": "Dates",
+            "issued": {"date-parts": [[2020, 5, 1]]},
+            "accessed": {"date-parts": [[2021, 6, 2]]},
+            "event-date": {"date-parts": [[2019]]},
+        },
+        key="dates",
+    )
+
+    written = manager.export_to(tmp_path / "out.yaml", fmt="csl-yaml")
+
+    item = yaml.safe_load(written.read_text(encoding="utf-8"))["references"][0]
+    assert item["issued"] == date(2020, 5, 1)
+    assert item["accessed"] == date(2021, 6, 2)
+    assert item["event-date"] == 2019
 
 
 def test_a_library_survives_a_round_trip(tmp_path: Path) -> None:
@@ -170,10 +198,18 @@ def test_the_importer_declares_the_agreed_signature_and_priority() -> None:
     (signature,) = importer.signatures
     assert signature.kind == "regex"
     assert importer.priority == 0, "the agreed priority; Hayagriva takes the lower one"
-    for head in ("references:\n- id: test\n", "---\nreferences:\n- id: test\n"):
-        assert re.match(signature.value, head), "the marker is optional"
+    for head in (
+        "references:\n- id: test\n",
+        "---\nreferences:\n- id: test\n",
+        "# a comment\n\n---\nreferences:\n- id: test\n",
+        "---\n\n# a comment\nreferences:\n- id: test\n",
+    ):
+        assert re.match(signature.value, head), "the marker is optional and comments may lead"
     assert re.match(signature.value, "zygos:\n  type: Article\n") is None, (
         "a Hayagriva entry must not match the CSL YAML signature"
+    )
+    assert re.match(signature.value, "# a comment\n---\nzygos:\n  type: Article\n") is None, (
+        "leading comments and a marker do not make a Hayagriva entry CSL YAML"
     )
     assert re.match(signature.value, "intro\nreferences:\n- id: test\n") is None, (
         "anchored at the start: a later line does not count"
@@ -331,6 +367,38 @@ def test_a_csl_yaml_file_selects_the_csl_yaml_importer(tmp_path: Path) -> None:
     assert manager.find("Test Title"), "the CSL YAML importer read the file"
 
 
+def test_a_comment_and_a_marker_before_the_root_still_select_csl_yaml(
+    tmp_path: Path,
+) -> None:
+    hayagriva = pytest.importorskip("pyrefman_hayagriva")
+    registry = Registry()
+    registry.register("importers", CslYamlImporter())
+    registry.register("importers", hayagriva.HayagrivaImporter())
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+    body = "# a comment\n\n---\nreferences:\n- id: test\n  type: article\n  title: Test Title\n"
+
+    report = manager.import_from(write(tmp_path / "in.yaml", body))
+
+    assert len(report.added) == 1, report.warnings
+    assert manager.find("Test Title")[0].citation_key == "test"
+
+
+def test_a_real_hayagriva_file_still_selects_hayagriva(
+    tmp_path: Path,
+) -> None:
+    hayagriva = pytest.importorskip("pyrefman_hayagriva")
+    registry = Registry()
+    registry.register("importers", CslYamlImporter())
+    registry.register("importers", hayagriva.HayagrivaImporter())
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+    body = 'zygos:\n    type: Article\n    title: "ZygOS"\n'
+
+    report = manager.import_from(write(tmp_path / "in.yaml", body))
+
+    assert len(report.added) == 1, report.warnings
+    assert manager.find("ZygOS")[0].citation_key == "zygos"
+
+
 def test_a_hayagriva_signature_beats_the_yaml_mapping_fallback(tmp_path: Path) -> None:
     manager = manager_with_both(tmp_path / "library")
     body = """\
@@ -361,6 +429,9 @@ def test_the_sniff_refuses_bytes_that_are_not_a_yaml_mapping() -> None:
 
     assert importer.sniff("title: a mapping\n") is True
     assert importer.sniff("---\ntitle: a mapping\n") is True
+    assert importer.sniff("# a comment\n\n---\nreferences:\n- id: test\n") is True, (
+        "comments and blank lines may precede the marker and the root"
+    )
     assert importer.sniff("") is False
     assert importer.sniff("- just\n- a list\n") is False
     assert importer.sniff("TY  - JOUR\nTI  - A record\n") is False

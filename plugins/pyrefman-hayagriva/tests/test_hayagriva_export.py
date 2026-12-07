@@ -6,17 +6,10 @@ from datetime import date
 from pathlib import Path
 
 import yaml
-from pyrefman_hayagriva import HayagrivaExporter, HayagrivaImporter
+from pyrefman_hayagriva import HayagrivaExporter
+from support import manager_at
 
 from pyrefman import ReferenceManager
-from pyrefman.plugins import Registry
-
-
-def manager_at(root: Path) -> ReferenceManager:
-    registry = Registry()
-    registry.register("importers", HayagrivaImporter())
-    registry.register("exporters", HayagrivaExporter())
-    return ReferenceManager(root, registry=registry)
 
 
 def exported(tmp_path: Path, manager: ReferenceManager) -> dict[str, object]:
@@ -234,6 +227,43 @@ def test_the_entry_keys_are_written_in_a_stable_order(tmp_path: Path) -> None:
         "volume",
         "issue",
     ]
+
+
+def test_a_parent_kind_restores_the_specific_article_type(tmp_path: Path) -> None:
+    pairs = [
+        ("article-journal", "Periodical"),
+        ("article-newspaper", "Newspaper"),
+        ("paper-conference", "Proceedings"),
+    ]
+    library = manager_at(tmp_path / "library")
+    for index, (csl_type, _) in enumerate(pairs):
+        library.add(
+            {"title": f"Title {index}", "container-title": f"Container {index}"},
+            type=csl_type,
+            key=f"key{index}",
+        )
+
+    written = library.export_to(tmp_path / "out.yaml", fmt="hayagriva")
+    document = yaml.safe_load(written.read_text(encoding="utf-8"))
+    inbox = manager_at(tmp_path / "inbox")
+    report = inbox.import_from(written)
+
+    assert [document[f"key{index}"]["parent"]["type"] for index in range(len(pairs))] == [
+        parent_type for _, parent_type in pairs
+    ]
+    assert len(report.added) == 3, report.warnings
+    assert [record.type for record in inbox.find("")] == [csl_type for csl_type, _ in pairs]
+
+
+def test_a_plain_article_without_a_parent_stays_article(tmp_path: Path) -> None:
+    library = manager_at(tmp_path / "library")
+    library.add({"title": "Loose Article"}, type="article", key="loose")
+
+    written = library.export_to(tmp_path / "out.yaml", fmt="hayagriva")
+    inbox = manager_at(tmp_path / "inbox")
+    inbox.import_from(written)
+
+    assert inbox.find("Loose Article")[0].type == "article"
 
 
 def test_export_then_import_returns_the_same_type_title_venue_and_year(
