@@ -304,7 +304,7 @@ def _issued(year: str, pub_date: str) -> dict[str, list[list[int]]] | None:
 
 
 def _urls(element: ET.Element) -> list[str]:
-    """The work's URLs, related and web links before the file URLs of an attachment."""
+    """The work's related and web URLs; an attachment's file links are not read."""
     found: list[str] = []
     for kind in ("related-urls", "web-urls"):
         for group in _children(element, kind):
