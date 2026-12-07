@@ -216,9 +216,16 @@ separately, so one entry per package.
   date and abstract (repeated values become paragraphs), the DOI from `LID`/`AID` with their
   `[doi]` marker or from `ELocationID`/`ArticleId`, and the PMID in
   `custom.refman.identifiers`.
-- Declares a line-start `PMID- ` regex and the `PubmedArticleSet` XML root, so the importer is
+- Declares a line-start `PMID-` regex (with or without the space after the dash, the way
+  the parser reads a tag line) and the `PubmedArticleSet` XML root, so the importer is
   claimed by content when another plugin also answers `.xml`. Reads through
   `pyrefman.core.encoding.read_text`; needs `pyrefman` 0.1.0a9.
+- `entries_from_text(text)` parses a document already in memory — a response body — and
+  returns what `load(path)` returns without the file name in its warnings (ADR-0007).
+- `DP` fills `issued`, and `SO` is known but deliberately unmapped because it repeats the
+  fields their own tags carry. Every tag or XML element the importer does not read is named
+  once per file, so an unknown element no longer disappears; `ArticleDate` supplies the date
+  when the issue carries no `PubDate`.
 - MeSH headings and other clinical metadata are not mapped. They are named once per file in
   the import report rather than once per record, and a record without a title is reported
   instead of imported as a blank reference. A malformed XML document is a report line, not a
@@ -239,6 +246,11 @@ separately, so one entry per package.
   the year; an ISBN-13 wins over an ISBN-10.
 - A host item stays container information: the record is one entry whose `container-title`
   is the parent, never a second record.
+- A `773 $g` page range keeps both ends whether the catalogue writes a single or MARC's
+  double hyphen (`447--473`), the date is the first `$c` that yields a year, and additional
+  `041 $a` language codes are named in the report rather than lost.
+- `entries_from_text(text)` parses a document already in memory and returns what
+  `load(path)` returns without the file name in its warnings (ADR-0007).
 - A tag outside the mapped set is named once per record, however often it occurs; a record
   without a `245 $a` is reported and skipped, and a file that cannot be parsed is reported
   rather than raised.
@@ -252,14 +264,19 @@ separately, so one entry per package.
 
 - MODS as its own distribution: `ModsImporter` under `pyrefman.importers`, so a repository
   export imports without a converter. One `<mods>` is one reference, each `<mods>` in a
-  `<modsCollection>` is one, and an empty `<mods>` yields none.
+  `<modsCollection>` is one, and an empty `<mods>` or a record without a title yields none
+  and a report line.
 - Title and subtitle, personal and corporate names, `typeOfResource` and genre, the issued
   date, publisher and place of `originInfo`, DOI/ISBN/ISSN, the location URL, abstract,
   language and notes are mapped onto CSL. A genre literal decides the type; a specific
   `typeOfResource` does when the genre is unknown.
 - `relatedItem type="host"` becomes container information — container title, volume, issue,
   page range, ISSN/ISBN and, where the record has none of its own, publisher, place and
-  date — and never a second reference. Its genre refines the record's type.
+  date — and never a second reference. Its genre refines the record's type. A page `extent`
+  is read with `unit="page"` or the repository-normal `"pages"`; an empty `publisher` element
+  sets no field.
+- `entries_from_text(text)` parses a document already in memory and returns what
+  `load(path)` returns without the file name in its warnings (ADR-0007).
 - Everything outside that subset is ignored and counted once per file, not once per
   occurrence (`subject (20)`), including a qualifier the importer declines to guess such as
   `titleInfo (type=alternative)`, `relatedItem (type=series)` or `name (role=translator)`.

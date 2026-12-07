@@ -161,8 +161,8 @@ class MedlineImporter:
             PubMed writes no citation key, and the manager derives one.
         warnings : list of str
             What was skipped or left out, prefixed with the file name. A record without
-            a title is named and not imported; unmapped tags and clinical metadata are
-            named once for the file rather than once per record.
+            a title is named and not imported; unmapped tags and elements are named once
+            for the file rather than once per record.
 
         Notes
         -----

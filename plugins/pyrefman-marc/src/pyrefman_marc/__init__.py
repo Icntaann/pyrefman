@@ -75,7 +75,7 @@ class MarcImporter:
         Returns
         -------
         entries : list of ImportedEntry
-            One entry per record.
+            One per record that carries a title, in document order.
         warnings : list of str
             What was skipped, guessed or left out.
         """

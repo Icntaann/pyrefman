@@ -343,7 +343,7 @@ class ModsImporter:
         Returns
         -------
         entries : list of ImportedEntry
-            One per non-empty ``mods`` record, in document order.
+            One per ``mods`` record that carries a title, in document order.
         warnings : list of str
             What was skipped, guessed or left out, with the file name. Elements outside
             the supported subset are counted once per file, not once per occurrence.
