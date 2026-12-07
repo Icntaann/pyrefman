@@ -13,6 +13,8 @@ dist/
 *.egg-info/
 # uv writes this on `uv sync`; the project pins lower bounds on purpose, so no lock is kept.
 uv.lock
+# pytest's temporary root when TMPDIR was not moved into the repo.
+pytest-of-*/
 
 # Scratch space
 .tmp/

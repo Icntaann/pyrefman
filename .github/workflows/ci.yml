@@ -16,26 +16,10 @@ jobs:
           python-version: "3.12"
 
       - name: Install
-        run: |
-          uv sync
-          uv pip install -e .
-          for plugin in plugins/*/; do uv pip install -e "$plugin"; done
+        run: scripts/dev-setup.sh --no-docs
 
-      - name: Lint
-        run: uv run ruff check .
-
-      - name: Format
-        run: uv run ruff format --check .
-
-      - name: Types
-        run: uv run mypy
-
-      - name: Tests
-        run: uv run pytest -q
-
-      - name: Plugin tests
-        run: |
-          for plugin in plugins/*/; do uv run pytest -q "$plugin/tests"; done
+      - name: Check
+        run: scripts/check.sh --no-docs
 
   docs:
     runs-on: ubuntu-latest
@@ -47,10 +31,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install
-        run: |
-          uv sync --group docs
-          uv pip install -e .
-          for plugin in plugins/*/; do uv pip install -e "$plugin"; done
+        run: scripts/dev-setup.sh
 
       - name: Build docs
-        run: uv run sphinx-build -W -b html docs .tmp/docs-build
+        run: scripts/check.sh --docs-only

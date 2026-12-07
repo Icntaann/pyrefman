@@ -12,6 +12,7 @@ from pathlib import Path
 from pyrefman import ReferenceManager
 
 SPEC = Path(__file__).resolve().parent.parent / "docs" / "specs" / "pyrefman-v1.rst"
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def public_methods() -> list[str]:
@@ -34,6 +35,7 @@ def test_the_imported_package_is_the_working_tree() -> None:
     import pyrefman
 
     assert pyrefman.__file__ is not None
-    assert Path(pyrefman.__file__).resolve().parent.parent.parent.name == "pyrefman", (
+    package = Path(pyrefman.__file__).resolve()
+    assert package.is_relative_to(ROOT / "src" / "pyrefman"), (
         "tests must run against the source tree, not a released wheel"
     )
