@@ -49,7 +49,7 @@ class EndnoteImporter:
     extensions: tuple[str, ...] = (".xml", ".enw")
     signatures: tuple[Signature, ...] = (
         Signature(kind="xml-root", value="xml"),
-        Signature(kind="regex", value=r"(?m)^%0 "),
+        Signature(kind="regex", value=r"(?m)^%0(?:[ \t]|$)"),
     )
     priority = 0
 
@@ -65,8 +65,8 @@ class EndnoteImporter:
         Returns
         -------
         entries : list of ImportedEntry
-            One per record, in file order. The tagged reader keeps a record without a
-            title; the XML reader skips one.
+            One per record, in file order. A record without a title is skipped in either
+            form and named in the warnings.
         warnings : list of str
             What was skipped, guessed or left out, prefixed with the file name.
         """

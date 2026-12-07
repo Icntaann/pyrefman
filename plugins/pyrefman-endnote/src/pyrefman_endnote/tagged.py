@@ -81,12 +81,11 @@ def read_tagged(text: str, filename: str) -> tuple[list[ImportedEntry], list[str
     Returns
     -------
     entries : list of ImportedEntry
-        One per ``%0`` record that carries at least one further tag, in file order. A
-        record without a title is kept: the tagged format lets a library hold one, and
-        the core derives a key for it.
+        One per ``%0`` record that carries a title and at least one further tag, in file
+        order. A record without a title is skipped like one in the XML reader.
     warnings : list of str
-        Records without ``%0``, unknown record types, and one line naming every tag
-        outside the mapped set.
+        Records without ``%0``, records that carry no field beside it, records without a
+        title, unknown record types, and one line naming every tag outside the mapped set.
     """
     records = _records(text)
     entries: list[ImportedEntry] = []
@@ -98,6 +97,7 @@ def read_tagged(text: str, filename: str) -> tuple[list[ImportedEntry], list[str
             warnings.append(f"{where}: no %0 record type; skipped")
             continue
         if set(record) <= {"0"}:
+            warnings.append(f"{where}: no fields; skipped")
             continue
         unmapped |= set(record) - _KNOWN_TAGS
         entry, notes = _entry(record, where)
@@ -121,22 +121,24 @@ def _records(text: str) -> list[dict[str, list[str]]]:
     """
     records: list[dict[str, list[str]]] = []
     current: dict[str, list[str]] = {}
+    last_tag = ""
     for raw in text.splitlines():
         match = _TAG_LINE.match(raw)
         if match is None:
-            if raw.strip() and current:
-                last = next(reversed(current))
-                current[last][-1] = f"{current[last][-1]}\n{raw.rstrip()}".strip()
+            if raw.strip() and current and last_tag:
+                current[last_tag][-1] = f"{current[last_tag][-1]}\n{raw.strip()}".strip()
             continue
         tag, value = match.group(1), (match.group(2) or "").strip()
         if tag == "0":
             if current:
                 records.append(current)
             current = {"0": [value]}
+            last_tag = tag
             continue
         if not current:
             current = {}
         current.setdefault(tag, []).append(value)
+        last_tag = tag
     if current:
         records.append(current)
     return records
@@ -171,6 +173,9 @@ def _entry(record: dict[str, list[str]], where: str) -> tuple[ImportedEntry | No
 
     raw_type = _last(record["0"])
     csl_type, notes = _type_of(raw_type, where)
+    if not fields.get("title"):
+        notes.append(f"{where}: no title; skipped")
+        return None, notes
     return ImportedEntry(key="", type=csl_type, fields=fields, custom=custom), notes
 
 

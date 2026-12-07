@@ -95,9 +95,9 @@ the last; a `doi:` prefix on `%R` is stripped.
 
 `%0` names are matched case-insensitively against EndNote's record types (`Journal Article`,
 `Book`, `Book Section`, `Edited Book`, `Conference`, `Report`, `Review`, `Thesis`, ...); an
-unknown name imports as `article` with a report line. A record without a title is still
-created, because the tagged format lets a library hold one; a record without `%0` is
-reported and not created.
+unknown name imports as `article` with a report line. A record without a title, and one that
+carries no tag beside `%0`, are reported and not created — the same threshold as the XML
+reader. A record without `%0` is reported too.
 
 ## What it writes
 
@@ -142,7 +142,8 @@ this reader restores into `issued`, so it is not invented.
   auth-address, call-num`), not once per element and record. The export's bookkeeping
   (`database`, `source-app`, `rec-number`, `foreign-keys`) is not bibliographic and stays
   silent. In tagged text, tags outside the table (`%7`, `%@`, `%B`, ...) are named once the
-  same way, and a record without `%0` is reported with its position.
+  same way, and a record without `%0`, a record with only `%0`, and a record without a title
+  are each reported with their position.
 - A file whose root is not `<xml><records>` is reported as such; a foreign `<xml>` document
   does not import as an empty EndNote library. Malformed XML and an unreadable file are
   report lines, never exceptions.
