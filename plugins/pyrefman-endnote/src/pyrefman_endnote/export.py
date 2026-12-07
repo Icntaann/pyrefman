@@ -140,10 +140,19 @@ def _name_text(name: object) -> str:
 
 
 def _titles(record: ET.Element, reference: Reference) -> None:
-    """The work's title and, when it has one, the container it sits in."""
-    titles = ET.SubElement(record, "titles")
-    ET.SubElement(titles, "title").text = reference.title
+    """The work's title and, when it has one, the container it sits in.
+
+    An empty title is left out rather than written as an empty element: the reader
+    treats a record without a title as one it cannot file, so writing ``<title/>`` would
+    turn a lossy record into a report line on every re-import.
+    """
+    title = reference.title
     container = _field(reference, "container-title")
+    if not title.strip() and not container:
+        return
+    titles = ET.SubElement(record, "titles")
+    if title.strip():
+        ET.SubElement(titles, "title").text = title
     if container:
         ET.SubElement(titles, "secondary-title").text = container
 
@@ -169,12 +178,18 @@ def _urls(record: ET.Element, reference: Reference) -> None:
 
 def _keywords(record: ET.Element, reference: Reference) -> None:
     """One ``<keyword>`` per keyword, split where the importer joined them."""
-    value = _field(reference, "keyword")
-    if not value:
+    value = reference.fields.get("keyword")
+    if isinstance(value, str):
+        keywords = [part for part in value.split(", ") if part]
+    elif isinstance(value, list):
+        keywords = [part.strip() for part in value if isinstance(part, str) and part.strip()]
+    else:
         return
-    keywords = ET.SubElement(record, "keywords")
-    for keyword in (part for part in value.split(", ") if part):
-        ET.SubElement(keywords, "keyword").text = keyword
+    if not keywords:
+        return
+    element = ET.SubElement(record, "keywords")
+    for keyword in keywords:
+        ET.SubElement(element, "keyword").text = keyword
 
 
 def _label(record: ET.Element, reference: Reference) -> None:
@@ -190,6 +205,15 @@ def _text(parent: ET.Element, tag: str, value: str) -> None:
 
 
 def _field(reference: Reference, name: str) -> str:
-    """A scalar field as text, empty when the record does not carry one."""
+    """A scalar field as text, empty when the value is absent or not a scalar.
+
+    A list or a mapping in a scalar slot would otherwise be written as its Python repr
+    (``['1', '2']``), which no reader can use. Those values are left out instead; the
+    fields that are repeatable in CSL — names and keywords — have their own writer.
+    """
     value = reference.fields.get(name)
-    return "" if value is None else str(value).strip()
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return str(value)
+    return ""

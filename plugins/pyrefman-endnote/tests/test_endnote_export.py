@@ -194,6 +194,48 @@ def test_keywords_are_written_one_element_per_keyword(tmp_path: Path) -> None:
     ]
 
 
+def test_a_reference_without_a_title_writes_no_title_element(tmp_path: Path) -> None:
+    library = manager_at(tmp_path / "library")
+    library.add({"title": "A titled record"}, type="article", key="titled")
+    library.add({"container-title": "An untitled record"}, type="article", key="untitled")
+    written = library.export_to(tmp_path / "out.xml", fmt="endnote")
+
+    root = ET.parse(written).getroot()
+
+    assert [element.text for element in root.findall("./records/record/titles/title")] == [
+        "A titled record"
+    ]
+
+
+def test_a_list_of_keywords_is_written_one_element_per_keyword(tmp_path: Path) -> None:
+    library = manager_at(tmp_path / "library")
+    library.add(
+        {"title": "Keywords", "keyword": ["Composite", "Inclusions"]},
+        type="article",
+        key="keywords",
+    )
+    written = library.export_to(tmp_path / "out.xml", fmt="endnote")
+
+    root = ET.parse(written).getroot()
+
+    assert [element.text for element in root.findall("./records/record/keywords/keyword")] == [
+        "Composite",
+        "Inclusions",
+    ]
+
+
+def test_a_list_in_a_scalar_field_is_omitted_instead_of_written_as_a_repr(
+    tmp_path: Path,
+) -> None:
+    library = manager_at(tmp_path / "library")
+    library.add({"title": "Pages", "page": ["1", "2"]}, type="article", key="pages")
+    written = library.export_to(tmp_path / "out.xml", fmt="endnote")
+
+    root = ET.parse(written).getroot()
+
+    assert [element.text for element in root.findall("./records/record/pages")] == []
+
+
 def test_the_exporter_is_reachable_by_its_format_name(tmp_path: Path) -> None:
     manager = manager_at(tmp_path / "library")
     manager.add({"title": "Reachable"}, type="article", key="reachable")
