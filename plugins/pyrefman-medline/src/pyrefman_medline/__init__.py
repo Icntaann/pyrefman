@@ -3,8 +3,8 @@
 Both variants describe the same work, so one importer reads them and decides from the
 file's content which parser applies. The citation fields survive — PMID, DOI, title,
 authors, journal and its abbreviation, volume, issue, pages, publication date and
-abstract. MeSH headings and the other clinical metadata are not mapped; the report names
-them once per file rather than once per record.
+abstract. MeSH headings and the other clinical metadata are not mapped; unmapped tags and
+elements are named once per file rather than once per record.
 """
 
 from __future__ import annotations
@@ -17,6 +17,8 @@ from typing import Any
 from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.selection import Signature
+
+__all__ = ["MedlineImporter", "entries_from_text"]
 
 #: A MEDLINE tag line: two to four upper-case characters, ``- ``, then the value.
 #: Real exports also drop the space after the dash (``PMID-22664220``) or the padding
@@ -44,35 +46,53 @@ _FIELDS = {
 _IDENTITY_TAGS = frozenset({"PMID", "LID", "AID", "PT"})
 
 #: Every tag the importer reads; anything else is named in the report once per file.
-_KNOWN_TAGS = frozenset(_FIELDS) | _IDENTITY_TAGS | frozenset({"FAU", "AU"})
+#: ``DP`` fills ``issued``; ``SO`` is known but deliberately unmapped, because it repeats
+#: the journal, volume, issue and pages that their own tags already carry.
+_KNOWN_TAGS = frozenset(_FIELDS) | _IDENTITY_TAGS | frozenset({"FAU", "AU", "DP", "SO"})
 
-#: PubMed's clinical vocabulary: MeSH, chemicals, grants, genes and the like. None of it
-#: is mapped, and the report names what a file carried instead of repeating it per record.
-_CLINICAL_ELEMENTS = frozenset(
+#: Every XML element the importer reads or needs as a structural wrapper. Anything else
+#: under a ``PubmedArticle`` is named in the report once per file, so a richer document
+#: says what it carried instead of losing it silently.
+_KNOWN_ELEMENTS = frozenset(
     {
-        "MeshHeadingList",
-        "MeshHeading",
-        "DescriptorName",
-        "QualifierName",
-        "ChemicalList",
-        "Chemical",
-        "RegistryNumber",
-        "NameOfSubstance",
-        "GrantList",
-        "Grant",
-        "GeneSymbolList",
-        "GeneSymbol",
-        "KeywordList",
-        "Keyword",
-        "InvestigatorList",
-        "Investigator",
-        "PersonalNameSubjectList",
-        "PersonalNameSubject",
-        "SupplMeshList",
-        "CommentsCorrectionsList",
-        "CommentsCorrections",
-        "CoiStatement",
-        "CopyrightInformation",
+        "PubmedArticle",
+        "MedlineCitation",
+        "PMID",
+        "Article",
+        "ArticleTitle",
+        "ArticleDate",
+        "Journal",
+        "JournalIssue",
+        "PubDate",
+        "MedlineDate",
+        "Year",
+        "Month",
+        "Day",
+        "Volume",
+        "Issue",
+        "Title",
+        "ISOAbbreviation",
+        "Pagination",
+        "MedlinePgn",
+        "StartPage",
+        "EndPage",
+        "ELocationID",
+        "Abstract",
+        "AbstractText",
+        "AuthorList",
+        "Author",
+        "LastName",
+        "ForeName",
+        "Initials",
+        "Suffix",
+        "CollectiveName",
+        "PublicationTypeList",
+        "PublicationType",
+        "MedlineJournalInfo",
+        "MedlineTA",
+        "PubmedData",
+        "ArticleIdList",
+        "ArticleId",
     }
 )
 
@@ -119,7 +139,7 @@ class MedlineImporter:
     name = "medline"
     extensions: tuple[str, ...] = (".nbib", ".xml")
     signatures: tuple[Signature, ...] = (
-        Signature(kind="regex", value=r"(?m)^PMID- "),
+        Signature(kind="regex", value=r"(?m)^PMID\s*-\s?"),
         Signature(kind="xml-root", value="PubmedArticleSet"),
     )
     priority = 0
@@ -141,8 +161,8 @@ class MedlineImporter:
             PubMed writes no citation key, and the manager derives one.
         warnings : list of str
             What was skipped or left out, prefixed with the file name. A record without
-            a title is named and not imported; unmapped tags and clinical metadata are
-            named once for the file rather than once per record.
+            a title is named and not imported; unmapped tags and elements are named once
+            for the file rather than once per record.
 
         Notes
         -----
@@ -155,16 +175,38 @@ class MedlineImporter:
             return [], [f"{path.name}: unreadable file ({error})"]
         if not text.strip():
             return [], [f"{path.name}: empty file"]
-        if _XML_START.match(text):
-            return _entries_from_xml(text, path.name)
-        return _entries_from_nbib(text, path.name)
+        entries, warnings = entries_from_text(text)
+        return entries, [f"{path.name}: {warning}" for warning in warnings]
 
 
-def _entries_from_nbib(text: str, filename: str) -> tuple[list[ImportedEntry], list[str]]:
+def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
+    """Parse a PubMed export that is already text.
+
+    Parameters
+    ----------
+    text : str
+        The whole document, already decoded. Tagged MEDLINE and PubMed XML are both
+        accepted; the content decides which parser runs.
+
+    Returns
+    -------
+    entries : list of ImportedEntry
+        One per record that carries a title, in document order. ``key`` is empty:
+        PubMed writes no citation key, and the manager derives one.
+    warnings : list of str
+        What was skipped or left out, without a file name. :meth:`MedlineImporter.load`
+        prefixes each line with the name of the file it read.
+    """
+    if _XML_START.match(text):
+        return _entries_from_xml(text)
+    return _entries_from_nbib(text)
+
+
+def _entries_from_nbib(text: str) -> tuple[list[ImportedEntry], list[str]]:
     """The tagged format: records of ``TAG- value`` lines, wrapped at six columns."""
     records = _records(text)
     if not records:
-        return [], [f"{filename}: no MEDLINE records found"]
+        return [], ["no MEDLINE records found"]
 
     entries: list[ImportedEntry] = []
     warnings: list[str] = []
@@ -172,15 +214,12 @@ def _entries_from_nbib(text: str, filename: str) -> tuple[list[ImportedEntry], l
     for position, record in enumerate(records, start=1):
         values = _values(record)
         unmapped.update(set(values) - _KNOWN_TAGS)
-        entry, notes = _entry_from_values(values, position, filename)
+        entry, notes = _entry_from_values(values, position)
         warnings.extend(notes)
         if entry is not None:
             entries.append(entry)
     if unmapped:
-        warnings.append(
-            f"{filename}: unmapped MEDLINE tag(s) not imported (MeSH and other clinical "
-            f"metadata): {', '.join(sorted(unmapped))}"
-        )
+        warnings.append(f"unmapped MEDLINE tag(s) not imported: {', '.join(sorted(unmapped))}")
     return entries, warnings
 
 
@@ -227,14 +266,14 @@ def _values(record: list[tuple[str, str]]) -> dict[str, list[str]]:
 
 
 def _entry_from_values(
-    values: dict[str, list[str]], position: int, filename: str
+    values: dict[str, list[str]], position: int
 ) -> tuple[ImportedEntry | None, list[str]]:
     """One tagged record as an entry, or the reason it cannot become one."""
     pmid = _first(values.get("PMID", []))
     title = _joined(values.get("TI", []), " ")
     if not title:
         where = f"record {position}" + (f" (PMID {pmid})" if pmid else "")
-        return None, [f"{filename}: {where}: no title; skipped"]
+        return None, [f"{where}: no title; skipped"]
 
     fields: dict[str, Any] = {"title": title}
     authors = _nbib_authors(values)
@@ -390,42 +429,36 @@ def _month_of(token: str) -> int | None:
 # --- XML -------------------------------------------------------------------
 
 
-def _entries_from_xml(text: str, filename: str) -> tuple[list[ImportedEntry], list[str]]:
+def _entries_from_xml(text: str) -> tuple[list[ImportedEntry], list[str]]:
     """The PubMed XML variant: one entry per ``PubmedArticle``."""
     try:
         root = ET.fromstring(text)
     except ET.ParseError as error:
-        return [], [f"{filename}: cannot parse PubMed XML ({error})"]
+        return [], [f"cannot parse PubMed XML ({error})"]
 
     records = [element for element in root.iter() if _local(element.tag) == "PubmedArticle"]
     if not records:
-        return [], [f"{filename}: no PubmedArticle records found"]
+        return [], ["no PubmedArticle records found"]
 
     entries: list[ImportedEntry] = []
     warnings: list[str] = []
     for position, record in enumerate(records, start=1):
-        entry, notes = _xml_entry(record, position, filename)
+        entry, notes = _xml_entry(record, position)
         warnings.extend(notes)
         if entry is not None:
             entries.append(entry)
 
-    clinical = {
-        _local(element.tag)
-        for record in records
-        for element in record.iter()
-        if _local(element.tag) in _CLINICAL_ELEMENTS
-    }
-    if clinical:
+    unmapped = {
+        _local(element.tag) for record in records for element in record.iter()
+    } - _KNOWN_ELEMENTS
+    if unmapped:
         warnings.append(
-            f"{filename}: unmapped MeSH and other clinical metadata not imported: "
-            f"{', '.join(sorted(clinical))}"
+            f"unmapped PubMed XML element(s) not imported: {', '.join(sorted(unmapped))}"
         )
     return entries, warnings
 
 
-def _xml_entry(
-    record: ET.Element, position: int, filename: str
-) -> tuple[ImportedEntry | None, list[str]]:
+def _xml_entry(record: ET.Element, position: int) -> tuple[ImportedEntry | None, list[str]]:
     """One ``PubmedArticle`` as an entry, or the reason it cannot become one."""
     citation = _child(record, "MedlineCitation")
     article = _child(citation, "Article")
@@ -433,7 +466,7 @@ def _xml_entry(
     title = _text(_child(article, "ArticleTitle"))
     if not title:
         where = f"record {position}" + (f" (PMID {pmid})" if pmid else "")
-        return None, [f"{filename}: {where}: no title; skipped"]
+        return None, [f"{where}: no title; skipped"]
 
     fields: dict[str, Any] = {"title": title}
     authors = _xml_authors(article)
@@ -460,6 +493,8 @@ def _xml_entry(
         fields["page"] = page
 
     issued = _xml_issued(issue)
+    if issued is None:
+        issued = _xml_article_date(article)
     if issued is not None:
         fields["issued"] = {"date-parts": [issued]}
     abstract = _xml_abstract(article)
@@ -535,17 +570,34 @@ def _xml_issued(journal_issue: ET.Element | None) -> list[int] | None:
     pub_date = _child(journal_issue, "PubDate")
     if pub_date is None:
         return None
-    year = _text(_child(pub_date, "Year"))
-    if _is_year(year):
-        parts = [int(year)]
-        month = _month_of(_text(_child(pub_date, "Month")))
-        if month is not None:
-            parts.append(month)
-        day = _text(_child(pub_date, "Day"))
-        if len(parts) == 2 and day.isdigit() and 1 <= int(day) <= 31:
-            parts.append(int(day))
+    parts = _date_of(pub_date)
+    if parts is not None:
         return parts
     return _date_parts_of(_text(_child(pub_date, "MedlineDate")))
+
+
+def _xml_article_date(article: ET.Element | None) -> list[int] | None:
+    """``ArticleDate``, PubMed's electronic date, when the issue carries no ``PubDate``."""
+    for element in _children(article, "ArticleDate"):
+        parts = _date_of(element)
+        if parts is not None:
+            return parts
+    return None
+
+
+def _date_of(element: ET.Element) -> list[int] | None:
+    """A ``Year``/``Month``/``Day`` block as CSL date parts, ``None`` without a year."""
+    year = _text(_child(element, "Year"))
+    if not _is_year(year):
+        return None
+    parts = [int(year)]
+    month = _month_of(_text(_child(element, "Month")))
+    if month is not None:
+        parts.append(month)
+    day = _text(_child(element, "Day"))
+    if len(parts) == 2 and day.isdigit() and 1 <= int(day) <= 31:
+        parts.append(int(day))
+    return parts
 
 
 def _xml_abstract(article: ET.Element | None) -> str:

@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 from medline_support import manager_at, write
-from pyrefman_medline import MedlineImporter
+from pyrefman_medline import MedlineImporter, entries_from_text
 
 NBIB = """\
 PMID- 27169098
@@ -257,8 +257,11 @@ def test_the_signatures_claim_nbib_by_line_and_pubmed_xml_by_root() -> None:
     signatures = {signature.kind: signature.value for signature in importer.signatures}
     assert signatures["xml-root"] == "PubmedArticleSet"
     assert re.search(signatures["regex"], "PMID- 27169098\nTI  - A title\n") is not None
-    assert re.search(signatures["regex"], "PMID-27169098\n") is None, (
-        "the signature is the line start PubMed writes, with the space after the dash"
+    assert re.search(signatures["regex"], "PMID-27169098\n") is not None, (
+        "the parser also reads a tag line with no space after the dash"
+    )
+    assert re.search(signatures["regex"], "XPMID- 27169098\n") is None, (
+        "the signature still anchors at the line start"
     )
 
 
@@ -302,6 +305,37 @@ def test_a_pubmed_xml_record_without_a_title_is_reported_and_not_imported(
 
     assert [reference.title for reference in manager.find("")] == ["The record that survives"]
     assert any("no title" in warning and "111" in warning for warning in report.warnings)
+
+
+def test_dp_and_so_are_known_tags_and_do_not_produce_a_report_line(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+    body = """\
+PMID- 27169098
+TI  - A titled record
+DP  - 2016 Apr 19
+SO  - Adv Biomed Res. 2016;5:67.
+"""
+
+    report = manager.import_from(write(tmp_path / "export.nbib", body))
+
+    assert len(report.added) == 1
+    assert report.warnings == [], "DP fills issued and SO repeats fields their own tags carry"
+    assert manager.find("titled record")[0].fields["issued"] == {"date-parts": [[2016, 4, 19]]}
+
+
+def test_an_unknown_tag_is_named_without_claiming_it_is_clinical_metadata(
+    tmp_path: Path,
+) -> None:
+    manager = manager_at(tmp_path / "library")
+    body = """\
+PMID- 111
+TI  - A titled record
+MH  - Humans
+"""
+
+    report = manager.import_from(write(tmp_path / "export.nbib", body))
+
+    assert report.warnings == ["export.nbib: unmapped MEDLINE tag(s) not imported: MH"]
 
 
 def test_unmapped_clinical_metadata_is_reported_once_per_tagged_file(tmp_path: Path) -> None:
@@ -348,6 +382,66 @@ def test_unmapped_clinical_metadata_is_reported_once_per_xml_file(tmp_path: Path
     assert len(mentions) == 1, "once per file, not once per record"
 
 
+def test_an_unknown_xml_element_is_reported_once_per_file(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+    body = """\
+<PubmedArticleSet>
+<PubmedArticle><MedlineCitation><PMID>111</PMID>
+<Article><ArticleTitle>The first record</ArticleTitle><OddElement>one</OddElement></Article>
+</MedlineCitation></PubmedArticle>
+<PubmedArticle><MedlineCitation><PMID>222</PMID>
+<Article><ArticleTitle>The second record</ArticleTitle><OddElement>two</OddElement></Article>
+</MedlineCitation></PubmedArticle>
+</PubmedArticleSet>
+"""
+
+    report = manager.import_from(write(tmp_path / "export.xml", body))
+
+    assert len(report.added) == 2
+    assert report.warnings == [
+        "export.xml: unmapped PubMed XML element(s) not imported: OddElement"
+    ], "once per file, not once per record"
+
+
+def test_an_article_date_is_the_date_when_the_issue_carries_no_pub_date(
+    tmp_path: Path,
+) -> None:
+    manager = manager_at(tmp_path / "library")
+    body = """\
+<PubmedArticleSet>
+<PubmedArticle><MedlineCitation><PMID>444</PMID>
+<Article><ArticleTitle>With an article date</ArticleTitle>
+<ArticleDate DateType="Electronic"><Year>2021</Year><Month>03</Month><Day>14</Day></ArticleDate>
+</Article>
+</MedlineCitation></PubmedArticle>
+</PubmedArticleSet>
+"""
+
+    manager.import_from(write(tmp_path / "export.xml", body))
+
+    reference = manager.find("With an article date")[0]
+    assert reference.fields["issued"] == {"date-parts": [[2021, 3, 14]]}
+
+
+def test_entries_from_text_parses_the_same_records_as_load(tmp_path: Path) -> None:
+    body = """\
+PMID- 111
+TI  - From text
+DP  - 2020
+MH  - Humans
+"""
+    path = write(tmp_path / "export.nbib", body)
+
+    entries, warnings = entries_from_text(body)
+    loaded, load_warnings = MedlineImporter().load(path)
+
+    assert entries == loaded, "the text function is the same parse as load()"
+    assert warnings == ["unmapped MEDLINE tag(s) not imported: MH"]
+    assert load_warnings == [f"{path.name}: {warnings[0]}"], (
+        "load() adds the file name; the text function does not"
+    )
+
+
 def test_a_malformed_pubmed_xml_file_is_reported_not_raised(tmp_path: Path) -> None:
     manager = manager_at(tmp_path / "library")
 
@@ -388,7 +482,9 @@ def test_fmt_selects_the_importer_for_a_misnamed_file(tmp_path: Path) -> None:
     report = manager.import_from(write(tmp_path / "export.txt", NBIB), fmt="medline")
 
     assert len(report.added) == 2, report.warnings
-    assert manager.find("Proteomics")
+    assert [reference.title for reference in manager.find("Proteomics")] == [
+        "Proteomics: A new perspective for cancer."
+    ]
 
 
 def test_load_decides_from_the_content_not_the_extension(tmp_path: Path) -> None:
@@ -416,7 +512,7 @@ def test_a_namespaced_pubmed_xml_file_imports(tmp_path: Path) -> None:
     report = manager.import_from(write(tmp_path / "export.xml", body))
 
     assert len(report.added) == 1, report.warnings
-    assert manager.find("A namespaced title")
+    assert [reference.title for reference in manager.find("namespaced")] == ["A namespaced title"]
 
 
 def test_the_doi_also_comes_from_the_xml_article_id_list(tmp_path: Path) -> None:

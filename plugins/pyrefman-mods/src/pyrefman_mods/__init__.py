@@ -20,7 +20,7 @@ from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.model import Reference
 from pyrefman.core.selection import Signature
 
-__all__ = ["ModsExporter", "ModsImporter"]
+__all__ = ["ModsExporter", "ModsImporter", "entries_from_text"]
 
 #: The MODS namespace every document this package writes is bound to.
 MODS_NAMESPACE = "http://www.loc.gov/mods/v3"
@@ -343,7 +343,7 @@ class ModsImporter:
         Returns
         -------
         entries : list of ImportedEntry
-            One per non-empty ``mods`` record, in document order.
+            One per ``mods`` record that carries a title, in document order.
         warnings : list of str
             What was skipped, guessed or left out, with the file name. Elements outside
             the supported subset are counted once per file, not once per occurrence.
@@ -352,28 +352,49 @@ class ModsImporter:
             text = read_text(path)
         except OSError as error:
             return [], [f"{path.name}: unreadable file ({error})"]
-        try:
-            root = ElementTree.fromstring(text)
-        except ElementTree.ParseError as error:
-            return [], [f"{path.name}: not well-formed XML ({error})"]
-
-        records = _records_in(root)
-        if not records:
-            return [], [f"{path.name}: no mods element; nothing imported"]
-
-        entries: list[ImportedEntry] = []
-        warnings: list[str] = []
-        unsupported: Counter[str] = Counter()
-        for position, record in enumerate(records, start=1):
-            entry = _read_record(record, unsupported)
-            if entry is None:
-                warnings.append(f"mods {position}: empty record; skipped")
-                continue
-            entries.append(entry)
-        if unsupported:
-            found = ", ".join(f"{name} ({count})" for name, count in sorted(unsupported.items()))
-            warnings.append(f"element(s) outside the supported subset not imported: {found}")
+        entries, warnings = entries_from_text(text)
         return entries, [f"{path.name}: {warning}" for warning in warnings]
+
+
+def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
+    """Parse MODS that is already text.
+
+    Parameters
+    ----------
+    text : str
+        The whole document, already decoded.
+
+    Returns
+    -------
+    entries : list of ImportedEntry
+        One per ``mods`` record that carries a title, in document order. ``key`` is
+        empty: MODS has no mapped citation key, and the manager derives one.
+    warnings : list of str
+        What was skipped, guessed or left out, without a file name.
+        :meth:`ModsImporter.load` prefixes each line with the name of the file it read.
+    """
+    try:
+        root = ElementTree.fromstring(text)
+    except ElementTree.ParseError as error:
+        return [], [f"not well-formed XML ({error})"]
+
+    records = _records_in(root)
+    if not records:
+        return [], ["no mods element; nothing imported"]
+
+    entries: list[ImportedEntry] = []
+    warnings: list[str] = []
+    unsupported: Counter[str] = Counter()
+    for position, record in enumerate(records, start=1):
+        entry, reason = _read_record(record, unsupported)
+        if entry is None:
+            warnings.append(f"mods {position}: {reason}")
+            continue
+        entries.append(entry)
+    if unsupported:
+        found = ", ".join(f"{name} ({count})" for name, count in sorted(unsupported.items()))
+        warnings.append(f"element(s) outside the supported subset not imported: {found}")
+    return entries, warnings
 
 
 def _records_in(root: ElementTree.Element) -> list[ElementTree.Element]:
@@ -464,8 +485,10 @@ _IDENTIFIERS = {"doi": "DOI", "isbn": "ISBN", "issn": "ISSN"}
 _DATE = re.compile(r"^(?P<year>\d{4})(?:-(?P<month>\d{1,2})(?:-(?P<day>\d{1,2}))?)?")
 
 
-def _read_record(record: ElementTree.Element, unsupported: Counter[str]) -> ImportedEntry | None:
-    """One ``mods`` element as an entry, or ``None`` when it carries nothing."""
+def _read_record(
+    record: ElementTree.Element, unsupported: Counter[str]
+) -> tuple[ImportedEntry | None, str]:
+    """One ``mods`` element as an entry, or the reason it cannot become one."""
     title = ""
     authors: list[dict[str, str]] = []
     editors: list[dict[str, str]] = []
@@ -536,9 +559,9 @@ def _read_record(record: ElementTree.Element, unsupported: Counter[str]) -> Impo
     if editors:
         fields["editor"] = editors
 
-    if not fields and not genres and not resource:
-        return None
-    return ImportedEntry(key="", type=_type_of(genres, resource, host_genre), fields=fields)
+    if not title:
+        return None, "no title; skipped" if len(record) else "empty record; skipped"
+    return ImportedEntry(key="", type=_type_of(genres, resource, host_genre), fields=fields), ""
 
 
 def _host_of(element: ElementTree.Element, unsupported: Counter[str]) -> tuple[dict[str, Any], str]:
@@ -585,7 +608,7 @@ def _part_of(element: ElementTree.Element, unsupported: Counter[str]) -> dict[st
             else:
                 unsupported["detail"] += 1
         elif name == "extent":
-            if (child.get("unit") or "").strip().lower() == "page":
+            if (child.get("unit") or "").strip().lower() in {"page", "pages"}:
                 page = _page_of(child, unsupported)
                 if page:
                     fields.setdefault("page", page)
@@ -765,7 +788,8 @@ def _origin_of(element: ElementTree.Element, unsupported: Counter[str]) -> dict[
                 fields["issued"] = {"date-parts": [parts]}
         elif name == "publisher":
             text = _text(child)
-            fields.setdefault("publisher", text)
+            if text:
+                fields.setdefault("publisher", text)
         elif name == "place":
             place = _place_of(child, unsupported)
             if place:

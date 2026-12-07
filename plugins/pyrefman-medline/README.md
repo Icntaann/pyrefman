@@ -47,6 +47,11 @@ The records it maps:
 is `Family, Given[, Suffix]`; an `AU` such as `Long V` is read as family `Long`, given
 `V`, and a name without a comma is kept whole as the family name.
 
+`DP` fills `issued`. `SO` (`Adv Biomed Res. 2016;5:67.`) is a known tag but deliberately
+not mapped: it repeats the journal, volume, issue and pages that `TA`, `JT`, `VI`, `IP`
+and `PG` already carry, so reading it would only duplicate fields. Because it is known, it
+is not named as unmapped.
+
 Repeated `AB` values become paragraphs of one abstract; repeated `TI` values are joined
 with a space. A DOI is taken from `LID`/`AID` only when the value carries the `[doi]`
 marker or the `doi:` prefix, so a PII is not mistaken for one. A date is read in the forms
@@ -70,21 +75,24 @@ read too). The elements mapped:
 | `Journal/JournalIssue/Volume`, `Issue` | `volume`, `issue` |
 | `Article/Pagination/MedlinePgn` | `page` |
 | `Journal/JournalIssue/PubDate` (`Year`, `Month`, `Day`, `MedlineDate`) | `issued` |
+| `Article/ArticleDate`, when there is no `PubDate` | `issued` |
 | `Article/Abstract/AbstractText` | `abstract` |
 | `ELocationID[@EIdType="doi"]`, else `ArticleIdList/ArticleId[@IdType="doi"]` | `DOI` |
 | `MedlineCitation/PMID`, else the pubmed `ArticleId` | `custom.refman.identifiers.pmid` |
 
 A `CollectiveName` becomes a CSL literal name. Repeated `AbstractText` elements become
 paragraphs of one abstract, separated by a newline. Element names are matched without their
-namespace, so a namespaced PubMed document reads the same way.
+namespace, so a namespaced PubMed document reads the same way. When the journal issue
+carries no `PubDate`, an `ArticleDate` supplies the date instead.
 
 ## What it does not map
 
 MeSH headings and the rest of PubMed's clinical metadata are out of scope: `MH` and the
 other clinical tags in a `.nbib` file, and `MeshHeadingList`, `ChemicalList`, `GrantList`,
-`KeywordList` and their siblings in XML. They are named **once per file** in the import
-report — not once per record — so a thousand-record export says what it carried without
-burying the citation warnings.
+`KeywordList` and their siblings in XML. Any other tag or element the importer does not
+read is treated the same way. All of them are named **once per file** in the import report
+— not once per record — so a thousand-record export says what it carried without burying
+the citation warnings.
 
 A record without a title is named in the report and not imported; a blank reference is
 worse than a reported omission. An unknown tag or element is never raised about: the rest
@@ -92,6 +100,18 @@ of the record still imports. A malformed XML document becomes a report line, and
 is skipped.
 
 PubMed writes no citation key, so the manager derives one.
+
+## Reading from text
+
+`entries_from_text(text)` parses a document that is already in memory — a response body, a
+string handed over by another tool — without writing a temporary file. It returns the same
+entries and warnings as `load(path)`, with the warnings not prefixed by a file name.
+
+```python
+from pyrefman_medline import entries_from_text
+
+entries, warnings = entries_from_text(response.text)
+```
 
 ## Encoding
 
@@ -102,8 +122,8 @@ same way, and bad bytes never raise.
 ## Detection
 
 The importer claims `.nbib` and `.xml`. Because four formats share `.xml`, it also declares
-two signatures: a line-start regex on `PMID- ` and the `PubmedArticleSet` XML root. A file
-is therefore claimed by its content, not by installation order, and `fmt="medline"` selects
-it when the suffix lies.
+two signatures: a line-start regex on a `PMID-` tag line and the `PubmedArticleSet` XML
+root. A file is therefore claimed by its content, not by installation order, and
+`fmt="medline"` selects it when the suffix lies.
 
 **Status: alpha.**

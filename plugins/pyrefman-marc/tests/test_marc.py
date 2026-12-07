@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from marc_support import manager_at, write
-from pyrefman_marc import MarcImporter
+from pyrefman_marc import MarcImporter, entries_from_text
 
 from pyrefman import ReferenceManager
 from pyrefman.plugins import Registry
@@ -328,6 +328,81 @@ def test_a_namespaced_record_reads_its_host_issn_and_pages(tmp_path: Path) -> No
     assert reference.fields["language"] == "en"
 
 
+def test_a_double_hyphen_page_range_keeps_both_ends(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+    body = NAMESPACED_ARTICLE.replace("pages:447-473", "pages 447--473")
+
+    manager.import_from(write(tmp_path / "range.xml", body))
+
+    reference = manager.find("African Charter")[0]
+    assert reference.fields["page"] == "447-473", (
+        "MARC writes a range with a double hyphen; the end page must not be lost"
+    )
+
+
+def test_the_date_is_the_first_dollar_c_that_yields_a_year(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+    body = """\
+<record xmlns="http://www.loc.gov/MARC21/slim">
+    <leader>00000nam a2200000 a 4500</leader>
+    <controlfield tag="008">230626s2023    gw |||| o||u| ||||||eng d</controlfield>
+    <datafield tag="245" ind1="1" ind2="0">
+        <subfield code="a">A date from the second statement</subfield>
+    </datafield>
+    <datafield tag="264" ind1=" " ind2="1">
+        <subfield code="c">no year here</subfield>
+    </datafield>
+    <datafield tag="264" ind1=" " ind2="1">
+        <subfield code="c">1999</subfield>
+    </datafield>
+</record>
+"""
+
+    manager.import_from(write(tmp_path / "dates.xml", body))
+
+    reference = manager.find("second statement")[0]
+    assert reference.fields["issued"] == {"date-parts": [[1999]]}, (
+        "a later $c with a year wins over 008, as the README promises"
+    )
+
+
+def test_additional_041_language_codes_are_mapped_and_reported(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+    body = """\
+<record xmlns="http://www.loc.gov/MARC21/slim">
+    <leader>00000nam a2200000 a 4500</leader>
+    <controlfield tag="008">230626s2023    gw |||| o||u| ||||||eng d</controlfield>
+    <datafield tag="041" ind1="0" ind2=" ">
+        <subfield code="a">eng</subfield>
+        <subfield code="a">ger</subfield>
+    </datafield>
+    <datafield tag="245" ind1="1" ind2="0">
+        <subfield code="a">A record in two languages</subfield>
+    </datafield>
+</record>
+"""
+
+    report = manager.import_from(write(tmp_path / "languages.xml", body))
+
+    reference = manager.find("two languages")[0]
+    assert reference.fields["language"] == "en", "the first 041 $a is the CSL language"
+    assert report.warnings == [
+        "languages.xml: record 1: additional 041 $a language code(s) not imported: ger"
+    ], "the code that CSL has no room for is not lost silently"
+
+
+def test_entries_from_text_parses_the_same_records_as_load(tmp_path: Path) -> None:
+    path = write(tmp_path / "article.xml", NAMESPACED_ARTICLE)
+
+    entries, warnings = entries_from_text(NAMESPACED_ARTICLE)
+    loaded, load_warnings = MarcImporter().load(path)
+
+    assert entries == loaded, "the text function is the same parse as load()"
+    assert load_warnings == [f"{path.name}: {warning}" for warning in warnings], (
+        "load() adds the file name; the text function does not"
+    )
+
+
 def test_a_record_keeps_its_url_abstract_and_008_language(tmp_path: Path) -> None:
     manager = manager_at(tmp_path / "library")
 
@@ -359,7 +434,7 @@ def test_a_record_without_a_title_is_reported_and_skipped(tmp_path: Path) -> Non
     assert any("record 1" in warning and "245" in warning for warning in report.warnings), (
         report.warnings
     )
-    assert manager.find("A title that is there")
+    assert manager.find("A title that is there")[0].title == "A title that is there"
 
 
 def test_a_utf16_file_imports(tmp_path: Path) -> None:
