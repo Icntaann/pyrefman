@@ -36,6 +36,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-hayagriva``
      - reads and writes Hayagriva bibliographies for Typst
      - :class:`pyrefman_hayagriva.HayagrivaImporter`, :class:`pyrefman_hayagriva.HayagrivaExporter`
+   * - ``pyrefman-mods``
+     - reads MODS records from repository exports
+     - :class:`pyrefman_mods.ModsImporter`
 
 The notes each package ships with
 ---------------------------------
@@ -51,3 +54,4 @@ The notes each package ships with
    plugin-pdf
    plugin-ris
    plugin-hayagriva
+   plugin-mods
