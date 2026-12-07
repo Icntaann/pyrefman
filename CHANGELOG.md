@@ -253,6 +253,14 @@ separately, so one entry per package.
   `pyrefman` 0.1.0a9.
 - A file that is not well-formed XML, a file with no `<mods>` element and an empty record
   are report lines, not exceptions.
+- `ModsExporter` under `pyrefman.exporters`, reached with `export_to(path, fmt="mods")`:
+  one `<modsCollection>` with one `<mods>` per reference, not a file per record. It writes
+  only the subset the importer reads, so exporting and importing the same file returns the
+  titles, names, dates and identifiers without a warning about unsupported elements. The
+  type becomes a `genre` (or a `typeOfResource` where no genre names it), a note one
+  `note` per line, and a page range a `start`/`end` pair. A record with a container writes
+  `relatedItem type="host"` and reads back as the same container title, volume, issue and
+  page; a citation key is not written, because the importer has no mapped element for it.
 
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 

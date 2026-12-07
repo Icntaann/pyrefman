@@ -87,6 +87,7 @@ IMPLEMENTATIONS = {
         "pyrefman_csl.CslYamlExporter",
         "pyrefman_csv.CsvExporter",
         "pyrefman_hayagriva.HayagrivaExporter",
+        "pyrefman_mods.ModsExporter",
         "pyrefman_ris.RisExporter",
     ],
 }
