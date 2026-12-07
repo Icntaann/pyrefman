@@ -185,6 +185,12 @@ separately, so one entry per package.
   `.xml` file is decided by its content and a foreign `<xml>` document is reported instead
   of importing as an empty library. Reads through `pyrefman.core.encoding.read_text`, so a
   UTF-16 or Windows-1252 export imports; needs `pyrefman` 0.1.0a9.
+- `EndnoteExporter` under `pyrefman.exporters`, named `endnote`: writes `<xml><records>`
+  with one `<record>` per reference and only the elements this reader maps, so an export
+  imports back without a report line. Authors, secondary authors, the secondary title,
+  volume, issue, pages, year, publisher, place, DOI, URL, abstract, keywords, ISBN and the
+  label are written; a record without authors or a year still exports and re-imports. A CSL
+  type EndNote has no name for is written as `Generic`, which reads back as `article`.
 
 ## pyrefman-medline 0.1.0a1 — unreleased
 

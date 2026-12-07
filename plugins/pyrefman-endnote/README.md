@@ -1,8 +1,9 @@
 # pyrefman-endnote
 
-Reads EndNote XML exports for [pyrefman](https://github.com/Icntaann/pyrefman): a
-`pyrefman.importers` entry point named `endnote`. This is the format EndNote, Bookends and a
-few library tools write when a colleague sends a whole library as one file.
+Reads and writes EndNote XML exports for [pyrefman](https://github.com/Icntaann/pyrefman):
+a `pyrefman.importers` entry point and a `pyrefman.exporters` entry point, both named
+`endnote`. This is the format EndNote, Bookends and a few library tools write when a
+colleague sends a whole library as one file.
 
 ```sh
 pip install pyrefman pyrefman-endnote
@@ -14,6 +15,8 @@ from pyrefman import ReferenceManager
 manager = ReferenceManager("library")
 report = manager.import_from("EndNote Library.xml")
 print(report.added, report.warnings)
+
+manager.export_to("EndNote Library.xml", fmt="endnote")
 ```
 
 ## What it reads
@@ -57,6 +60,41 @@ key and the manager derives one, with a report line.
 A pub date (`<dates><pub-dates><date>`, for example `Mar 3`) is kept beside the year in the
 record's own `custom.refman.date` slot instead of being folded into `issued`: the year is
 what CSL cites, and the finer date is not thrown away.
+
+## What it writes
+
+`export_to("library.xml", fmt="endnote")` writes one `<record>` per reference under
+`<xml><records>`, using only the elements this reader maps. An exported file therefore
+imports back through this package without a report line; that round trip is what proves the
+mapping.
+
+| CSL | EndNote XML |
+|---|---|
+| `title` | `<titles><title>` |
+| `author` | `<contributors><authors><author>` |
+| `editor` | `<contributors><secondary-authors><author>` |
+| `container-title` | `<titles><secondary-title>` |
+| `volume` | `<volume>` |
+| `issue` | `<number>` |
+| `page` | `<pages>` |
+| the `issued` year | `<dates><year>` |
+| `publisher` | `<publisher>` |
+| `publisher-place` | `<pub-location>` |
+| `DOI` | `<electronic-resource-num>` |
+| `URL` | `<urls><related-urls><url>` |
+| `abstract` | `<abstract>` |
+| `keyword` | one `<keywords><keyword>` per keyword |
+| `ISBN` | `<isbn>` |
+| the citation key | `<label>` |
+
+A name with a family name is written `Family, Given` (and `Family,` alone without a given
+name), a literal name bare, the two shapes the importer reads back. The record type becomes
+the EndNote `ref-type` name and number that map to it — `Journal Article`, `Book`, `Book
+Section`, `Conference Paper`, `Thesis`, `Report`, `Web Page`, `Dataset`, `Artwork` and the
+rest of the named types. A CSL type EndNote has no name for is written as `Generic`, which
+reads back as `article`: the alternative would be a type name this reader does not know and a
+report line on every re-import. Only the issued year is written; a finer pub date has no slot
+this reader restores into `issued`, so it is not invented.
 
 ## What it reports
 

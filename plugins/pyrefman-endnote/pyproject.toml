@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "pyrefman-endnote"
 version = "0.1.0a1"
-description = "EndNote importer plugin for pyrefman"
+description = "EndNote importer and exporter plugin for pyrefman"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -23,6 +23,9 @@ dev = ["pytest>=8"]
 
 [project.entry-points."pyrefman.importers"]
 endnote = "pyrefman_endnote:EndnoteImporter"
+
+[project.entry-points."pyrefman.exporters"]
+endnote = "pyrefman_endnote:EndnoteExporter"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyrefman_endnote"]

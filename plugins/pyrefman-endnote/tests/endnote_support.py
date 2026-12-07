@@ -4,16 +4,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pyrefman_endnote import EndnoteImporter
+from pyrefman_endnote import EndnoteExporter, EndnoteImporter
 
 from pyrefman import ReferenceManager
 from pyrefman.plugins import Registry
 
 
 def manager_at(root: Path) -> ReferenceManager:
-    """A manager with the EndNote importer registered."""
+    """A manager with the EndNote importer and exporter registered."""
     registry = Registry()
     registry.register("importers", EndnoteImporter())
+    registry.register("exporters", EndnoteExporter())
     return ReferenceManager(root, registry=registry)
 
 
