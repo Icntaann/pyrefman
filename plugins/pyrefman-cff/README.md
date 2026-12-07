@@ -40,7 +40,9 @@ the report when a file carries one.
 The document itself is the entry, unless it carries a `preferred-citation` block: then
 that block is the entry and the report says `preferred-citation used`. A software
 repository conventionally points at the paper it wants cited, and that paper is what a
-reader came for.
+reader came for. An empty `preferred-citation: {}` or a YAML null is not a block: the
+top-level entry is used and the report says so, because an empty mapping carries no title
+or authors.
 
 | CFF | CSL | CFF | CSL |
 |---|---|---|---|
@@ -94,8 +96,22 @@ into one report line per entry, with the key names, and not taken. It is not an 
 file from a newer CFF version still imports its bibliographic data. Unknown keys inside an
 author object are reported the same way. A document without a title is a report line, not
 a record with an empty title, because a work with no title cannot be cited or filed. That
-applies to the preferred-citation block too: a block without a title is reported rather
-than replaced by the top-level entry.
+applies to the preferred-citation block too: a non-empty block without a title is reported
+rather than replaced by the top-level entry.
+
+## Use without a file
+
+The importer's parsing is also available as `entries_from_text(text)`, which takes the
+decoded document and returns the same `(entries, warnings)` pair as `load(path)`; the
+warnings carry no file name. ADR-0007 asks every format plugin for this function, so a
+resolver that already has the text — DOI content negotiation returns BibTeX or CSL, not a
+path — does not write a temporary file or own an encoding problem it never had.
+
+```python
+from pyrefman_cff import entries_from_text
+
+entries, warnings = entries_from_text(text)
+```
 
 ## What it writes
 
@@ -107,8 +123,29 @@ fields are the inverse of the import table: `cff-version`, `message`, `title`, `
 `cff-version` comes from the record when it remembers one, otherwise `1.2.0`. `message`
 comes from the record's note; without one the exporter writes the sentence `cffinit`
 writes, because CFF requires a message. A multiline abstract is written as a `|` block, so
-the file reads the way a CFF file should. A date keeps the precision the record has:
-`2020`, `2020-05` or `2020-05-01`.
+the file reads the way a CFF file should.
+
+CFF 1.2 allows only `software` and `dataset` as the top-level `type`. A software record
+is written as `software`, a dataset as `dataset`, and both carry their fields at the top
+level. A record of any other type — a book, a report, an article — is written inside a
+`software` envelope: its title and authors appear at the root because the schema requires
+them, and the record itself, with its true `type` and its other fields, becomes the
+`preferred-citation` block. That block is what the importer reads back, so a book
+round-trips as a book. CFF has no document type for a book of its own; the envelope is
+the only shape the schema accepts. A record without the title or authors that block
+requires cannot be wrapped: its fields stay at the root, and the file is incomplete for
+the reason below.
+
+`date-released` is written only when the record's `issued` has a full year, month and
+day, as `YYYY-MM-DD`, the only shape CFF 1.2 accepts. A year-only or month-only date is
+left out rather than completed with an invented month or day: a citation would show that
+guess as the real release date. The record keeps the partial date.
+
+`license` is written only when it is one exact SPDX identifier from CFF 1.2's list, such
+as `MIT` or `Apache-2.0`. Free text (`All rights reserved`), an SPDX expression
+(`MIT OR Apache-2.0`) and a differently cased identifier are not a single identifier in
+that list and would make the file invalid; they are left out, and the record keeps the
+text.
 
 A record without a title or authors does not get invented ones: the key is left out, so
 the file holds only what the record really says. Such a file is not schema-valid CFF —
