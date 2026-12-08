@@ -83,6 +83,7 @@ IMPLEMENTATIONS = {
         "pyrefman_tagged.OvidImporter",
         "pyrefman_tagged.ReferImporter",
         "pyrefman_tagged.RefworksImporter",
+        "pyrefman_zotero_rdf.ZoteroRdfImporter",
     ],
     "pyrefman.ports.Exporter": [
         "pyrefman_bibtex.BibTeXExporter",

@@ -116,3 +116,11 @@ RefworksImporter
 
 .. autoclass:: RefworksImporter
    :members:
+
+.. currentmodule:: pyrefman_zotero_rdf
+
+ZoteroRdfImporter
+-----------------
+
+.. autoclass:: ZoteroRdfImporter
+   :members:

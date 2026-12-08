@@ -370,6 +370,25 @@ separately, so one entry per package.
   title and affiliation markers from authors. It declares a `<n>`-header-plus-`Title`
   signature, so the same `.txt` suffix is decided by content in either installation order.
 
+## pyrefman-zotero-rdf 0.1.0a1 — unreleased
+
+**Added**
+
+- Zotero RDF/XML as its own distribution: `ZoteroRdfImporter` under `pyrefman.importers`,
+  answering `zotero-rdf`, so a Zotero export imports without a converter. One item in the
+  document becomes one reference, and the item's `<z:itemType>` decides its CSL type.
+- Titles, creators (`bib:authors` as an `rdf:Seq` of FOAF people), dates, the container
+  (`dcterms:isPartOf`, with its title, volume, issue, ISSN and DOI), pages and the URL
+  written as a `dcterms:URI` identifier survive the import.
+- Attachments are named in the import report with their title and relative path, and are
+  never turned into attachments of a record: a foreign library's files stay where they are.
+- Claims `.rdf` and `.xml` with a namespace-specific regex signature plus a `sniff`
+  fallback, so a Zotero document is selected by its declaration rather than the install
+  order even when BIBFRAME also claims `.rdf`. A document that is RDF but not Zotero RDF is
+  refused by name instead of importing nothing or raising.
+- Reads through `pyrefman.core.encoding.read_text`, so a UTF-16 or Windows-1252 export
+  imports like any other. Needs `pyrefman` 0.1.0a9.
+
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 
 **Added**
