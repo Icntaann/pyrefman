@@ -74,3 +74,11 @@ RisExporter
 
 .. autoclass:: RisExporter
    :members:
+
+.. currentmodule:: pyrefman_tei
+
+TeiExporter
+-----------
+
+.. autoclass:: TeiExporter
+   :members:
