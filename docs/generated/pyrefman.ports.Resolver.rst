@@ -1,4 +1,4 @@
-﻿﻿Resolver
+﻿Resolver
 =======================
 
 .. currentmodule:: pyrefman.ports

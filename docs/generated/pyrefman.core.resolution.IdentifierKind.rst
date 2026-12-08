@@ -1,4 +1,4 @@
-﻿﻿IdentifierKind
+﻿IdentifierKind
 =======================================
 
 .. currentmodule:: pyrefman.core.resolution
