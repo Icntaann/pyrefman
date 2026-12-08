@@ -288,6 +288,14 @@ class ReferenceManager:
                     scheme=scheme,
                     error=(f"unknown identifier {identifier!r}: {_provided_schemes(kinds)}"),
                 )
+            if scheme in kinds:
+                # An installed kind owns the scheme: its refusal is the answer, not an
+                # invitation to hand the value to a resolver anyway.
+                return ResolutionReport(
+                    identifier=identifier,
+                    scheme=scheme,
+                    error=f"invalid {scheme} identifier {identifier!r}",
+                )
         error: str | None = None
         notes: list[str] = []
 
