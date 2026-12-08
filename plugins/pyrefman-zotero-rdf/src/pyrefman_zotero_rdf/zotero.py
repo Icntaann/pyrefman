@@ -19,12 +19,14 @@ from .common import (
     SURNAME,
     date_parts,
     identifier_text,
-    name_from_literal,
-    person_from,
+    literal,
+    names_of,
+    ref_resource,
 )
 from .graph import Graph, Literal, Ref, Resource
 from .namespaces import (
     BIBLIO,
+    BIBO,
     DC,
     DCTERMS,
     FOAF,
@@ -32,6 +34,7 @@ from .namespaces import (
     PRISM,
     RDF,
     ZOTERO,
+    local_name,
     namespace_of,
     qname,
 )
@@ -163,6 +166,30 @@ _CREATOR_PROPERTIES = {
 #: The item types that are subjects but never records of their own.
 _NON_RECORDS = frozenset({"attachment", "note"})
 
+#: The namespaces whose properties a record may carry, and which the report names when
+#: this reader did not map them. RDF syntax and FOAF names are not record properties.
+_REPORTED_NAMESPACES = frozenset({ZOTERO, BIBLIO, BIBO, DC, DCTERMS, PRISM, LINK})
+
+#: Every property the Zotero mapping consumes. A record carrying another one keeps the
+#: data in the file and is told which property was left out.
+_KNOWN_PROPERTIES = frozenset(
+    {
+        ITEM_TYPE,
+        DISPLAY_TITLE,
+        PATH,
+        TITLE,
+        DATE,
+        IDENTIFIER,
+        ISSUED,
+        IS_PART_OF,
+        PAGES,
+        VOLUME,
+        NUMBER,
+        LINK_LINK,
+        *CREATOR_LISTS,
+    }
+)
+
 #: CSL types onto the Zotero item type that names them at the start of an item. A type
 #: without a Zotero counterpart is written as an article.
 _ITEM_TYPES = {
@@ -235,7 +262,7 @@ def is_item(resource: Resource) -> bool:
         ``True`` for an item, including an attachment or a note, which the reader names
         but does not import.
     """
-    return bool(_literal(resource, ITEM_TYPE))
+    return bool(literal(resource, ITEM_TYPE))
 
 
 def entries_from_graph(graph: Graph) -> tuple[list[ImportedEntry], list[str]]:
@@ -291,7 +318,7 @@ def entry_from_resource(
     warnings : list of str
         Why the item was skipped, or what it left out, without a file name.
     """
-    item_type = _literal(resource, ITEM_TYPE)
+    item_type = literal(resource, ITEM_TYPE)
     if not item_type or item_type in _NON_RECORDS:
         return None, []
     title = _title(resource)
@@ -307,8 +334,34 @@ def entry_from_resource(
     fields.update(_identifier_fields(resource, container, graph))
     return (
         ImportedEntry(key="", type=_csl_type(item_type, resource), fields=fields),
-        [],
+        _unmapped(resource),
     )
+
+
+def _unmapped(resource: Resource) -> list[str]:
+    """Name the record's properties this reader did not map, once per record.
+
+    Parameters
+    ----------
+    resource : Resource
+        One item subject of the parsed document.
+
+    Returns
+    -------
+    list of str
+        One report line naming the local names, or an empty list when every property
+        the vocabulary carries was mapped.
+    """
+    names = sorted(
+        {
+            local_name(name)
+            for name in resource.properties
+            if namespace_of(name) in _REPORTED_NAMESPACES and name not in _KNOWN_PROPERTIES
+        }
+    )
+    if not names:
+        return []
+    return ["unmapped Zotero RDF properties not imported: " + ", ".join(names)]
 
 
 def attachment_warnings(graph: Graph) -> list[str]:
@@ -340,7 +393,7 @@ def attachment_warnings(graph: Graph) -> list[str]:
         if resource.id in seen:
             continue
         seen.add(resource.id)
-        name = _literal(resource, TITLE) or _path_text(resource) or resource.id
+        name = literal(resource, TITLE) or _path_text(resource) or resource.id
         path = _path_text(resource)
         line = f"attachment not imported: {name}"
         if path and path != name:
@@ -351,7 +404,7 @@ def attachment_warnings(graph: Graph) -> list[str]:
 
 def _is_attachment(resource: Resource) -> bool:
     """Whether a subject is an attachment rather than a record."""
-    return _literal(resource, ITEM_TYPE) == "attachment" or ATTACHMENT in resource.types
+    return literal(resource, ITEM_TYPE) == "attachment" or ATTACHMENT in resource.types
 
 
 def _path_text(resource: Resource) -> str:
@@ -387,36 +440,16 @@ def _creators(resource: Resource, graph: Graph) -> dict[str, object]:
     for predicate, variable in CREATOR_LISTS.items():
         names: list[dict[str, str]] = []
         for value in resource.properties.get(predicate, []):
-            names.extend(_names_of(value, graph))
+            names.extend(names_of(value, graph))
         if names:
             fields[variable] = names
     return fields
 
 
-def _names_of(value: object, graph: Graph) -> list[dict[str, str]]:
-    """The people one creator value names: a literal, a person or a creator list."""
-    if isinstance(value, Literal):
-        name = name_from_literal(value.text)
-        return [name] if name is not None else []
-    if not isinstance(value, Ref):
-        return []
-    target = graph.get(value.id)
-    if target is None:
-        return []
-    sequence = target.properties.get(LI, [])
-    if sequence:
-        names: list[dict[str, str]] = []
-        for item in sequence:
-            names.extend(_names_of(item, graph))
-        return names
-    name = person_from(target)
-    return [name] if name is not None else []
-
-
 def _issued(resource: Resource) -> dict[str, list[list[int]]] | None:
     """The item's issued date as CSL date parts, from ``dc:date`` or ``dcterms:issued``."""
     for predicate in (DATE, ISSUED):
-        text = _literal(resource, predicate)
+        text = literal(resource, predicate)
         if text:
             parts = date_parts(text)
             if parts:
@@ -426,9 +459,9 @@ def _issued(resource: Resource) -> dict[str, list[list[int]]] | None:
 
 def _container(resource: Resource, graph: Graph) -> Resource | None:
     """The subject the item is part of, stepping through a book section to its book."""
-    target = _ref_resource(resource, IS_PART_OF, graph)
+    target = ref_resource(resource, IS_PART_OF, graph)
     if target is not None and PART in target.types:
-        deeper = _ref_resource(target, IS_PART_OF, graph)
+        deeper = ref_resource(target, IS_PART_OF, graph)
         if deeper is not None:
             return deeper
     return target
@@ -438,19 +471,19 @@ def _container_fields(resource: Resource, container: Resource | None) -> dict[st
     """The container title, volume and issue, and the pages the item sits on."""
     fields: dict[str, str] = {}
     if container is not None:
-        title = _literal(container, TITLE)
+        title = literal(container, TITLE)
         if title:
             fields["container-title"] = title
     for source in (container, resource):
         if source is None:
             continue
-        volume = _literal(source, VOLUME)
+        volume = literal(source, VOLUME)
         if volume and "volume" not in fields:
             fields["volume"] = volume
-        issue = _literal(source, NUMBER)
+        issue = literal(source, NUMBER)
         if issue and "issue" not in fields:
             fields["issue"] = issue
-    pages = _literal(resource, PAGES)
+    pages = literal(resource, PAGES)
     if pages:
         fields["page"] = pages
     return fields
@@ -481,40 +514,14 @@ def _identifier_into(value: object, graph: Graph, fields: dict[str, str]) -> Non
         if value.id.startswith(("http://", "https://")):
             fields.setdefault("URL", value.id)
         return
-    text = _literal(target, VALUE)
+    text = literal(target, VALUE)
     if text:
         identifier_text(text, fields)
 
 
-def _ref_resource(resource: Resource, predicate: str, graph: Graph) -> Resource | None:
-    """The subject a property points at, or ``None`` when it points nowhere."""
-    reference = _ref(resource, predicate)
-    if reference is None:
-        return None
-    return graph.get(reference.id)
-
-
 def _title(resource: Resource) -> str:
     """The item's own title, or the display title Zotero derives for a letter."""
-    return _literal(resource, TITLE) or _literal(resource, DISPLAY_TITLE)
-
-
-def _literal(resource: Resource, predicate: str) -> str:
-    """The first non-empty literal value of a property, trimmed."""
-    for value in resource.properties.get(predicate, []):
-        if isinstance(value, Literal):
-            text = value.text.strip()
-            if text:
-                return text
-    return ""
-
-
-def _ref(resource: Resource, predicate: str) -> Ref | None:
-    """The first resource reference of a property."""
-    for value in resource.properties.get(predicate, []):
-        if isinstance(value, Ref):
-            return value
-    return None
+    return literal(resource, TITLE) or literal(resource, DISPLAY_TITLE)
 
 
 def document_from_references(references: list[Reference]) -> Graph:
@@ -658,9 +665,11 @@ def _write_url(graph: Graph, item: Resource, fields: dict[str, object]) -> None:
 def _field_text(fields: dict[str, object], name: str) -> str:
     """A field as trimmed text, and empty when it holds nothing text-like."""
     value = fields.get(name)
-    if not isinstance(value, str):
+    if value is None or isinstance(value, bool):
         return ""
-    return value.strip()
+    if isinstance(value, str | int | float):
+        return str(value).strip()
+    return ""
 
 
 def _name_text(name: dict[str, object], part: str) -> str:

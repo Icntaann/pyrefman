@@ -159,3 +159,103 @@ def test_a_document_with_no_declared_vocabulary_still_names_the_format() -> None
     assert entries == []
     assert len(warnings) == 1
     assert "Zotero RDF" in warnings[0]
+
+
+NODE_ID = """\
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF
+ xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+ xmlns:bibo="http://purl.org/ontology/bibo/"
+ xmlns:dcterms="http://purl.org/dc/terms/"
+ xmlns:foaf="http://xmlns.com/foaf/0.1/">
+  <bibo:AcademicArticle rdf:about="#paper">
+    <dcterms:title>A node-identified author</dcterms:title>
+    <bibo:authorList>
+      <rdf:Seq>
+        <rdf:li rdf:nodeID="n5"/>
+      </rdf:Seq>
+    </bibo:authorList>
+  </bibo:AcademicArticle>
+  <foaf:Person rdf:nodeID="n5">
+    <foaf:surname>Hopper</foaf:surname>
+    <foaf:givenname>Grace</foaf:givenname>
+  </foaf:Person>
+</rdf:RDF>
+"""
+
+ISSUE_DATE = """\
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF
+ xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+ xmlns:bibo="http://purl.org/ontology/bibo/"
+ xmlns:dcterms="http://purl.org/dc/terms/">
+  <bibo:AcademicArticle rdf:about="#paper">
+    <dcterms:title>An issue-dated article</dcterms:title>
+    <dcterms:isPartOf>
+      <bibo:Issue>
+        <bibo:issue>29</bibo:issue>
+        <dcterms:date>2016</dcterms:date>
+        <dcterms:isPartOf>
+          <bibo:Journal>
+            <dcterms:title>LIBREAS</dcterms:title>
+          </bibo:Journal>
+        </dcterms:isPartOf>
+      </bibo:Issue>
+    </dcterms:isPartOf>
+  </bibo:AcademicArticle>
+</rdf:RDF>
+"""
+
+ZOTERO_WITH_BIBO = """\
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF
+ xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+ xmlns:z="http://www.zotero.org/namespaces/export#"
+ xmlns:bib="http://purl.org/net/biblio#"
+ xmlns:bibo="http://purl.org/ontology/bibo/"
+ xmlns:prism="http://prismstandard.org/namespaces/1.2/basic/"
+ xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <bib:Article rdf:about="#item">
+    <z:itemType>journalArticle</z:itemType>
+    <dc:title>A Zotero item with BIBO data</dc:title>
+    <bibo:authorList>
+      <rdf:Seq><rdf:li rdf:resource="#person"/></rdf:Seq>
+    </bibo:authorList>
+    <prism:publicationName>Journal of Tests</prism:publicationName>
+  </bib:Article>
+  <foaf:Person rdf:about="#person" xmlns:foaf="http://xmlns.com/foaf/0.1/">
+    <foaf:surname>Doe</foaf:surname>
+  </foaf:Person>
+</rdf:RDF>
+"""
+
+
+def test_a_creator_written_as_a_node_id_is_still_named(tmp_path: Path) -> None:
+    manager = _manager(tmp_path)
+
+    manager.import_from(write(tmp_path / "nodes.rdf", NODE_ID))
+
+    record = manager.find("node-identified")[0]
+    assert record.fields["author"] == [{"family": "Hopper", "given": "Grace"}]
+
+
+def test_the_issue_date_is_read_when_the_item_has_none(tmp_path: Path) -> None:
+    manager = _manager(tmp_path)
+
+    manager.import_from(write(tmp_path / "issue.rdf", ISSUE_DATE))
+
+    record = manager.find("issue-dated")[0]
+    assert record.fields["issued"] == {"date-parts": [[2016]]}
+    assert record.fields["container-title"] == "LIBREAS"
+    assert record.fields["issue"] == "29"
+
+
+def test_a_zotero_item_that_carries_another_vocabulary_reports_it(tmp_path: Path) -> None:
+    manager = _manager(tmp_path)
+
+    report = manager.import_from(write(tmp_path / "bibo.rdf", ZOTERO_WITH_BIBO))
+
+    assert manager.find("BIBO data")[0].fields["title"] == "A Zotero item with BIBO data"
+    warnings = " ".join(report.warnings)
+    assert "authorList" in warnings, report.warnings
+    assert "publicationName" in warnings, report.warnings

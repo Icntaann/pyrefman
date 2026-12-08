@@ -14,6 +14,7 @@ changed without touching RDF/XML parsing.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -24,26 +25,29 @@ from pyrefman.core.selection import Signature
 
 from . import bibliontology, dublin_core, zotero
 from .graph import parse_graph, to_rdf_xml
-from .namespaces import PREFIXES
+from .namespaces import BIBO, DC, PREFIXES, ZOTERO
 from .vocabularies import entries_from_graph
 from .zotero import document_from_references
 
 __all__ = ["ZoteroRdfExporter", "ZoteroRdfImporter", "entries_from_text"]
 
 #: The vocabularies this reader maps, as a document declares them in the root element.
-_VOCABULARIES = (
-    "http://www.zotero.org/namespaces/export#",
-    "http://purl.org/ontology/bibo/",
-    "http://purl.org/dc/elements/1.1/",
+_VOCABULARIES = (ZOTERO, BIBO, DC)
+
+#: A BIBFRAME declaration. BIBFRAME is a different graph model and its documents often
+#: bind Dublin Core too, so the Zotero reader must not claim one by a shared namespace.
+_BIBFRAME_MARKERS = (
+    "id.loc.gov/ontologies/bibframe",
+    "bibframe.org/vocab",
 )
 
-#: An RDF document that binds any of the vocabularies above in its root element. Seeking
-#: the declaration from the start of the head keeps detection on the document's own words
-#: rather than on the shape of one exporter's line breaks.
+#: An RDF document that binds one of the vocabularies above and does not declare
+#: BIBFRAME. Seeking the declaration from the start of the head keeps detection on the
+#: document's own words rather than on the shape of one exporter's line breaks.
 _VOCABULARY_DECLARATION = (
-    r"(?s)^\s*(?:<\?[^>]*\?>\s*)?<rdf:RDF\b.*"
-    r"(?:http://www\.zotero\.org/namespaces/export#|http://purl\.org/ontology/bibo/|"
-    r"http://purl\.org/dc/elements/1\.1/)"
+    r"(?s)^\s*(?:<\?[^>]*\?>\s*)?<rdf:RDF\b"
+    r"(?!.*(?:" + "|".join(map(re.escape, _BIBFRAME_MARKERS)) + r"))"
+    r"(?=.*(?:" + "|".join(map(re.escape, _VOCABULARIES)) + r"))"
 )
 
 
@@ -58,8 +62,8 @@ class ZoteroRdfImporter:
         ``(".rdf", ".xml")``. Zotero writes RDF/XML under either suffix.
     signatures : tuple of Signature
         A regex on the document declaration: ``rdf:RDF`` plus one of Zotero's export
-        vocabulary, unqualified Dublin Core or BIBO, so a file shared with BIBFRAME and
-        other RDF importers is claimed by its content.
+        vocabulary, unqualified Dublin Core or BIBO, and no BIBFRAME declaration, so a
+        file shared with BIBFRAME and other RDF importers is claimed by its content.
     priority : int
         ``0``. The namespace declaration is specific, so no tie-breaker is needed.
 
@@ -90,6 +94,8 @@ class ZoteroRdfImporter:
             reader maps.
         """
         text = head.lstrip("\ufeff \t\r\n")
+        if any(marker in text for marker in _BIBFRAME_MARKERS):
+            return False
         if not any(vocabulary in text for vocabulary in _VOCABULARIES):
             return False
         return "<rdf:RDF" in text or "http://www.w3.org/1999/02/22-rdf-syntax-ns#" in text

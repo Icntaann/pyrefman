@@ -15,11 +15,10 @@ from .common import (
     identifier_text,
     is_person,
     literal,
-    name_from_literal,
-    person_from,
-    ref,
+    names_of,
+    ref_resource,
 )
-from .graph import Graph, Literal, Ref, Resource
+from .graph import Graph, Literal, Resource
 from .namespaces import BIBLIO, BIBO, DC, DCTERMS, RDF, local_name, namespace_of, qname
 
 TITLE = qname(DCTERMS, "title")
@@ -110,7 +109,7 @@ _KNOWN = frozenset(
     }
 )
 
-_VOCABULARIES = frozenset({BIBO, BIBLIO})
+_VOCABULARY_NAMESPACES = frozenset({BIBO, BIBLIO})
 
 
 def uses_bibliontology(graph: Graph) -> bool:
@@ -127,9 +126,9 @@ def uses_bibliontology(graph: Graph) -> bool:
         ``True`` when a subject carries a BIBO type or property.
     """
     for resource in graph.all():
-        if any(namespace_of(name) in _VOCABULARIES for name in resource.types):
+        if any(namespace_of(name) in _VOCABULARY_NAMESPACES for name in resource.types):
             return True
-        if any(namespace_of(name) in _VOCABULARIES for name in resource.properties):
+        if any(namespace_of(name) in _VOCABULARY_NAMESPACES for name in resource.properties):
             return True
     return False
 
@@ -168,7 +167,7 @@ def is_record(resource: Resource) -> bool:
         return False
     if any(_bibo_local(name) in _CSL_TYPES for name in resource.types):
         return True
-    return any(namespace_of(name) in _VOCABULARIES for name in resource.properties)
+    return any(namespace_of(name) in _VOCABULARY_NAMESPACES for name in resource.properties)
 
 
 def entry_for(resource: Resource, graph: Graph) -> tuple[ImportedEntry | None, list[str]]:
@@ -195,10 +194,10 @@ def entry_for(resource: Resource, graph: Graph) -> tuple[ImportedEntry | None, l
     authors = _creators(resource, graph)
     if authors:
         fields["author"] = authors
-    issued = _issued(resource)
+    container = _container_chain(resource, graph)
+    issued = _issued(resource, container)
     if issued is not None:
         fields["issued"] = issued
-    container = _container(resource, graph)
     _container_fields(resource, container, fields)
     _identifier_fields(resource, container, fields)
     entry = ImportedEntry(key="", type=_csl_type(resource), fields=fields)
@@ -207,7 +206,7 @@ def entry_for(resource: Resource, graph: Graph) -> tuple[ImportedEntry | None, l
 
 def _bibo_local(name: str) -> str:
     """The local part of a BIBO name, or an empty string for a foreign name."""
-    if namespace_of(name) not in _VOCABULARIES:
+    if namespace_of(name) not in _VOCABULARY_NAMESPACES:
         return ""
     return local_name(name)
 
@@ -231,65 +230,45 @@ def _creators(resource: Resource, graph: Graph) -> list[dict[str, str]]:
     for predicate in (AUTHOR_LIST, CREATOR, AUTHOR):
         names: list[dict[str, str]] = []
         for value in resource.properties.get(predicate, []):
-            names.extend(_names_of(value, graph))
+            names.extend(names_of(value, graph))
         if names:
             return names
     return []
 
 
-def _names_of(value: object, graph: Graph) -> list[dict[str, str]]:
-    """The people one creator value names: a literal, a sequence or a person."""
-    if isinstance(value, Literal):
-        name = name_from_literal(value.text)
-        return [name] if name is not None else []
-    if not isinstance(value, Ref):
-        return []
-    target = graph.get(value.id)
-    if target is None:
-        return []
-    sequence = target.properties.get(LI, [])
-    if sequence:
-        names: list[dict[str, str]] = []
-        for item in sequence:
-            names.extend(_names_of(item, graph))
-        return names
-    name = person_from(target)
-    return [name] if name is not None else []
-
-
-def _issued(resource: Resource) -> dict[str, list[list[int]]] | None:
-    """The work's issued date as CSL date parts."""
-    for predicate in (ISSUED, DATE, DC_DATE):
-        text = literal(resource, predicate)
-        if text:
-            parts = date_parts(text)
-            if parts:
-                return {"date-parts": [parts]}
+def _issued(resource: Resource, container: list[Resource]) -> dict[str, list[list[int]]] | None:
+    """The work's issued date as CSL date parts, from the work, its issue or its journal."""
+    for source in (resource, *container):
+        for predicate in (ISSUED, DATE, DC_DATE):
+            text = literal(source, predicate)
+            if text:
+                parts = date_parts(text)
+                if parts:
+                    return {"date-parts": [parts]}
     return None
 
 
-def _container(resource: Resource, graph: Graph) -> Resource | None:
-    """The journal or book the work sits in, stepping through an issue."""
-    target = _ref_resource(resource, IS_PART_OF, graph)
-    while target is not None and "Issue" in {_bibo_local(name) for name in target.types}:
-        deeper = _ref_resource(target, IS_PART_OF, graph)
-        if deeper is None:
+def _container_chain(resource: Resource, graph: Graph) -> list[Resource]:
+    """The issue and journal or book the work belongs to, outermost last."""
+    chain: list[Resource] = []
+    target = ref_resource(resource, IS_PART_OF, graph)
+    while target is not None:
+        chain.append(target)
+        if "Issue" not in {_bibo_local(name) for name in target.types}:
             break
-        target = deeper
-    return target
+        target = ref_resource(target, IS_PART_OF, graph)
+    return chain
 
 
 def _container_fields(
-    resource: Resource, container: Resource | None, fields: dict[str, object]
+    resource: Resource, container: list[Resource], fields: dict[str, object]
 ) -> None:
     """Add the container title, volume, issue and the work's pages."""
-    if container is not None:
-        title = _title(container)
+    if container:
+        title = _title(container[-1])
         if title:
             fields["container-title"] = title
-    for source in (container, resource):
-        if source is None:
-            continue
+    for source in (*container, resource):
         volume = literal(source, VOLUME)
         if volume and "volume" not in fields:
             fields["volume"] = volume
@@ -302,13 +281,11 @@ def _container_fields(
 
 
 def _identifier_fields(
-    resource: Resource, container: Resource | None, fields: dict[str, object]
+    resource: Resource, container: list[Resource], fields: dict[str, object]
 ) -> None:
     """Add the DOI, ISSN, ISBN and URL the work or its container carries."""
     typed = ((DOI, "DOI"), (ISSN, "ISSN"), (ISBN, "ISBN"), (URI, "URL"))
-    for source in (resource, container):
-        if source is None:
-            continue
+    for source in (resource, *container):
         for predicate, name in typed:
             text = literal(source, predicate)
             if text:
@@ -324,17 +301,9 @@ def _unmapped(resource: Resource) -> list[str]:
         {
             local_name(name)
             for name in resource.properties
-            if namespace_of(name) in _VOCABULARIES | {DCTERMS, DC} and name not in _KNOWN
+            if namespace_of(name) in _VOCABULARY_NAMESPACES | {DCTERMS, DC} and name not in _KNOWN
         }
     )
     if not names:
         return []
     return ["unmapped Bibliontology properties not imported: " + ", ".join(names)]
-
-
-def _ref_resource(resource: Resource, predicate: str, graph: Graph) -> Resource | None:
-    """The subject a property points at, or ``None`` when it points nowhere."""
-    reference = ref(resource, predicate)
-    if reference is None:
-        return None
-    return graph.get(reference.id)

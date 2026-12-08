@@ -186,7 +186,9 @@ def test_the_exporter_is_reachable_by_the_format_argument(tmp_path: Path) -> Non
     written = library.export_to(tmp_path / "library.xml", fmt="tei")
 
     assert written.is_file(), "export_to picked the tei exporter by name"
-    assert _bibl_structs(written)[0] is not None
+    structures = _bibl_structs(written)
+    assert len(structures) == 1
+    assert _text_at(structures[0], "monogr", "title") == "A work"
 
 
 def test_xml_special_characters_in_a_title_survive(tmp_path: Path) -> None:

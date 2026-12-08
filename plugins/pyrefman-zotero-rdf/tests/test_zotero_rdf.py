@@ -78,7 +78,7 @@ def test_a_zotero_item_imports_as_one_reference(tmp_path: Path) -> None:
 
     report = manager.import_from(write(tmp_path / "zotero.rdf", SIMPLE))
 
-    assert report.added != [], report.warnings
+    assert len(report.added) == 1, report.warnings
     record = manager.find("oxygen dynamics")[0]
     assert record.fields["title"] == "A new microcosm to investigate oxygen dynamics"
     assert record.type == "article-journal", "the Zotero itemType decides the CSL type"

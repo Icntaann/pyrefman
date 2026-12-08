@@ -203,6 +203,10 @@ def _read_property(subject: Resource, element: ElementTree.Element, graph: Graph
     if resource_id is not None:
         _add(subject, predicate, Ref(id=resource_id))
         return
+    node_id = element.get(_NODE_ID)
+    if node_id is not None:
+        _add(subject, predicate, Ref(id=f"_:{node_id}"))
+        return
     if element.get(_PARSE_TYPE) == "Resource":
         nested = graph.fresh()
         for child in element:

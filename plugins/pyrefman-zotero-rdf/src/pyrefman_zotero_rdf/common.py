@@ -10,15 +10,19 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .graph import Literal, Ref, Resource
-from .namespaces import FOAF, qname
+from .graph import Graph, Literal, Ref, Resource
+from .namespaces import FOAF, RDF, qname
 
 #: A person's family name in the FOAF vocabulary.
 SURNAME = qname(FOAF, "surname")
 #: A person's given name in the FOAF vocabulary.
 GIVEN_NAME = qname(FOAF, "givenName")
+#: The lower-case spelling some FOAF writers use for a given name.
+GIVEN_NAME_LOWER = qname(FOAF, "givenname")
 #: A person's unparsed name in the FOAF vocabulary.
 FOAF_NAME = qname(FOAF, "name")
+#: One item of an RDF sequence, which is how Zotero writes a creator list.
+LI = qname(RDF, "li")
 
 _IDENTIFIER_PREFIXES = (("DOI ", "DOI"), ("ISSN ", "ISSN"), ("ISBN ", "ISBN"))
 
@@ -86,7 +90,7 @@ def person_from(resource: Resource) -> dict[str, str] | None:
         A CSL name, or ``None`` when the subject names nobody.
     """
     family = literal(resource, SURNAME)
-    given = literal(resource, GIVEN_NAME)
+    given = literal(resource, GIVEN_NAME) or literal(resource, GIVEN_NAME_LOWER)
     if family or given:
         parts: dict[str, str] = {}
         if family:
@@ -116,7 +120,10 @@ def is_person(resource: Resource) -> bool:
     """
     if qname(FOAF, "Person") in resource.types:
         return True
-    return any(predicate in resource.properties for predicate in (SURNAME, GIVEN_NAME, FOAF_NAME))
+    return any(
+        predicate in resource.properties
+        for predicate in (SURNAME, GIVEN_NAME, GIVEN_NAME_LOWER, FOAF_NAME)
+    )
 
 
 def date_parts(text: str) -> list[int]:
@@ -176,3 +183,59 @@ def ref(resource: Resource, predicate: str) -> Ref | None:
         if isinstance(value, Ref):
             return value
     return None
+
+
+def ref_resource(resource: Resource, predicate: str, graph: Graph) -> Resource | None:
+    """The subject a property points at, or ``None`` when it points nowhere.
+
+    Parameters
+    ----------
+    resource : Resource
+        The subject whose property is read.
+    predicate : str
+        The expanded property name.
+    graph : Graph
+        The document, so the reference can be followed.
+
+    Returns
+    -------
+    Resource or None
+        The referenced subject, or ``None`` when the property names no known subject.
+    """
+    reference = ref(resource, predicate)
+    if reference is None:
+        return None
+    return graph.get(reference.id)
+
+
+def names_of(value: object, graph: Graph) -> list[dict[str, str]]:
+    """The people one creator value names: a literal, a sequence or a person.
+
+    Parameters
+    ----------
+    value : Literal or Ref
+        One creator value from a property. Other values name nobody.
+    graph : Graph
+        The document, so a sequence or person can be followed.
+
+    Returns
+    -------
+    list of dict
+        The CSL names the value carries, in document order.
+    """
+    if isinstance(value, Literal):
+        name = name_from_literal(value.text)
+        return [name] if name is not None else []
+    if not isinstance(value, Ref):
+        return []
+    target = graph.get(value.id)
+    if target is None:
+        return []
+    sequence = target.properties.get(LI, [])
+    if sequence:
+        names: list[dict[str, str]] = []
+        for item in sequence:
+            names.extend(names_of(item, graph))
+        return names
+    name = person_from(target)
+    return [name] if name is not None else []

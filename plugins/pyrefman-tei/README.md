@@ -87,3 +87,5 @@ survive. A reference without authors or without a year still exports: the missin
 is simply absent, and the document stays well-formed. A reference with neither a
 `container-title` nor a monographic type still gets a `<monogr>`, because `biblStruct`
 expects one, even when it carries only an `<imprint>`.
+
+**Status: alpha.**

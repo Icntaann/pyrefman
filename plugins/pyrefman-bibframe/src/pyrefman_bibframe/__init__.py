@@ -310,7 +310,8 @@ class BibframeImporter:
     signatures : tuple of Signature
         The document declaration: an ``rdf:RDF`` root that binds the BIBFRAME namespace.
     priority : int
-        ``0``. The signature is namespace-specific, so declarations do not overlap.
+        ``0``. A document that also binds Dublin Core is still left to this reader,
+        because the Zotero importer excludes a BIBFRAME declaration.
     """
 
     name = "bibframe"
@@ -395,6 +396,9 @@ def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
 
     instances = _instances_by_id(root)
     unsupported: Counter[str] = Counter()
+    for child in root:
+        if child.tag not in {_bf("Work"), _bf("Instance")}:
+            unsupported[_qualified(child.tag)] += 1
     visited: set[int] = set()
     entries: list[ImportedEntry] = []
     warnings: list[str] = []

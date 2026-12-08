@@ -210,7 +210,8 @@ def test_the_date_is_written_at_the_precision_the_record_has(
     assert inbox.find("A work")[0].fields["issued"] == {"date-parts": [date_parts]}
 
 
-def test_every_reference_becomes_one_work_and_characters_survive(tmp_path: Path) -> None:
+def _two_record_export(tmp_path: Path) -> tuple[str, Path]:
+    """A library with a text-heavy book and a serial, exported once."""
     title = 'Über "Widgets": a #study of A & B <C>'
     library = manager_at(tmp_path / "library")
     library.add(
@@ -223,19 +224,36 @@ def test_every_reference_becomes_one_work_and_characters_survive(tmp_path: Path)
         key="odd",
     )
     library.add({"title": "Benthic response"}, type="article-journal", key="second")
+    return title, library.export_to(tmp_path / "out.rdf", fmt="bibframe")
 
-    written = library.export_to(tmp_path / "out.rdf", fmt="bibframe")
+
+def test_every_reference_becomes_one_work_and_instance(tmp_path: Path) -> None:
+    _title, written = _two_record_export(tmp_path)
     root = _root_of(written)
 
     assert len(root.findall(_tag(BIBFRAME_NAMESPACE, "Work"))) == 2, "one Work per reference"
     assert len(root.findall(_tag(BIBFRAME_NAMESPACE, "Instance"))) == 2
+
+
+def test_exported_text_and_names_import_unchanged(tmp_path: Path) -> None:
+    title, written = _two_record_export(tmp_path)
     inbox = manager_at(tmp_path / "inbox")
+
     report = inbox.import_from(written)
+
     assert report.warnings == [], report.warnings
     record = inbox.find("Über")[0]
     assert record.title == title
     assert record.fields["author"] == [{"literal": "Indiana University"}]
     assert record.fields["editor"] == [{"family": "Pebworth", "given": "Ted-Larry"}]
+
+
+def test_a_serial_keeps_its_type_through_the_round_trip(tmp_path: Path) -> None:
+    _title, written = _two_record_export(tmp_path)
+    inbox = manager_at(tmp_path / "inbox")
+
+    inbox.import_from(written)
+
     assert inbox.find("Benthic response")[0].type == "article-journal", (
         "a serial keeps its type through the Work's rdf:type"
     )

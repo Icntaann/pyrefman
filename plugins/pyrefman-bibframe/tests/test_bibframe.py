@@ -192,6 +192,21 @@ def test_elements_outside_the_mapped_core_are_named_once_per_file(tmp_path: Path
     assert line.count("bf:subject") == 1, "the file is reported once, not once per element"
 
 
+def test_a_root_level_item_outside_the_core_is_named(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+    body = BOOK.replace(
+        "</rdf:RDF>",
+        '  <bf:Item rdf:about="https://example.org/book#Item">\n'
+        "    <bf:heldBy>Library</bf:heldBy>\n"
+        "  </bf:Item>\n</rdf:RDF>",
+    )
+
+    report = manager.import_from(write(tmp_path / "book.rdf", body))
+
+    line = next(line for line in report.warnings if "outside the mapped core" in line)
+    assert "bf:Item (1)" in line, line
+
+
 def test_a_document_that_is_not_bibframe_fails_with_a_message_naming_the_format(
     tmp_path: Path,
 ) -> None:
