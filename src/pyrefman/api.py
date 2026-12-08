@@ -6,10 +6,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from .adapters import RECORD_NAME, DefaultLayout, DirectoryRepository
+from .adapters import DefaultLayout, DirectoryRepository
 from .core.citation import STYLES
 from .core.citation import render as render_citation
-from .core.conformance import ConformanceReport, Misplaced
+from .core.conformance import ConformanceReport
 from .core.importing import ImportedEntry, ImportReport
 from .core.keys import KeyFn, default_key, ensure_unique, family_name
 from .core.matching import normalise_title
@@ -21,16 +21,17 @@ from .core.model import (
     Reference,
     validate_key,
 )
-from .core.organize import Move, OrganizeReport
+from .core.organize import OrganizeReport
 from .core.patterns import render
 from .core.payload import FieldPayload, reference_from
 from .core.reconcile import ReconcileReport
 from .core.resolution import Identifier, ResolutionReport, resolve
 from .core.selection import choose
 from .plugins import Registry, default_registry
-from .ports import AttachmentLayout, Exporter, Importer, Layout, Organizer, Repository
+from .ports import Exporter, Importer, Layout, Repository
 from .use_cases.attachments import Attachments, _file_digest
 from .use_cases.context import LibraryContext
+from .use_cases.organizing import Organizing
 
 
 def _as_key_fn(spec: KeyFn | str) -> KeyFn:
@@ -157,6 +158,7 @@ class ReferenceManager:
         )
         self._context.rebuild_lookups()
         self._attachments = Attachments(self._context)
+        self._organizing = Organizing(self._context)
 
     @property
     def layout(self) -> Layout:
@@ -659,43 +661,7 @@ class ReferenceManager:
         OrganizeReport
             ``moves`` for records, ``renames`` for attachments.
         """
-        if not isinstance(self.repository, Organizer):
-            raise NotImplementedError("this repository has no records to move")
-
-        report = OrganizeReport()
-        if dry_run:
-            layout = self.layout
-            for reference in self.repository.all():
-                current = getattr(self.repository, "path_of", lambda _ref: None)(reference)
-                target = self.layout.record_for(reference)
-                if current is not None and current != target:
-                    report.moves.append(Move(old=current, new=target))
-                if not isinstance(layout, AttachmentLayout):
-                    continue
-                for attachment in reference.attachments:
-                    if not attachment.managed:
-                        continue
-                    actual = layout.root / attachment.path
-                    proposed = layout.attachment_for(reference, actual)
-                    if proposed != actual:
-                        report.renames.append(Move(old=actual, new=proposed))
-            return report
-
-        for reference in self.repository.all():
-            move = self.repository.organize(reference)
-            if move is not None:
-                report.moves.append(Move(old=move[0], new=move[1]))
-
-            # Without moving the record, its attachments may still be named by an older
-            # pattern; organize is the repair, so it renames them too.
-            rename = getattr(self.repository, "rename_attachment", None)
-            if rename is None:
-                continue
-            current = self.repository.find_by_key(reference.citation_key) or reference
-            renamed = [rename(current, attachment) for attachment in current.attachments]
-            if renamed != current.attachments:
-                self.repository.save(replace(current, attachments=renamed))
-        return report
+        return self._organizing.organize(dry_run)
 
     def reconcile(self) -> ReconcileReport:
         """Report what happened while nobody looked: missing, changed, adopted, orphaned.
@@ -714,7 +680,7 @@ class ReferenceManager:
         check : whether the library still follows its layout.
         organize : the repair for both questions.
         """
-        return self.repository.reconcile()
+        return self._organizing.reconcile()
 
     def check(self) -> ConformanceReport:
         """Report files that exist and are unchanged but do not follow the layout.
@@ -732,50 +698,7 @@ class ReferenceManager:
         Nothing is moved here; ``organize()`` is what repairs. A layout built on the
         identity cannot fail this check, which is why the default one does.
         """
-        path_of = getattr(self.repository, "path_of", None)
-        if path_of is None:
-            raise NotImplementedError("this repository keeps no files to check")
-
-        report = ConformanceReport()
-        for reference in self.repository.all():
-            current = path_of(reference)
-            expected = self.layout.record_for(reference)
-            if current is not None and current != expected:
-                report.misplaced.append(
-                    Misplaced(
-                        reference_id=reference.id,
-                        expected=expected,
-                        actual=current,
-                        reason="record",
-                    )
-                )
-
-            record_dir = (current or expected).parent
-            layout = self.layout
-            for attachment in reference.attachments:
-                if not attachment.managed or not isinstance(layout, AttachmentLayout):
-                    continue
-                actual = layout.root / attachment.path
-                expected_file = layout.attachment_for(reference, actual)
-                if actual.parent != record_dir:
-                    report.misplaced.append(
-                        Misplaced(reference.id, record_dir / actual.name, actual, "outside-record")
-                    )
-                elif expected_file != actual:
-                    report.misplaced.append(
-                        Misplaced(reference.id, expected_file, actual, "attachment-name")
-                    )
-
-            if record_dir.exists():
-                known = {RECORD_NAME} | {
-                    Path(attachment.path).name
-                    for attachment in reference.attachments
-                    if attachment.managed
-                }
-                for entry in record_dir.iterdir():
-                    if entry.is_file() and entry.name not in known:
-                        report.unknown.append(entry)
-        return report
+        return self._organizing.check()
 
     def import_from(
         self, path: str | Path, *, fmt: str | None = None, enrich: bool | None = None
