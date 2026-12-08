@@ -191,20 +191,16 @@ separately, so one entry per package.
   `ISBN:` labels, spaces and hyphens normalised. A valid ISBN-10 is converted locally to
   thirteen digits; a bad check digit is refused before a resolver is asked (needs
   `pyrefman` 0.1.0a9).
-- `IsbnResolver` under `pyrefman.resolvers`, registered for Open Library as `isbn-openl`.
-  Google Books (`isbn-google`) and Wikipedia (`isbn-wikipedia`) are chosen in the
-  constructor, and provenance names the source that answered.
-- Open Library supplies title, authors, publisher, place, date, page count, URL and the
-  ISBN; the ten-digit twin is derived locally because a catalogue's own pairing can be
-  wrong.
-- Google Books maps the recorded `volumeInfo` shape; a keyless `429` is reported as the
-  source's answer rather than retried.
-- The Wikipedia source resolves the ISBN through Wikidata's `P212` claim, because
-  Wikipedia's own search returns articles that cite the book rather than the book. The
-  edition's claims give title, authors, publisher and date, and its work item's enwiki
-  sitelink gives the article URL.
-- A missing book is an error naming the source and the ISBN. Every source is exercised
-  from a recorded response; no test calls the live service.
+- `canonical_isbn` and `isbn10_from_13` are public: the validator the kind uses and the
+  ten-digit twin of a `978` ISBN, which a source package needs and should not re-derive.
+
+**Changed**
+
+- The three sources left the package: Open Library, Google Books and Wikipedia are
+  `pyrefman-openlibrary`, `pyrefman-googlebooks` and `pyrefman-wikipedia`, each a
+  distribution of its own that depends on this one and chains by resolver `priority`
+  (ADR-0014). The package owns the kind and nothing else; no mapping or transport lives
+  here.
 
 ## pyrefman-ris 0.1.0a1 — unreleased
 

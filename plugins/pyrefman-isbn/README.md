@@ -1,6 +1,6 @@
 # pyrefman-isbn
 
-An ISBN identifier kind and resolver for [pyrefman](https://github.com/Icntaann/pyrefman).
+The ISBN identifier kind for [pyrefman](https://github.com/Icntaann/pyrefman).
 
 ```sh
 pip install pyrefman pyrefman-isbn
@@ -10,53 +10,49 @@ pip install pyrefman pyrefman-isbn
 from pyrefman import ReferenceManager
 
 manager = ReferenceManager("library")
-reference = manager.add(identifier="9780262033848")
-print(reference.title, reference.year)
+print(manager.find("isbn:9780262033848"))
 ```
 
-The plugin owns the `isbn` scheme: ten or thirteen digits, `978`/`979` for the
+The package owns the `isbn` scheme and nothing else. It registers the kind through
+`pyrefman.identifiers`, so `Identifier.parse` and `find_identifiers` recognise an ISBN as
+soon as this package is installed: ten or thirteen digits, `978`/`979` for the
 thirteen-digit form, the check digit verified, and `ISBN:` labels, spaces and hyphens
 normalised. A valid ten-digit ISBN is converted locally to its thirteen-digit form, so a
 resolver always receives the same value; a bad check digit is refused before any source is
-asked.
+asked (ADR-0012).
 
-## Sources
+## Resolving an ISBN
 
-Open Library is registered by the package's `isbn-openl` entry point. The other two are a
-constructor choice, not a configuration file or a fallback chain — a book Open Library does
-not know is an error naming Open Library and the ISBN, not an invitation to ask twice more.
+The services that can answer an ISBN are distributions of their own, each owning one
+source and depending on this package:
+
+| package | provenance |
+| --- | --- |
+| [`pyrefman-openlibrary`](https://pypi.org/project/pyrefman-openlibrary/) | `isbn-openl` |
+| [`pyrefman-googlebooks`](https://pypi.org/project/pyrefman-googlebooks/) | `isbn-google` |
+| [`pyrefman-wikipedia`](https://pypi.org/project/pyrefman-wikipedia/) | `isbn-wikipedia` |
+
+Install the ones you want beside this package. Their entry points register themselves, and
+among the resolvers that claim `isbn` the lowest `priority` is asked first, so installing
+more than one chains them in a stated order rather than in installation order — no
+configuration file and no constructor argument decides it (ADR-0014). A source that does
+not know the ISBN says so, and the next one is asked.
+
+The mapping, the `User-Agent` and what each source supplies are documented by the source
+package; this one carries no transport and no mapping.
+
+## What the package exports
 
 ```python
-from pyrefman.plugins import Registry
-from pyrefman_isbn import IsbnResolver, isbn_kind
-
-registry = Registry()
-registry.register("identifiers", isbn_kind())
-registry.register("resolvers", IsbnResolver(source="google-books"))
-manager = ReferenceManager("library", registry=registry)
+from pyrefman_isbn import canonical_isbn, isbn10_from_13, isbn_kind
 ```
 
-| `source=` | provenance | what it supplies |
-| --- | --- | --- |
-| `open-library` | `isbn-openl` | title, authors, publisher, place, date, page count, URL, both ISBN spellings |
-| `google-books` | `isbn-google` | title and subtitle, authors, publisher, date, page count, URL, both ISBN spellings |
-| `wikipedia` | `isbn-wikipedia` | title, authors, publisher, date, the English Wikipedia article URL, both ISBN spellings |
+`isbn_kind()` is the `IdentifierKind` the entry point registers. `canonical_isbn(value)`
+is its validator: the thirteen-digit form of any accepted spelling, or `None` when the
+length, prefix or check digit says the value is not an ISBN. `isbn10_from_13(value)` is the
+ten-digit twin of a `978` ISBN and `None` otherwise, because the ten-digit scheme is
+defined only for that prefix. A source package needs both, and they are public here so it
+does not have to re-derive the arithmetic.
 
-Google Books answers keyless calls from many hosts with `429 Too Many Requests`; that is
-reported as Google Books' answer. Wikipedia has no ISBN→book route: its search returns
-pages that merely cite the book. The `wikipedia` source therefore asks Wikidata for the
-edition whose `P212` statement is the ISBN, takes the edition's claims and follows its work
-item's enwiki sitelink to the article. That is the one Wikimedia route that resolves an
-ISBN; the article it finds is a real encyclopedia article, not the citing page Wikipedia's
-own search would return.
-
-## ISBNs in the record
-
-CSL has one `ISBN` field, so the canonical thirteen-digit value goes there. When the ISBN
-also has a ten-digit form, it is kept under `custom.refman.identifiers.ISBN`, so a library
-can recognise the same book from either spelling. A `979` ISBN has no ten-digit twin.
-
-**Status: alpha.** Every source is mapped from a recorded response in the tests, never the
-live service. A missing book is an error naming the source and the ISBN; a 400, 429 or
-timeout is reported as the source's answer. Fields a source does not carry are left out
-rather than guessed.
+**Status: alpha.** The kind is arithmetic and needs no network; every source package tests
+its mapping from recorded responses, never the live service.

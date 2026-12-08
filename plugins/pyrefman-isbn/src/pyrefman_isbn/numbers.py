@@ -1,8 +1,8 @@
-"""The ISBN arithmetic the kind and the resolvers share.
+"""The ISBN arithmetic the kind and the resolver packages share.
 
-The check digit is needed in two places at once: the kind that accepts a value and the
-resolver that converts between the ten- and thirteen-digit spellings. It lives here so
-neither module has to reach into the other's private names.
+The check digit is needed in two places at once: the kind that accepts a value and a
+resolver that converts between the ten- and thirteen-digit spellings. It lives here so a
+source package does not have to reach into this one's private names.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ _LABEL = re.compile(r"^isbn[\s:]*", re.IGNORECASE)
 _SEPARATORS = re.compile(r"[\s-]")
 
 
-def _canonical_isbn(candidate: str) -> str | None:
+def canonical_isbn(candidate: str) -> str | None:
     """Return the thirteen-digit form of an ISBN, or ``None`` when it is not one.
 
     Parameters
@@ -67,7 +67,7 @@ def _isbn13_from_10(value: str) -> str | None:
     return payload + str(check)
 
 
-def _isbn10_from_13(value: str) -> str | None:
+def isbn10_from_13(value: str) -> str | None:
     """The ten-digit twin of a thirteen-digit ISBN, when the scheme has one.
 
     Parameters

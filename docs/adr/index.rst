@@ -20,4 +20,5 @@ rejected alternative.
    0011-isbn-resolution-asks-one-source
    0012-an-identifier-kind-is-a-plugin
    0013-the-wikipedia-isbn-source-asks-wikidata
+   0014-isbn-sources-are-plugins-of-their-own
 

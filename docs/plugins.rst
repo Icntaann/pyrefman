@@ -43,8 +43,8 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - reads and writes Hayagriva bibliographies for Typst
      - :class:`pyrefman_hayagriva.HayagrivaImporter`, :class:`pyrefman_hayagriva.HayagrivaExporter`
    * - ``pyrefman-isbn``
-     - owns the ISBN kind and resolves it through Open Library, Google Books or Wikipedia
-     - :func:`pyrefman_isbn.isbn_kind`, :class:`pyrefman_isbn.IsbnResolver`
+     - owns the ISBN kind; the three sources are packages of their own
+     - :func:`pyrefman_isbn.isbn_kind`
    * - ``pyrefman-cff``
      - reads and writes Citation File Format files, one entry per file
      - :class:`pyrefman_cff.CffImporter`, :class:`pyrefman_cff.CffExporter`
