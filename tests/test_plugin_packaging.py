@@ -86,6 +86,7 @@ _PORT_OF_GROUP = {
     "pyrefman.importers": "pyrefman.ports.Importer",
     "pyrefman.exporters": "pyrefman.ports.Exporter",
     "pyrefman.resolvers": "pyrefman.ports.Resolver",
+    "pyrefman.identifiers": "pyrefman.core.resolution.IdentifierKind",
 }
 
 

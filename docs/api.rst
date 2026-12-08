@@ -166,6 +166,12 @@ implementations are read together.
    * - :class:`pyrefman_arxiv.ArxivResolver`
      - ``pyrefman-arxiv``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``arxiv``
+   * - :class:`pyrefman_pubmed.PubmedResolver`
+     - ``pyrefman-pubmed``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``pmid``
+   * - :class:`pyrefman_pubmed.PubmedKind`
+     - ``pyrefman-pubmed``
+     - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``pmid``
    * - :class:`pyrefman_pdf.PdfImporter`
      - ``pyrefman-pdf``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.pdf``

@@ -66,6 +66,7 @@ IMPLEMENTATIONS = {
     "pyrefman.ports.Resolver": [
         "pyrefman_arxiv.ArxivResolver",
         "pyrefman_crossref.CrossrefResolver",
+        "pyrefman_pubmed.PubmedResolver",
     ],
     "pyrefman.ports.Importer": [
         "pyrefman_bibframe.BibframeImporter",
@@ -85,6 +86,9 @@ IMPLEMENTATIONS = {
         "pyrefman_tagged.ReferImporter",
         "pyrefman_tagged.RefworksImporter",
         "pyrefman_zotero_rdf.ZoteroRdfImporter",
+    ],
+    "pyrefman.core.resolution.IdentifierKind": [
+        "pyrefman_pubmed.PubmedKind",
     ],
     "pyrefman.ports.Exporter": [
         "pyrefman_bibframe.BibframeExporter",

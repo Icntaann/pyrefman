@@ -45,6 +45,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-medline``
      - imports PubMed ``.nbib`` exports and PubMed XML
      - :class:`pyrefman_medline.MedlineImporter`
+   * - ``pyrefman-pubmed``
+     - resolves a PMID through PubMed and owns the PMID kind
+     - :class:`pyrefman_pubmed.PubmedResolver`, :class:`pyrefman_pubmed.PubmedKind`
    * - ``pyrefman-marc``
      - reads MARCXML from library catalogues
      - :class:`pyrefman_marc.MarcImporter`
@@ -83,6 +86,7 @@ The notes each package ships with
    plugin-cff
    plugin-endnote
    plugin-medline
+   plugin-pubmed
    plugin-marc
    plugin-bibframe
    plugin-mods

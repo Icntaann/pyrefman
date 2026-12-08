@@ -20,3 +20,11 @@ CrossrefResolver
 
 .. autoclass:: CrossrefResolver
    :members:
+
+.. currentmodule:: pyrefman_pubmed
+
+PubmedResolver
+--------------
+
+.. autoclass:: PubmedResolver
+   :members:
