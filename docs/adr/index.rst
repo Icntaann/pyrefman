@@ -15,4 +15,7 @@ rejected alternative.
    0006-conformance-is-its-own-question
    0007-the-payload-is-a-value
    0008-detection-is-a-signature
+   0009-pdf-identifiers-come-from-the-first-pages
+   0010-doi-resolution-is-our-own-client
+   0011-isbn-resolution-asks-one-source
 

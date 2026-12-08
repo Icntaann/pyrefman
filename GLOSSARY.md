@@ -110,3 +110,26 @@ Selection is a value, not an action.
 A replaceable building block at the edge of the system: an Importer, a Resolver, an
 Enricher, a Layout, a Repository or a Renderer. The core knows only the contracts, never the
 blocks.
+
+## Resolver
+
+Turns an Identifier into a Payload: one call, one answer. The Library chooses a Resolver by
+Scheme, never by name, and asks the preferred one first; the others are tried only when it
+fails.
+
+## Scheme
+
+The kind of Identifier a Resolver claims: `doi`, `arxiv` or `isbn`. It is read from what the
+caller typed — a prefix, a URL or the bare value — and it is the only thing that selects a
+Resolver.
+
+## Source
+
+The external service a Resolver asks: Crossref, Open Library, Google Books, Wikipedia or
+`doi.org`. One Resolver may know several Sources; Provenance records the one that answered.
+
+## Identifier
+
+A value that names a work in a registry outside the Library — a DOI, an ISBN, an arXiv id —
+as opposed to the Citation key, which is ours. Identifiers survive a Merge, and a Reference
+may carry several.
