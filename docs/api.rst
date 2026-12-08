@@ -189,6 +189,9 @@ implementations are read together.
    * - :class:`pyrefman_bibframe.BibframeImporter`
      - ``pyrefman-bibframe``
      - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.rdf`` and ``.xml``
+   * - :class:`pyrefman_bibframe.BibframeExporter`
+     - ``pyrefman-bibframe``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``bibframe``
    * - :class:`pyrefman_mods.ModsImporter`
      - ``pyrefman-mods``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.xml``

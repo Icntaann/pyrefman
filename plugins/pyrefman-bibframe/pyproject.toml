@@ -24,6 +24,9 @@ dev = ["pytest>=8"]
 [project.entry-points."pyrefman.importers"]
 bibframe = "pyrefman_bibframe:BibframeImporter"
 
+[project.entry-points."pyrefman.exporters"]
+bibframe = "pyrefman_bibframe:BibframeExporter"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyrefman_bibframe"]
 
