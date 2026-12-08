@@ -337,7 +337,7 @@ class ReferenceManager:
         key : str, optional
             Citation key. Derived from author and year when omitted.
         source : str, optional
-            Where the values came from, recorded in their provenance. Default ``"manual"``.
+            Where the values came from. Default ``"manual"``.
         identifier : str, optional
             A DOI, ISBN or arXiv id, resolved through the resolver stage.
 
@@ -506,9 +506,6 @@ class ReferenceManager:
         ConformanceReport
             ``misplaced`` for files at the wrong path or under the wrong name, ``unknown``
             for files inside a record's directory that the library never wrote.
-
-        Nothing is moved here; ``organize()`` is what repairs. A layout built on the
-        identity cannot fail this check, which is why the default one does.
         """
         return self._organizing.check()
 
@@ -580,6 +577,11 @@ class ReferenceManager:
         -------
         str
             The rendered citation.
+
+        Raises
+        ------
+        KeyError
+            If no reference carries ``key``.
         """
         return self._citing.cite(key, style)
 
