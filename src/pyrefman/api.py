@@ -18,9 +18,10 @@ from .core.patterns import render
 from .core.reconcile import ReconcileReport
 from .core.resolution import ResolutionReport
 from .plugins import Registry, default_registry
-from .ports import Exporter, Importer, Layout, Repository
+from .ports import Importer, Layout, Repository
 from .use_cases.attachments import Attachments
 from .use_cases.context import LibraryContext
+from .use_cases.exporting import Exporting
 from .use_cases.importing import Importing
 from .use_cases.organizing import Organizing
 from .use_cases.records import Records
@@ -111,6 +112,7 @@ class ReferenceManager:
         self._organizing = Organizing(self._context)
         self._records = Records(self._context)
         self._importing = Importing(self._context, self._records)
+        self._exporting = Exporting(self._context)
 
     @property
     def layout(self) -> Layout:
@@ -558,15 +560,7 @@ class ReferenceManager:
             If no installed plugin exports that format. The message names what is
             available, because the answer is usually an install.
         """
-        exporters = self.registry.of("exporters")
-        exporter: Exporter | None = exporters.get(fmt)
-        if exporter is None:
-            known = ", ".join(sorted(exporters)) or "none installed"
-            raise ValueError(
-                f"no exporter for {fmt!r}: {known}. "
-                f"Install a plugin that provides it, such as pyrefman-bibtex."
-            )
-        return exporter.write(self.repository.all(), Path(path))
+        return self._exporting.export_to(path, fmt)
 
     def cite(self, key: str, style: str = "author-year") -> str:
         """
