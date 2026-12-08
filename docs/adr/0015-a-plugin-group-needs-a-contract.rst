@@ -29,5 +29,6 @@ Removing the groups costs nothing installed, because nothing filled them.
 this decision, not with an entry-point group. ``Layout`` and ``Repository`` stay despite
 having no plugin yet: their ports exist, which is the distinction this decision draws.
 Startup also names the incomplete pairings it can already see — a resolver whose scheme no
-installed kind owns, and a kind no resolver claims — through
+installed kind owns, and a kind no resolver claims — by raising one ``UserWarning`` per
+problem when a ``ReferenceManager`` is constructed and listing the same sentences on
 ``ReferenceManager.plugin_warnings``; a healthy installation stays silent.

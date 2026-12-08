@@ -66,8 +66,10 @@ separately, so one entry per package.
   unrecognised value's error names the schemes the installation provides.
 - Startup names the incomplete pairings it can see: `ReferenceManager.plugin_warnings`
   reports a resolver whose scheme no installed kind owns and a kind no installed resolver
-  claims, alongside the plugins that failed to load. A healthy installation produces none,
-  and reading the property twice repeats no message.
+  claims, alongside the plugins that failed to load. Constructing a manager also raises each
+  of them as a `UserWarning`, so an installation that cannot work says so when a library is
+  opened instead of waiting to be asked. A healthy installation produces none, and reading
+  the property twice repeats no message.
 
 **Changed**
 

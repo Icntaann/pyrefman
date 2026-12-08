@@ -137,8 +137,9 @@ distribution packages and are found through ``entry_points``: groups ``pyrefman.
 ``pyrefman.repositories``, ``pyrefman.identifiers``. Every group maps to a port, and no group
 is declared without one (ADR-0015). A ``Registry.register_*()`` remains for tests where
 nothing is installed. Startup reports a resolver whose scheme no installed kind owns and an
-identifier kind no resolver claims through ``ReferenceManager.plugin_warnings``; a healthy
-installation is silent.
+identifier kind no resolver claims: constructing a ``ReferenceManager`` raises one
+``UserWarning`` per problem and ``ReferenceManager.plugin_warnings`` lists the same
+sentences. A healthy installation is silent.
 
 An identifier kind is a value, not an implementation: the scheme it owns, the patterns that
 find it in text and the validator that returns its canonical form. ``Identifier.parse`` and
