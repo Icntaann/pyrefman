@@ -234,6 +234,28 @@ separately, so one entry per package.
   (ADR-0014). The package owns the kind and nothing else; no mapping or transport lives
   here.
 
+## pyrefman-wikipedia 0.1.0a1 — unreleased
+
+**Added**
+
+- A Wikipedia source as its own distribution, `WikipediaResolver` under the
+  `pyrefman.resolvers` entry point. It claims the `isbn` scheme and depends on
+  `pyrefman-isbn` for the kind and the ISBN arithmetic (ADR-0014).
+- The source is named Wikipedia but the article is found through Wikidata: Wikipedia's own
+  search returns the pages that cite an ISBN, not a record of the book (ADR-0013). The
+  lookup asks the SPARQL statement search for the edition whose P212 claim carries the
+  value, reads that item with `wbgetentities` — title, authors, publisher, publication
+  date, page count, both ISBNs — and reports the work's enwiki sitelink as the `URL`.
+- An unknown ISBN, an HTTP status, a timeout and a malformed body are error strings naming
+  Wikipedia and the ISBN, never exceptions. The `User-Agent` names the package and a
+  contact address.
+
+**Changed**
+
+- Declares `priority = 30`, so it is asked after an Open Library or Google Books source
+  installed beside it: the route takes three requests and is only as complete as
+  Wikidata's ISBN statements.
+
 ## pyrefman-ris 0.1.0a1 — unreleased
 
 **Added**

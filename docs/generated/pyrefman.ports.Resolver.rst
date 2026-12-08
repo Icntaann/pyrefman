@@ -60,3 +60,11 @@ PubmedResolver
 
 .. autoclass:: PubmedResolver
    :members:
+
+.. currentmodule:: pyrefman_wikipedia
+
+WikipediaResolver
+-----------------
+
+.. autoclass:: WikipediaResolver
+   :members:

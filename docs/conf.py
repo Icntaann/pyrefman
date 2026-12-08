@@ -72,6 +72,7 @@ IMPLEMENTATIONS = {
         "pyrefman_googlebooks.GoogleBooksResolver",
         "pyrefman_openlibrary.OpenLibraryResolver",
         "pyrefman_pubmed.PubmedResolver",
+        "pyrefman_wikipedia.WikipediaResolver",
     ],
     "pyrefman.core.resolution.IdentifierKind": [
         "pyrefman_arxiv.arxiv_kind",

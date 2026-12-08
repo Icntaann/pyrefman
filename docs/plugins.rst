@@ -57,6 +57,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-endnote``
      - reads EndNote XML and tagged ``.enw`` text, writes XML
      - :class:`pyrefman_endnote.EndnoteImporter`, :class:`pyrefman_endnote.EndnoteExporter`
+   * - ``pyrefman-wikipedia``
+     - resolves an ISBN through Wikidata and reports the English Wikipedia article
+     - :class:`pyrefman_wikipedia.WikipediaResolver`
    * - ``pyrefman-medline``
      - imports PubMed ``.nbib`` exports and PubMed XML
      - :class:`pyrefman_medline.MedlineImporter`
@@ -105,6 +108,7 @@ The notes each package ships with
    plugin-cff
    plugin-googlebooks
    plugin-endnote
+   plugin-wikipedia
    plugin-medline
    plugin-pubmed
    plugin-marc
