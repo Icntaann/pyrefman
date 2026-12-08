@@ -107,6 +107,13 @@ def test_the_kind_refuses_what_is_not_a_doi_in_a_known_spelling(text: str) -> No
     assert Identifier.parse(text, registry=kind_registry()) is None
 
 
+@pytest.mark.parametrize("punctuation", [".", ",", ";", ")", '"'])
+def test_find_identifiers_strips_sentence_punctuation(punctuation: str) -> None:
+    found = find_identifiers(f"See doi:10.1038/nphys1170{punctuation}", registry=kind_registry())
+
+    assert found == [Identifier(scheme="doi", value="10.1038/nphys1170")]
+
+
 def test_find_identifiers_finds_a_doi_in_prose() -> None:
     found = find_identifiers("See doi:10.1038/nphys1170 for details", registry=kind_registry())
 

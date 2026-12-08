@@ -48,8 +48,8 @@ def canonical_doi(candidate: str) -> str | None:
     Returns
     -------
     str or None
-        The value with its prefix or URL removed, spelled as the caller wrote it.
-        ``None`` when what remains is not a DOI.
+        The value with its prefix or URL removed and sentence punctuation stripped,
+        spelled as the caller wrote it. ``None`` when what remains is not a DOI.
     """
     value = candidate.strip()
     for prefix in ("https://doi.org/", "http://dx.doi.org/"):
@@ -59,6 +59,7 @@ def canonical_doi(candidate: str) -> str | None:
     else:
         if value[:4].lower() == "doi:":
             value = value[4:].strip()
+    value = value.rstrip(".,;:!?)]}'\"")
     return value if _BARE_DOI.fullmatch(value) else None
 
 
