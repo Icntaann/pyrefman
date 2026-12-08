@@ -66,6 +66,10 @@ IMPLEMENTATIONS = {
     "pyrefman.ports.Resolver": [
         "pyrefman_arxiv.ArxivResolver",
         "pyrefman_crossref.CrossrefResolver",
+        "pyrefman_doi.DoiResolver",
+    ],
+    "pyrefman.core.resolution.IdentifierKind": [
+        "pyrefman_doi.DoiKind",
     ],
     "pyrefman.ports.Importer": [
         "pyrefman_bibframe.BibframeImporter",

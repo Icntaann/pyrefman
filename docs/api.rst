@@ -160,6 +160,12 @@ implementations are read together.
    * - :class:`pyrefman_csv.CsvExporter`
      - ``pyrefman-csv``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``csv``
+   * - :class:`pyrefman_doi.DoiKind`
+     - ``pyrefman-doi``
+     - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``doi``
+   * - :class:`pyrefman_doi.DoiResolver`
+     - ``pyrefman-doi``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``doi``
    * - :class:`pyrefman_crossref.CrossrefResolver`
      - ``pyrefman-crossref``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``doi``
