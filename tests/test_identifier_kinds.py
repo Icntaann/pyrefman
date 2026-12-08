@@ -6,38 +6,16 @@ import re
 from pathlib import Path
 from typing import Any
 
-from support import FakeEntryPoint
+from support import FakeEntryPoint, stub_kind
 
 from pyrefman import ReferenceManager
 from pyrefman.core.resolution import Identifier, IdentifierKind, find_identifiers
 from pyrefman.plugins import Registry
 
-#: A DOI as ``pyrefman-doi`` knows it, with the prefix left for the validator.
-DOI_PATTERN = re.compile(r"(?:doi:)?10\.\d{4,9}/\S+", re.IGNORECASE)
-
-#: A new-style arXiv id.
-ARXIV_PATTERN = re.compile(r"arXiv:\d{4}\.\d{4,5}", re.IGNORECASE)
-
-
-def doi_kind() -> IdentifierKind:
-    return IdentifierKind(
-        scheme="doi",
-        patterns=(DOI_PATTERN,),
-        validate=lambda candidate: candidate.split(":", 1)[-1].rstrip("."),
-    )
-
-
-def arxiv_kind() -> IdentifierKind:
-    return IdentifierKind(
-        scheme="arxiv",
-        patterns=(ARXIV_PATTERN,),
-        validate=lambda candidate: candidate.split(":", 1)[-1],
-    )
-
 
 def test_parse_returns_the_scheme_and_canonical_form_for_a_registered_kind() -> None:
     registry = Registry()
-    registry.register("identifiers", doi_kind())
+    registry.register("identifiers", stub_kind("doi"))
 
     parsed = Identifier.parse("doi:10.1234/Widgets", registry=registry)
 
@@ -54,7 +32,7 @@ def test_a_validator_that_refuses_the_candidate_does_not_claim_it() -> None:
         "identifiers",
         IdentifierKind(
             scheme="doi",
-            patterns=(DOI_PATTERN,),
+            patterns=(re.compile(r"10\.\d{4,9}/\S+"),),
             validate=lambda candidate: None,
         ),
     )
@@ -69,9 +47,11 @@ def test_a_broken_validator_does_not_hide_a_later_kind() -> None:
     registry = Registry()
     registry.register(
         "identifiers",
-        IdentifierKind(scheme="broken", patterns=(DOI_PATTERN,), validate=reject),
+        IdentifierKind(
+            scheme="broken", patterns=(re.compile(r"10\.\d{4,9}/\S+"),), validate=reject
+        ),
     )
-    registry.register("identifiers", doi_kind())
+    registry.register("identifiers", stub_kind("doi"))
 
     parsed = Identifier.parse("doi:10.1234/Widgets", registry=registry)
 
@@ -80,9 +60,9 @@ def test_a_broken_validator_does_not_hide_a_later_kind() -> None:
 
 def test_find_identifiers_returns_every_match_in_text_order() -> None:
     registry = Registry()
-    registry.register("identifiers", doi_kind())
-    registry.register("identifiers", arxiv_kind())
-    text = "The preprint arXiv:2101.00001 cites doi:10.1234/Widgets."
+    registry.register("identifiers", stub_kind("doi"))
+    registry.register("identifiers", stub_kind("arxiv"))
+    text = "The preprint arXiv:2101.00001 cites doi:10.1234/Widgets today"
 
     found = find_identifiers(text, registry=registry)
 
@@ -94,7 +74,7 @@ def test_find_identifiers_returns_every_match_in_text_order() -> None:
 
 def test_a_second_kind_for_one_scheme_is_refused_and_reported() -> None:
     registry = Registry()
-    first = doi_kind()
+    first = stub_kind("doi")
     second = IdentifierKind(
         scheme="doi",
         patterns=(re.compile(r"10\.\d{4,9}/\S+"),),
@@ -111,7 +91,7 @@ def test_a_second_kind_for_one_scheme_is_refused_and_reported() -> None:
 def test_discovery_reports_a_kind_that_fails_to_load() -> None:
     entries = [
         FakeEntryPoint("broken", error=ImportError("missing dependency")),
-        FakeEntryPoint("doi", factory=doi_kind),
+        FakeEntryPoint("doi", factory=lambda: stub_kind("doi")),
     ]
 
     registry = Registry().discover(
@@ -126,8 +106,8 @@ def test_discovery_reports_a_kind_that_fails_to_load() -> None:
 
 def test_discovery_refuses_a_second_owner_of_a_scheme() -> None:
     entries = [
-        FakeEntryPoint("first", factory=doi_kind),
-        FakeEntryPoint("second", factory=doi_kind),
+        FakeEntryPoint("first", factory=lambda: stub_kind("doi")),
+        FakeEntryPoint("second", factory=lambda: stub_kind("doi")),
     ]
 
     registry = Registry().discover(
@@ -140,8 +120,8 @@ def test_discovery_refuses_a_second_owner_of_a_scheme() -> None:
 
 def test_an_unknown_identifier_error_names_the_installed_kinds(tmp_path: Path) -> None:
     registry = Registry()
-    registry.register("identifiers", doi_kind())
-    registry.register("identifiers", arxiv_kind())
+    registry.register("identifiers", stub_kind("doi"))
+    registry.register("identifiers", stub_kind("arxiv"))
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 
     reference = manager.add(identifier="pmid:12345")
@@ -184,7 +164,7 @@ def test_a_value_no_installed_kind_owns_is_unknown(tmp_path: Path) -> None:
 
 def test_only_the_scheme_a_registered_kind_owns_is_recognised(tmp_path: Path) -> None:
     registry = Registry()
-    registry.register("identifiers", arxiv_kind())
+    registry.register("identifiers", stub_kind("arxiv"))
     resolver = RecordingResolver("doi", ("doi",))
     registry.register("resolvers", resolver)
     manager = ReferenceManager(tmp_path / "library", registry=registry)
@@ -201,7 +181,7 @@ def test_only_the_scheme_a_registered_kind_owns_is_recognised(tmp_path: Path) ->
 
 def test_a_prefix_for_a_scheme_nobody_owns_is_unknown(tmp_path: Path) -> None:
     registry = Registry()
-    registry.register("identifiers", arxiv_kind())
+    registry.register("identifiers", stub_kind("arxiv"))
     resolver = RecordingResolver("doi", ("doi",))
     registry.register("resolvers", resolver)
     manager = ReferenceManager(tmp_path / "library", registry=registry)
