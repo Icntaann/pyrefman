@@ -80,3 +80,5 @@ are read as they come and not followed.
 `entries_from_text()` parses BibTeX that is already in memory. A resolver that receives
 BibTeX — DOI content negotiation returns exactly that — uses it instead of writing a
 throwaway file and inheriting a problem it never had.
+
+**Status: alpha.**

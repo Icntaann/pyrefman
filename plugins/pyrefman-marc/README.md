@@ -93,3 +93,5 @@ raise.
 `record`. Catalogue SRU answers start with `searchRetrieveResponse` instead, which no root
 signature names; a `sniff` recognises that envelope, so the file still reaches this importer
 when another `.xml` importer is installed beside it.
+
+**Status: alpha.**

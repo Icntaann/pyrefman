@@ -17,6 +17,8 @@ tickets kept finding.
   that also asserts persistence is two tests waiting to fail for each other's reasons.
 - **A failing test must fail for the reason it claims.** If you cannot make the test fail by
   breaking the code, it is not testing that code.
+- **A detection test proves which importer ran.** Assert the record's provenance source or a
+  stub's `loads`; a value both candidates would produce passes for the wrong reader.
 
 ## Reports, not exceptions
 

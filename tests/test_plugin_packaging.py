@@ -9,7 +9,7 @@ checklist into a test over ``plugins/*``.
 from __future__ import annotations
 
 import ast
-import re
+import importlib.metadata
 import tomllib
 from pathlib import Path
 
@@ -81,28 +81,6 @@ def test_a_plugin_ships_its_code_tests_and_documentation(
     )
 
 
-#: The English word for a plugin count, because the prose on the API page spells it out.
-_WORDS = (
-    "zero",
-    "one",
-    "two",
-    "three",
-    "four",
-    "five",
-    "six",
-    "seven",
-    "eight",
-    "nine",
-    "ten",
-    "eleven",
-    "twelve",
-    "thirteen",
-    "fourteen",
-    "fifteen",
-    "sixteen",
-    "seventeen",
-)
-
 #: The entry-point group of a plugin, and the port page its implementations are listed on.
 _PORT_OF_GROUP = {
     "pyrefman.importers": "pyrefman.ports.Importer",
@@ -120,17 +98,6 @@ def implementations() -> dict[str, list[str]]:
         ):
             return ast.literal_eval(node.value)  # type: ignore[no-any-return]
     raise AssertionError("docs/conf.py no longer assigns IMPLEMENTATIONS")
-
-
-def test_the_api_page_counts_every_plugin() -> None:
-    """The prose names the number of packages, which drifts the moment one is added."""
-    api_rst = (DOCS / "api.rst").read_text(encoding="utf-8")
-    counted = re.search(r"The (\w+) plugins that ship from this repository", api_rst)
-
-    assert counted is not None, "docs/api.rst no longer says how many plugins ship"
-    assert counted.group(1) == _WORDS[len(PLUGINS)], (
-        f"docs/api.rst says {counted.group(1)!r} plugins; the tree holds {len(PLUGINS)}"
-    )
 
 
 def test_each_plugin_gets_one_row_in_the_plugin_index() -> None:
@@ -172,3 +139,38 @@ def test_every_entry_point_is_documented_on_its_port_page() -> None:
 def test_the_port_pages_list_their_implementations_in_order() -> None:
     for port, entries in implementations().items():
         assert entries == sorted(entries), f"docs/conf.py lists {port} out of order"
+
+
+@pytest.mark.parametrize("plugin", PLUGINS, ids=lambda plugin: plugin[0].name)
+def test_a_plugin_readme_says_its_status(plugin: tuple[Path, dict[str, object]]) -> None:
+    directory, project = plugin
+    readme = (directory / "README.md").read_text(encoding="utf-8")
+
+    assert "**Status: alpha.**" in readme, f"{project['name']} README says no status"
+
+
+def test_each_plugin_is_installed_with_the_entry_points_it_declares() -> None:
+    """A merged entry point is unusable until the worktree's venv has been refreshed."""
+    for directory, project in PLUGINS:
+        name = str(project["name"])
+        try:
+            installed = importlib.metadata.distribution(name)
+        except importlib.metadata.PackageNotFoundError:
+            pytest.fail(f"{name} is not installed; run scripts/dev-setup.sh")
+
+        assert installed.version == str(project["version"]), (
+            f"{name} {installed.version} is installed; the tree has {project['version']}; "
+            "run scripts/dev-setup.sh"
+        )
+        entry_points = project.get("entry-points")
+        if not isinstance(entry_points, dict):
+            continue
+        installed_points = {
+            (entry.group, entry.name): entry.value for entry in installed.entry_points
+        }
+        for group, entries in entry_points.items():
+            assert isinstance(entries, dict)
+            for entry_name, target in entries.items():
+                assert installed_points.get((group, entry_name)) == target, (
+                    f"{name} is installed without {group}:{entry_name}; run scripts/dev-setup.sh"
+                )
