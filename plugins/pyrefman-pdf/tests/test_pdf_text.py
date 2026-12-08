@@ -5,8 +5,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
 from pdf_support import StubResolver, arxiv_kind, doi_kind, isbn_kind, make_pdf
-from pyrefman_pdf import PdfImporter
+from pyrefman_pdf import REFERENCES_HEADINGS, SCHEME_SLOTS, PdfImporter
 
 from pyrefman import ReferenceManager
 from pyrefman.core.resolution import IdentifierKind
@@ -288,6 +289,46 @@ def test_a_year_and_a_page_range_are_not_read_as_an_isbn(tmp_path: Path) -> None
     manager.import_from(pdf, enrich=False)
 
     assert "ISBN" not in manager.find("widgets")[0].fields
+
+
+@pytest.mark.parametrize("heading", sorted(REFERENCES_HEADINGS))
+def test_every_references_heading_hides_what_is_under_it(tmp_path: Path, heading: str) -> None:
+    manager = manager_for(tmp_path, kinds=[doi_kind()])
+    pdf = make_pdf(
+        tmp_path,
+        docinfo={"/Title": "On Widgets"},
+        text=[["On Widgets"], [heading, "doi:10.9999/cited"]],
+    )
+
+    manager.import_from(pdf, enrich=False)
+
+    assert "DOI" not in manager.find("widgets")[0].fields
+
+
+EXAMPLES = {
+    "arxiv": ("arXiv:2101.00001", arxiv_kind, "2101.00001"),
+    "doi": ("doi:10.1234/widgets", doi_kind, "10.1234/widgets"),
+    "isbn": ("ISBN 978-3-16-148410-0", isbn_kind, "9783161484100"),
+}
+
+
+@pytest.mark.parametrize("scheme", sorted(SCHEME_SLOTS))
+def test_every_adopted_scheme_lands_in_its_slot(tmp_path: Path, scheme: str) -> None:
+    spelling, kind, value = EXAMPLES[scheme]
+    manager = manager_for(tmp_path, kinds=[kind()])
+    pdf = make_pdf(
+        tmp_path,
+        docinfo={"/Title": "On Widgets", "/Subject": spelling},
+    )
+
+    manager.import_from(pdf, enrich=False)
+
+    reference = manager.find("widgets")[0]
+    slot = SCHEME_SLOTS[scheme]
+    if slot.startswith("custom."):
+        assert reference.refman_extra["identifiers"][slot.rpartition(".")[2]] == value
+    else:
+        assert reference.fields[slot] == value
 
 
 def test_a_pdf_is_enriched_by_default(tmp_path: Path) -> None:
