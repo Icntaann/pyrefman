@@ -75,6 +75,26 @@ def test_the_scan_uses_the_registry_the_manager_hands_the_importer(tmp_path: Pat
     assert manager.find("widgets")[0].fields["DOI"] == "widget-alpha"
 
 
+def test_the_scan_finds_only_what_the_facade_can_resolve(tmp_path: Path) -> None:
+    """A scheme without a kind is unknown to the scan and to ``add`` alike."""
+    resolver = StubResolver("doi", "doi")
+    manager = manager_for(tmp_path, resolvers=[resolver])
+    pdf = make_pdf(
+        tmp_path,
+        docinfo={"/Title": "On Widgets"},
+        text=[["On Widgets", "doi:10.1234/widgets"]],
+    )
+
+    report = manager.import_from(pdf, enrich=False)
+
+    assert "DOI" not in manager.find("widgets")[0].fields
+    assert any("no identifier" in warning for warning in report.warnings)
+    assert manager.add(identifier="10.1234/widgets") is None
+    assert resolver.seen == [], "the resolver is never asked about a scheme nobody owns"
+    assert manager.last_resolution is not None
+    assert "unknown identifier" in (manager.last_resolution.error or "")
+
+
 def test_page_one_alone_decides_when_it_names_an_identifier(tmp_path: Path) -> None:
     manager = manager_for(tmp_path, kinds=[doi_kind()])
     pdf = make_pdf(
