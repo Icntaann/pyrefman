@@ -167,6 +167,9 @@ contract and its implementations are read together.
    * - :class:`pyrefman_doi.DoiResolver`
      - ``pyrefman-doi``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``doi``
+   * - :class:`pyrefman_googlebooks.GoogleBooksResolver`
+     - ``pyrefman-googlebooks``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``isbn``
    * - :class:`pyrefman_crossref.CrossrefResolver`
      - ``pyrefman-crossref``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``doi``
