@@ -95,6 +95,19 @@ separately, so one entry per package.
   id stored under `custom.refman.identifiers.arxiv` matches the arXiv resolver's own `arXiv`
   and a resolved identifier folds into the imported record instead of creating a second one.
 
+## pyrefman-dblp 0.1.0a1 — unreleased
+
+**Added**
+
+- A DBLP identifier kind under the `dblp` scheme: the bare key, the `dblp:` prefix and a
+  `dblp.org/rec/...` URL with or without `.html` or `.xml` all parse to one canonical key,
+  case preserved.
+- A DBLP resolver that reads `https://dblp.org/rec/<key>.xml` with the standard library and
+  maps the record to CSL: title, authors, the book or journal title as `container-title`,
+  the year as `issued`, the publication element as the CSL type, and a DOI mined from
+  `<ee>` with the record URL as fallback. A key dblp does not know is an error naming the
+  identifier, never an exception.
+
 ## pyrefman-bibtex 0.1.0a2 — unreleased
 
 **Added**
@@ -619,6 +632,20 @@ separately, so one entry per package.
 - `entries_from_text()` parses BibTeX that is already text, so a resolver that receives it
   from an HTTP response can reuse the format work.
 - Needs `pyrefman` 0.1.0a8, which is the first release with an exporter protocol.
+
+## pyrefman-crossref 0.1.0a4 — unreleased
+
+**Changed**
+
+- The package registers no identifier kind of its own: the `doi` kind belongs to
+  `pyrefman-doi` (ADR-0012), so `pyrefman-crossref` now depends on it. Installing Crossref
+  is still enough for `Identifier.parse` to recognise a DOI, because the dependency provides
+  the kind.
+- `CrossrefResolver` declares `priority = 5`, ahead of the generic DOI resolver's `10`:
+  Crossref answers first when both are installed, and a DOI Crossref does not know falls
+  through to `pyrefman-doi`, whose fields are recorded with `doi` as their provenance.
+- Needs `pyrefman` 0.1.0a9, the first release with the resolver `priority` contract, and
+  `pyrefman-doi` 0.1.0a1 for the kind.
 
 ## pyrefman-arxiv 0.1.0a2 — 2026-12-05
 

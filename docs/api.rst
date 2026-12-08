@@ -176,6 +176,12 @@ contract and its implementations are read together.
    * - :func:`pyrefman_arxiv.arxiv_kind`
      - ``pyrefman-arxiv``
      - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``arxiv``
+   * - :class:`pyrefman_dblp.DblpResolver`
+     - ``pyrefman-dblp``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``dblp``
+   * - :class:`pyrefman_dblp.DblpKind`
+     - ``pyrefman-dblp``
+     - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``dblp``
    * - :class:`pyrefman_isbn.IsbnResolver`
      - ``pyrefman-isbn``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``isbn`` (Open Library,

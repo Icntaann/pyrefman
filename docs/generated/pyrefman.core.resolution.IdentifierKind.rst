@@ -12,6 +12,14 @@ arxiv_kind
 
 .. autofunction:: arxiv_kind
 
+.. currentmodule:: pyrefman_dblp
+
+DblpKind
+--------
+
+.. autoclass:: DblpKind
+   :members:
+
 .. currentmodule:: pyrefman_doi
 
 DoiKind
