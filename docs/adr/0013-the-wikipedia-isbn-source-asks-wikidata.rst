@@ -7,8 +7,9 @@ that cite the book — a review, a syllabus, a bibliography — not a record of 
 article that describes a book is addressed by its title, and the title is precisely what an
 ISBN lookup is trying not to guess.
 
-**Decision: the ``wikipedia`` source is reached through Wikidata.** ``pyrefman-isbn`` asks
-Wikidata's SPARQL statement search for the edition whose ISBN-13 statement (P212) matches
+**Decision: the ``wikipedia`` source is reached through Wikidata.** The source package
+asks Wikidata's SPARQL statement search for the edition whose ISBN-13 statement (P212)
+matches
 the requested value, then reads that item with ``wbgetentities``: the title (P1476 or the
 English label), authors (P50), publisher (P123), publication date, and the work it is an
 edition of (P629). The article address comes from the enwiki sitelink of that work item,
@@ -31,6 +32,12 @@ two requests — the statement search, then the entities — and one more when t
 publisher and author items are read. Nothing is cached, as ADR-0011 already decides.
 Because the route asks Wikidata rather than Wikipedia, the provenance says
 ``isbn-wikipedia`` while the field values are Wikidata's; the article URL is the one value
-that comes from English Wikipedia. ADR-0011's rule stands unchanged: this is a third
-constructor value for the same resolver, never a fallback after Open Library or Google
-Books, and the caller chooses it in code.
+that comes from English Wikipedia. This route was never a fallback after Open Library or
+Google Books, and no caller chooses it in code any more: ADR-0014 makes it a distribution
+of its own.
+
+.. note::
+
+   ADR-0014 replaces the packaging ADR-0011 decided: this route ships as
+   ``pyrefman-wikipedia``, chained by ``priority`` rather than chosen in a constructor.
+   The route described above is unchanged.

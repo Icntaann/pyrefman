@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pyrefman_isbn import isbn_kind
+from pyrefman_isbn import canonical_isbn, isbn_kind
 
 from pyrefman import ReferenceManager
 from pyrefman.core.resolution import Identifier
@@ -67,7 +67,7 @@ def test_a_bad_check_digit_or_prefix_is_not_an_isbn(text: str) -> None:
 
 def test_an_isbn_10_reaches_the_resolver_as_thirteen_digits(tmp_path: Path) -> None:
     registry = registry_with_kind()
-    resolver = RecordingResolver("isbn-openl")
+    resolver = RecordingResolver("isbn-source")
     registry.register("resolvers", resolver)
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 
@@ -78,7 +78,7 @@ def test_an_isbn_10_reaches_the_resolver_as_thirteen_digits(tmp_path: Path) -> N
 
 def test_a_bare_isbn_reaches_the_resolver_without_a_prefix(tmp_path: Path) -> None:
     registry = registry_with_kind()
-    resolver = RecordingResolver("isbn-openl")
+    resolver = RecordingResolver("isbn-source")
     registry.register("resolvers", resolver)
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 
@@ -89,7 +89,7 @@ def test_a_bare_isbn_reaches_the_resolver_without_a_prefix(tmp_path: Path) -> No
 
 def test_a_bad_check_digit_never_reaches_the_resolver(tmp_path: Path) -> None:
     registry = registry_with_kind()
-    resolver = RecordingResolver("isbn-openl")
+    resolver = RecordingResolver("isbn-source")
     registry.register("resolvers", resolver)
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 
@@ -101,8 +101,7 @@ def test_a_bad_check_digit_never_reaches_the_resolver(tmp_path: Path) -> None:
     assert "invalid isbn" in (manager.last_resolution.error or "")
 
 
-def test_the_installed_entry_points_register_the_kind_and_open_library() -> None:
+def test_the_installed_entry_point_registers_this_packages_kind() -> None:
     registry = Registry().discover()
 
-    assert "isbn" in registry.identifiers
-    assert registry.of("resolvers")["isbn-openl"].name == "isbn-openl"
+    assert registry.identifiers["isbn"].validate is canonical_isbn

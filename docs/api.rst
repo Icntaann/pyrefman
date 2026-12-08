@@ -167,6 +167,9 @@ contract and its implementations are read together.
    * - :class:`pyrefman_doi.DoiResolver`
      - ``pyrefman-doi``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``doi``
+   * - :class:`pyrefman_googlebooks.GoogleBooksResolver`
+     - ``pyrefman-googlebooks``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``isbn``
    * - :class:`pyrefman_crossref.CrossrefResolver`
      - ``pyrefman-crossref``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``doi``
@@ -179,19 +182,21 @@ contract and its implementations are read together.
    * - :class:`pyrefman_dblp.DblpResolver`
      - ``pyrefman-dblp``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``dblp``
+   * - :class:`pyrefman_openlibrary.OpenLibraryResolver`
+     - ``pyrefman-openlibrary``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``isbn``
    * - :func:`pyrefman_dblp.dblp_kind`
      - ``pyrefman-dblp``
      - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``dblp``
-   * - :class:`pyrefman_isbn.IsbnResolver`
-     - ``pyrefman-isbn``
-     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``isbn`` (Open Library,
-       Google Books or Wikipedia, chosen in the constructor)
    * - :func:`pyrefman_isbn.isbn_kind`
      - ``pyrefman-isbn``
      - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``isbn``
    * - :class:`pyrefman_pubmed.PubmedResolver`
      - ``pyrefman-pubmed``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``pmid``
+   * - :class:`pyrefman_wikipedia.WikipediaResolver`
+     - ``pyrefman-wikipedia``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``isbn``
    * - :class:`pyrefman_pubmed.PubmedKind`
      - ``pyrefman-pubmed``
      - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``pmid``

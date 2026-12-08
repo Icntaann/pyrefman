@@ -1,0 +1,1 @@
+../plugins/pyrefman-googlebooks/README.md

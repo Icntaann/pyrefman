@@ -69,8 +69,10 @@ IMPLEMENTATIONS = {
         "pyrefman_crossref.CrossrefResolver",
         "pyrefman_dblp.DblpResolver",
         "pyrefman_doi.DoiResolver",
-        "pyrefman_isbn.IsbnResolver",
+        "pyrefman_googlebooks.GoogleBooksResolver",
+        "pyrefman_openlibrary.OpenLibraryResolver",
         "pyrefman_pubmed.PubmedResolver",
+        "pyrefman_wikipedia.WikipediaResolver",
     ],
     "pyrefman.core.resolution.IdentifierKind": [
         "pyrefman_arxiv.arxiv_kind",

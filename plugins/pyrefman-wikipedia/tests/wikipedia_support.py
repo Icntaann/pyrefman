@@ -1,6 +1,6 @@
-"""Shared fixtures for the ISBN plugin's tests.
+"""Shared fixtures for the Wikipedia plugin's tests.
 
-All sources are exercised from recorded responses; nothing here touches a network.
+Every answer comes from ``fixtures/``; nothing here touches the network.
 """
 
 from __future__ import annotations

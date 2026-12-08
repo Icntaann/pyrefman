@@ -113,6 +113,19 @@ separately, so one entry per package.
   `<ee>` with the record URL as fallback. A key dblp does not know is an error naming the
   identifier, never an exception.
 
+## pyrefman-openlibrary 0.1.0a1 — unreleased
+
+**Added**
+
+- An Open Library resolver under the `openlibrary` entry point, the first of the ISBN
+  sources: it asks the `jscmd=data` URL with the standard library and maps title, authors
+  as literal names, publisher, place, date, pages, the record URL and both ISBN spellings
+  to CSL. It declares `priority = 10`, so a second source installed beside it is asked
+  only after Open Library has no record.
+- The package depends on `pyrefman-isbn` for the kind and the arithmetic and registers no
+  identifier kind of its own (ADR-0014). A missing book, an HTTP status, a timeout and a
+  malformed body are error strings naming Open Library and the ISBN, never exceptions.
+
 ## pyrefman-bibtex 0.1.0a2 — unreleased
 
 **Added**
@@ -157,6 +170,25 @@ separately, so one entry per package.
   URL in its `User-Agent`.
 - Needs `pyrefman` 0.1.0a9 and `pyrefman-medline` 0.1.0a1.
 
+## pyrefman-googlebooks 0.1.0a1 — unreleased
+
+**Added**
+
+- A Google Books resolver under the `googlebooks` entry point: `volumes?q=isbn:<isbn>` is
+  asked for the canonical ISBN and the first volume's `volumeInfo` becomes CSL fields —
+  title and subtitle, authors as literal names, publisher, `publishedDate` as `issued`,
+  `pageCount`, the canonical volume URL and `type: book`. Both ISBN spellings are kept: the
+  requested value is canonicalised locally rather than read from the volume's
+  `industryIdentifiers`, whose ten/ thirteen pairing can be wrong.
+- The resolver declares `schemes = ("isbn",)`, `name = "isbn-google"` and `priority = 20`,
+  so it chains behind an ISBN source that declares a lower number and the record's
+  provenance names the source that answered (ADR-0014). It needs `pyrefman` 0.1.0a9 and
+  `pyrefman-isbn` 0.1.0a1 for the kind and the checksum arithmetic.
+- An empty `totalItems`, an HTTP status — `429` is the service's normal answer to a caller
+  without an API key — a timeout and a malformed body are error strings naming Google
+  Books and the ISBN, never exceptions (ADR-0010). The standard-library request sends a
+  `User-Agent` naming the package.
+
 ## pyrefman-csl 0.1.0a2 — unreleased
 
 **Added**
@@ -191,20 +223,38 @@ separately, so one entry per package.
   `ISBN:` labels, spaces and hyphens normalised. A valid ISBN-10 is converted locally to
   thirteen digits; a bad check digit is refused before a resolver is asked (needs
   `pyrefman` 0.1.0a9).
-- `IsbnResolver` under `pyrefman.resolvers`, registered for Open Library as `isbn-openl`.
-  Google Books (`isbn-google`) and Wikipedia (`isbn-wikipedia`) are chosen in the
-  constructor, and provenance names the source that answered.
-- Open Library supplies title, authors, publisher, place, date, page count, URL and the
-  ISBN; the ten-digit twin is derived locally because a catalogue's own pairing can be
-  wrong.
-- Google Books maps the recorded `volumeInfo` shape; a keyless `429` is reported as the
-  source's answer rather than retried.
-- The Wikipedia source resolves the ISBN through Wikidata's `P212` claim, because
-  Wikipedia's own search returns articles that cite the book rather than the book. The
-  edition's claims give title, authors, publisher and date, and its work item's enwiki
-  sitelink gives the article URL.
-- A missing book is an error naming the source and the ISBN. Every source is exercised
-  from a recorded response; no test calls the live service.
+- `canonical_isbn` and `isbn10_from_13` are public: the validator the kind uses and the
+  ten-digit twin of a `978` ISBN, which a source package needs and should not re-derive.
+
+**Changed**
+
+- The three sources left the package: Open Library, Google Books and Wikipedia are
+  `pyrefman-openlibrary`, `pyrefman-googlebooks` and `pyrefman-wikipedia`, each a
+  distribution of its own that depends on this one and chains by resolver `priority`
+  (ADR-0014). The package owns the kind and nothing else; no mapping or transport lives
+  here.
+
+## pyrefman-wikipedia 0.1.0a1 — unreleased
+
+**Added**
+
+- A Wikipedia source as its own distribution, `WikipediaResolver` under the
+  `pyrefman.resolvers` entry point. It claims the `isbn` scheme and depends on
+  `pyrefman-isbn` for the kind and the ISBN arithmetic (ADR-0014).
+- The source is named Wikipedia but the article is found through Wikidata: Wikipedia's own
+  search returns the pages that cite an ISBN, not a record of the book (ADR-0013). The
+  lookup asks the SPARQL statement search for the edition whose P212 claim carries the
+  value, reads that item with `wbgetentities` — title, authors, publisher, publication
+  date, page count, both ISBNs — and reports the work's enwiki sitelink as the `URL`.
+- An unknown ISBN, an HTTP status, a timeout and a malformed body are error strings naming
+  Wikipedia and the ISBN, never exceptions. The `User-Agent` names the package and a
+  contact address.
+
+**Changed**
+
+- Declares `priority = 30`, so it is asked after an Open Library or Google Books source
+  installed beside it: the route takes three requests and is only as complete as
+  Wikidata's ISBN statements.
 
 ## pyrefman-ris 0.1.0a1 — unreleased
 

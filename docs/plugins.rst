@@ -39,18 +39,27 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-ris``
      - reads and writes RIS exports from library catalogues
      - :class:`pyrefman_ris.RisImporter`, :class:`pyrefman_ris.RisExporter`
+   * - ``pyrefman-openlibrary``
+     - resolves an ISBN through Open Library, the first of the ISBN sources
+     - :class:`pyrefman_openlibrary.OpenLibraryResolver`
    * - ``pyrefman-hayagriva``
      - reads and writes Hayagriva bibliographies for Typst
      - :class:`pyrefman_hayagriva.HayagrivaImporter`, :class:`pyrefman_hayagriva.HayagrivaExporter`
    * - ``pyrefman-isbn``
-     - owns the ISBN kind and resolves it through Open Library, Google Books or Wikipedia
-     - :func:`pyrefman_isbn.isbn_kind`, :class:`pyrefman_isbn.IsbnResolver`
+     - owns the ISBN kind; the three sources are packages of their own
+     - :func:`pyrefman_isbn.isbn_kind`
    * - ``pyrefman-cff``
      - reads and writes Citation File Format files, one entry per file
      - :class:`pyrefman_cff.CffImporter`, :class:`pyrefman_cff.CffExporter`
+   * - ``pyrefman-googlebooks``
+     - resolves an ISBN through the Google Books API
+     - :class:`pyrefman_googlebooks.GoogleBooksResolver`
    * - ``pyrefman-endnote``
      - reads EndNote XML and tagged ``.enw`` text, writes XML
      - :class:`pyrefman_endnote.EndnoteImporter`, :class:`pyrefman_endnote.EndnoteExporter`
+   * - ``pyrefman-wikipedia``
+     - resolves an ISBN through Wikidata and reports the English Wikipedia article
+     - :class:`pyrefman_wikipedia.WikipediaResolver`
    * - ``pyrefman-medline``
      - imports PubMed ``.nbib`` exports and PubMed XML
      - :class:`pyrefman_medline.MedlineImporter`
@@ -93,10 +102,13 @@ The notes each package ships with
    plugin-arxiv
    plugin-pdf
    plugin-ris
+   plugin-openlibrary
    plugin-hayagriva
    plugin-isbn
    plugin-cff
+   plugin-googlebooks
    plugin-endnote
+   plugin-wikipedia
    plugin-medline
    plugin-pubmed
    plugin-marc

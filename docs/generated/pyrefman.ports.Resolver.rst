@@ -37,12 +37,20 @@ DoiResolver
 .. autoclass:: DoiResolver
    :members:
 
-.. currentmodule:: pyrefman_isbn
+.. currentmodule:: pyrefman_googlebooks
 
-IsbnResolver
-------------
+GoogleBooksResolver
+-------------------
 
-.. autoclass:: IsbnResolver
+.. autoclass:: GoogleBooksResolver
+   :members:
+
+.. currentmodule:: pyrefman_openlibrary
+
+OpenLibraryResolver
+-------------------
+
+.. autoclass:: OpenLibraryResolver
    :members:
 
 .. currentmodule:: pyrefman_pubmed
@@ -51,4 +59,12 @@ PubmedResolver
 --------------
 
 .. autoclass:: PubmedResolver
+   :members:
+
+.. currentmodule:: pyrefman_wikipedia
+
+WikipediaResolver
+-----------------
+
+.. autoclass:: WikipediaResolver
    :members:
