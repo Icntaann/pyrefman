@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 import pytest
+from support import FakeEntryPoint
 
 from pyrefman import ReferenceManager
 from pyrefman.core.importing import ImportedEntry
@@ -88,18 +88,6 @@ def test_an_unknown_style_is_refused(tmp_path: Path) -> None:
 
 
 # --- discovery ---------------------------------------------------------------
-
-
-@dataclass
-class FakeEntryPoint:
-    name: str
-    factory: Any = None
-    error: Exception | None = None
-
-    def load(self) -> Any:
-        if self.error is not None:
-            raise self.error
-        return self.factory
 
 
 @dataclass

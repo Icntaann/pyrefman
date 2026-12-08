@@ -18,12 +18,20 @@ It reads what the file says about itself: **XMP** first, then the **document inf
 dictionary**. Each field records which of the two it came from — `pdf-xmp` or `pdf-docinfo` —
 so provenance and merge precedence can tell a considered embedding from an old one.
 
-**Deliberately absent:** text extraction. A title guessed from the first page cannot be told
-apart from a real one once it is in a record, so this importer reports a file without
-metadata as skipped instead of inventing a reference.
+When neither XMP nor the document information dictionary carries an identifier the
+installation recognises, the first pages are read for one: page 1 first, pages 2 and 3
+only when it names nothing. A DOI lands in `DOI`, an arXiv id in `custom.identifiers.arxiv`
+and an ISBN in `ISBN`. A page that carries a references heading (`References`,
+`Literaturverzeichnis`, …) contributes nothing below it, identical hits are one hit, and
+two different values of one scheme are not adopted — the import report names both. The
+metadata identifiers and the text scan consult the identifier kinds the installation
+provides, so no DOI, arXiv or ISBN pattern lives in this package: with no DOI kind
+installed, a DOI in the metadata is not adopted either. No title, author or year is taken
+from the text, and a file without metadata is still reported as skipped instead of being
+invented.
 
-A DOI found in the file is resolved through the resolver stage by the manager
-(`import_from(path, enrich=True)`, the default); `enrich=False` keeps only what the PDF said.
-The plugin itself never touches the network.
+Every identifier found in the file is resolved through the resolver stage by the manager: a
+PDF is enriched unless `enrich=False`, and the DOI, the arXiv id and the ISBN are all looked
+up. The plugin itself never touches the network.
 
 **Status: alpha.**

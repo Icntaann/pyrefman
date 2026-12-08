@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -11,6 +12,7 @@ import yaml
 from pyrefman import ReferenceManager
 from pyrefman.adapters import RECORD_NAME
 from pyrefman.core.importing import ImportedEntry
+from pyrefman.core.resolution import IdentifierKind
 from pyrefman.core.selection import Signature
 from pyrefman.plugins import Registry
 
@@ -19,6 +21,37 @@ WIDGETS = {
     "author": [{"family": "Smith", "given": "Jane"}],
     "issued": {"date-parts": [[2020]]},
 }
+
+#: How a stub kind spells each scheme. These are the shapes the owning packages provide,
+#: restated here so a core test needs no installed plugin.
+SHAPES = {
+    "doi": r"(?:doi:)?10\.\d{4,9}/\S+",
+    "arxiv": r"(?:arxiv:)?\d{4}\.\d{4,5}(?:v\d+)?",
+    "isbn": r"(?:isbn[\s:]*)?(?:97[89][\s-]?)?(?:[\dXx][\s-]?){9}[\dXx]",
+}
+
+
+def stub_kind(scheme: str) -> IdentifierKind:
+    """A kind for one scheme, built the way its owning package would build it.
+
+    Parameters
+    ----------
+    scheme : str
+        One of :data:`SHAPES`; the kind owns that scheme and no other.
+
+    Returns
+    -------
+    IdentifierKind
+        A kind whose pattern is this suite's spelling of that scheme and whose
+        canonical form drops the ``scheme:`` prefix.
+    """
+    pattern = re.compile(SHAPES[scheme], re.IGNORECASE)
+
+    def canonical(candidate: str) -> str:
+        prefix, separator, rest = candidate.partition(":")
+        return rest if separator and prefix.casefold() == scheme else candidate
+
+    return IdentifierKind(scheme=scheme, patterns=(pattern,), validate=canonical)
 
 
 def record_of(root: Path, key: str) -> Path:
@@ -47,6 +80,30 @@ def manager_with(tmp_path: Path, *importers: object) -> ReferenceManager:
     for importer in importers:
         registry.register("importers", importer)
     return ReferenceManager(tmp_path / "library", registry=registry)
+
+
+@dataclass
+class FakeEntryPoint:
+    """One entry point, answering without an installed distribution.
+
+    Attributes
+    ----------
+    name : str
+        The entry point's name, as the group would list it.
+    factory : callable or None
+        What ``load()`` returns; discovery calls it to get the plugin.
+    error : Exception or None
+        Raised by ``load()`` instead, standing in for a broken package.
+    """
+
+    name: str
+    factory: Callable[[], object] | None = None
+    error: Exception | None = None
+
+    def load(self) -> Callable[[], object] | None:
+        if self.error is not None:
+            raise self.error
+        return self.factory
 
 
 @dataclass

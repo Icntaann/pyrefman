@@ -134,8 +134,15 @@ directory wins during a test run and you would test something other than what sh
 Plugins (BibTeX, CSL-JSON, PDF, DOI, citeproc, further repositories) live in their own
 distribution packages and are found through ``entry_points``: groups ``pyrefman.importers``,
 ``pyrefman.exporters``, ``pyrefman.resolvers``, ``pyrefman.enrichers``, ``pyrefman.layouts``,
-``pyrefman.repositories``, ``pyrefman.renderers``. A ``Registry.register_*()`` remains for
-tests where nothing is installed.
+``pyrefman.repositories``, ``pyrefman.renderers``, ``pyrefman.identifiers``. A
+``Registry.register_*()`` remains for tests where nothing is installed.
+
+An identifier kind is a value, not an implementation: the scheme it owns, the patterns that
+find it in text and the validator that returns its canonical form. ``Identifier.parse`` and
+``find_identifiers`` consult only the installed kinds, the registry refuses a second owner of
+a scheme with a warning (ADR-0012), and an error for an unrecognised value names the schemes
+the installation provides. The core holds no pattern of its own: a scheme is recognised only
+where the package that owns its kind is installed.
 
 **Record format.** One file ``refman.csl.yaml`` per reference, a CSL-JSON object serialised as
 YAML. Required fields ``id`` (UUID) and ``type`` (CSL type). ``citation-key`` carries the BibTeX
@@ -229,9 +236,13 @@ file at all, an empty file under a contested suffix is skipped with a note inste
 treated as a detection failure, and an importer that declares no signature keeps working as
 before.
 
-Enrichment is on by default: ``import_from(path, enrich=True)`` resolves an identifier found in
-the imported fields before the record settles; ``enrich=False`` turns it off. Importers
-themselves read local files — the network belongs to Resolvers.
+Enrichment follows the importer: ``import_from(path)`` asks it for ``enrich_by_default``
+(true for PDF, false otherwise) and resolves every identifier the importer supplied — a DOI,
+an ISBN and each ``custom.identifiers`` entry — before the record settles. ``enrich=True``
+and ``enrich=False`` decide explicitly. An importer that recognises identifiers may declare a
+writable ``registry`` attribute; the manager hands it its own registry before ``load``, so the
+scan sees exactly the installed kinds. Importers themselves read local files — the network
+belongs to Resolvers.
 
 **Reconcile semantics.** ``missing`` (index knows a reference, file is gone), ``changed`` (file
 modified outside the tool), ``adopted`` (file with valid metadata unknown to the index),

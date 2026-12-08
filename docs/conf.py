@@ -61,11 +61,23 @@ html_theme_options = {
 # --- navigation: an implementation is documented on the port it implements ------------
 # autosummary writes one flat page per object and offers no way to nest, so the port's own
 # page carries its implementations: their docstrings are rendered there, under a section
-# each. One map entry per plugin, nothing else to change.
+# each. One map entry per port page, nothing else to change. An identifier kind is not a
+# port but a value, so its implementations hang off the ``IdentifierKind`` page.
 IMPLEMENTATIONS = {
     "pyrefman.ports.Resolver": [
         "pyrefman_arxiv.ArxivResolver",
         "pyrefman_crossref.CrossrefResolver",
+        "pyrefman_dblp.DblpResolver",
+        "pyrefman_doi.DoiResolver",
+        "pyrefman_isbn.IsbnResolver",
+        "pyrefman_pubmed.PubmedResolver",
+    ],
+    "pyrefman.core.resolution.IdentifierKind": [
+        "pyrefman_arxiv.arxiv_kind",
+        "pyrefman_dblp.dblp_kind",
+        "pyrefman_doi.doi_kind",
+        "pyrefman_isbn.isbn_kind",
+        "pyrefman_pubmed.PubmedKind",
     ],
     "pyrefman.ports.Importer": [
         "pyrefman_bibframe.BibframeImporter",
@@ -110,7 +122,8 @@ def _place_implementations(app: Sphinx, _env: object, _docnames: list[str]) -> N
         if not stub.exists():
             continue
         text = stub.read_text(encoding="utf-8")
-        if ".. autoclass::" in text.replace(f".. autoclass:: {port.rpartition('.')[2]}", ""):
+        own = f".. autoclass:: {port.rpartition('.')[2]}"
+        if ".. autofunction::" in text or ".. autoclass::" in text.replace(own, ""):
             continue  # autosummary kept the stub from the last run
         stub.write_text(text + "".join(_blocks(plugins)), encoding="utf-8")
 
@@ -122,13 +135,16 @@ def _blocks(plugins: list[str]) -> list[str]:
         module, _, short = name.rpartition(".")
         by_module.setdefault(module, []).append(short)
     return [
-        f"\n.. currentmodule:: {module}\n"
-        + "".join(
-            f"\n{short}\n{'-' * len(short)}\n\n.. autoclass:: {short}\n   :members:\n"
-            for short in shorts
-        )
+        f"\n.. currentmodule:: {module}\n" + "".join(_block(short) for short in shorts)
         for module, shorts in by_module.items()
     ]
+
+
+def _block(short: str) -> str:
+    """One autodoc section: a factory is a function, a port implementation a class."""
+    if short[:1].islower():
+        return f"\n{short}\n{'-' * len(short)}\n\n.. autofunction:: {short}\n"
+    return f"\n{short}\n{'-' * len(short)}\n\n.. autoclass:: {short}\n   :members:\n"
 
 
 def setup(app: Sphinx) -> dict[str, object]:

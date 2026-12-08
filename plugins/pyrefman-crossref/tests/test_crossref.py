@@ -8,10 +8,13 @@ from pathlib import Path
 from typing import Any
 
 from pyrefman_crossref import CrossrefResolver, to_csl
+from pyrefman_doi import DoiResolver, doi_kind
 
 from pyrefman import ReferenceManager
+from pyrefman.core.resolution import Identifier
 from pyrefman.plugins import Registry
 
+#: Crossref's recorded answer for a Crossref DOI.
 MESSAGE = {
     "DOI": "10.1038/nphys1170",
     "type": "journal-article",
@@ -31,11 +34,33 @@ MESSAGE = {
 }
 
 
+ZENODO_DOI = "10.5281/zenodo.24969117"
+
+#: doi.org's answer for the Zenodo DOI, as the DataCite crosscite transform sends it.
+DATACITE = {
+    "DOI": ZENODO_DOI,
+    "type": "article-journal",
+    "title": "More fun with gemini and now even Chat GPT!",
+    "author": [{"family": "Montgomery", "given": "Daland"}],
+    "issued": {"date-parts": [[2026, 12, 8]]},
+    "container-title": "Zenodo",
+    "publisher": "Zenodo",
+    "URL": "https://zenodo.org/doi/10.5281/zenodo.24969117",
+}
+
+
 def fake_fetch(message: dict[str, Any] | None = None, error: Exception | None = None):
     def fetch(url: str) -> dict[str, Any]:
         if error is not None:
             raise error
         return message if message is not None else MESSAGE
+
+    return fetch
+
+
+def fake_doi_fetch(document: dict[str, Any] = DATACITE):
+    def fetch(url: str) -> dict[str, Any]:
+        return document
 
     return fetch
 
@@ -158,6 +183,7 @@ def test_the_requested_identifier_is_always_in_the_result() -> None:
 
 def test_the_plugin_creates_a_reference_through_the_api(tmp_path: Path) -> None:
     registry = Registry()
+    registry.register("identifiers", doi_kind())
     registry.register("resolvers", CrossrefResolver(fetch=fake_fetch()))
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 
@@ -171,6 +197,7 @@ def test_the_plugin_creates_a_reference_through_the_api(tmp_path: Path) -> None:
 
 def test_a_failed_lookup_creates_nothing(tmp_path: Path) -> None:
     registry = Registry()
+    registry.register("identifiers", doi_kind())
     registry.register(
         "resolvers", CrossrefResolver(fetch=fake_fetch(error=LookupError("unknown DOI")))
     )
@@ -178,6 +205,27 @@ def test_a_failed_lookup_creates_nothing(tmp_path: Path) -> None:
 
     assert manager.add(identifier="10.9999/missing") is None
     assert manager.find("missing") == []
+
+
+def test_a_doi_is_recognised_although_crossref_registers_no_kind() -> None:
+    from importlib.metadata import entry_points
+
+    groups = ("pyrefman.identifiers", "pyrefman.resolvers")
+    installed = {group: entry_points(group=group) for group in groups}
+
+    def loader(group: str) -> list[Any]:
+        if group == "pyrefman.identifiers":
+            return [entry for entry in installed[group] if entry.name == "doi"]
+        if group == "pyrefman.resolvers":
+            return [entry for entry in installed[group] if entry.name == "crossref"]
+        return []
+
+    registry = Registry().discover(loader)
+
+    assert list(registry.identifiers) == ["doi"], "the kind comes from pyrefman-doi"
+    assert Identifier.parse("10.1038/nphys1170", registry=registry) == Identifier(
+        scheme="doi", value="10.1038/nphys1170"
+    )
 
 
 def test_the_entry_point_yields_a_working_resolver() -> None:
@@ -192,3 +240,55 @@ def test_the_entry_point_yields_a_working_resolver() -> None:
 
 def test_the_resolver_answers_for_dois_only() -> None:
     assert CrossrefResolver().schemes == ("doi",)
+
+
+def test_the_resolver_answers_before_the_generic_doi_resolver() -> None:
+    assert CrossrefResolver.priority == 5, "the agreed number; the generic resolver keeps 10"
+    assert CrossrefResolver.priority < DoiResolver.priority, "the richer fields answer first"
+
+
+def test_a_crossref_doi_is_answered_by_crossref_when_both_resolvers_are_installed(
+    tmp_path: Path,
+) -> None:
+    registry = Registry()
+    # The generic resolver first, so priority and not registration order decides.
+    registry.register("identifiers", doi_kind())
+    registry.register("resolvers", DoiResolver(fetch=fake_doi_fetch()))
+    registry.register("resolvers", CrossrefResolver(fetch=fake_fetch()))
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    reference = manager.add(identifier="10.1038/nphys1170")
+
+    assert reference is not None
+    assert reference.title == "Measured measurement"
+    assert reference.fields["container-title"] == "Nature Physics"
+    assert reference.provenance["title"]["source"] == "crossref"
+
+
+def test_a_doi_crossref_does_not_know_falls_through_to_the_generic_resolver(
+    tmp_path: Path,
+) -> None:
+    registry = Registry()
+    registry.register("identifiers", doi_kind())
+    registry.register(
+        "resolvers", CrossrefResolver(fetch=fake_fetch(error=LookupError("unknown DOI")))
+    )
+    registry.register("resolvers", DoiResolver(fetch=fake_doi_fetch()))
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    reference = manager.add(identifier=ZENODO_DOI)
+
+    assert reference is not None
+    assert reference.title == "More fun with gemini and now even Chat GPT!"
+    assert reference.provenance["title"]["source"] == "doi"
+
+
+def test_the_package_depends_on_the_kind_owner_and_registers_no_kind_itself() -> None:
+    from importlib.metadata import entry_points, metadata
+
+    requires = metadata("pyrefman-crossref").get_all("Requires-Dist") or []
+    assert any(
+        requirement.split(";")[0].split(">")[0].strip() == "pyrefman-doi"
+        for requirement in requires
+    ), "Crossref resolves a DOI but no longer says what one looks like (ADR-0012)"
+    assert "crossref" not in {entry.name for entry in entry_points(group="pyrefman.identifiers")}

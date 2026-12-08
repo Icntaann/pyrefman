@@ -6,9 +6,11 @@ from pathlib import Path
 
 import pytest
 import yaml
+from support import StubImporter, manager_with
 
 from pyrefman import Reference, ReferenceManager
 from pyrefman.adapters import RECORD_NAME, DefaultLayout
+from pyrefman.core.importing import ImportedEntry
 
 WIDGETS = {
     "title": "On Widgets",
@@ -159,3 +161,30 @@ def test_the_default_key_transliterates_umlauts(tmp_path: Path) -> None:
     )
 
     assert reference.citation_key.startswith("muller")
+
+
+def test_two_dblp_keys_differing_only_in_case_are_two_works(tmp_path: Path) -> None:
+    entries = [
+        ImportedEntry(
+            key="one",
+            type="paper-conference",
+            fields={"title": "One"},
+            custom={"identifiers": {"dblp": "conf/nips/ABC"}},
+        ),
+        ImportedEntry(
+            key="two",
+            type="paper-conference",
+            fields={"title": "Two"},
+            custom={"identifiers": {"dblp": "conf/nips/abc"}},
+        ),
+    ]
+    manager = manager_with(
+        tmp_path, StubImporter(name="stub", extensions=(".txt",), entries=entries)
+    )
+    source = tmp_path / "in.txt"
+    source.write_text("", encoding="utf-8")
+
+    report = manager.import_from(source)
+
+    assert len(report.added) == 2, report.warnings
+    assert len(manager.find("")) == 2

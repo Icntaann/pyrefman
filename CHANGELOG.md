@@ -3,6 +3,28 @@
 All notable changes to `pyrefman` and its plugins. The core and the plugins version
 separately, so one entry per package.
 
+## pyrefman-doi 0.1.0a1 — unreleased
+
+**Added**
+
+- A DOI resolver under the `doi` entry point that asks `https://doi.org/<doi>` for
+  `application/vnd.citationstyles.csl+json`, so Crossref and DataCite DOIs resolve through
+  one call and one provenance source, `doi` (ADR-0010). The standard-library client follows
+  the cross-host redirect, sends a `User-Agent` naming the package, and checks the status
+  and media type before parsing: a 404 or 400 is an error string, never a JSON decode, and a
+  200 carrying a publisher's web page is not a success.
+- The `doi` identifier kind, under the `pyrefman.identifiers` entry point: a bare value, a
+  `doi:` prefix, `https://doi.org/…` and `http://dx.doi.org/…` parse to the bare DOI.
+  DataCite's upper-cased `DOI` echo and its `id` collide with the model, so the caller's
+  spelling wins and the model-owned key is dropped. Crossref's `journal-article` type is
+  mapped to CSL's `article-journal`, while a type DataCite already sends in CSL is left
+  alone.
+
+**Changed**
+
+- The resolver declares `priority = 10`, the fallback behind a resolver with richer
+  agency-specific fields.
+
 ## pyrefman-tei 0.1.0a1 — unreleased
 
 **Added**
@@ -13,10 +35,35 @@ separately, so one entry per package.
   imprint holds place, volume, issue, page, publisher and year, and a URL is a `ptr`.
 - A reference without authors or a year still exports as well-formed TEI.
 
+## pyrefman-arxiv 0.1.0a3 — unreleased
+
+**Added**
+
+- The package owns the arXiv identifier kind: its `pyrefman.identifiers` entry point
+  registers the scheme, so the package being installed is enough for `Identifier.parse` and
+  `find_identifiers` to recognise an arXiv id without the core's fallback.
+- Every accepted spelling parses to one canonical value: the `arxiv:` prefix in any case, an
+  `arxiv.org/abs/…` or `arxiv.org/pdf/…` URL, the bare new-style id and the pre-2007
+  `hep-th/9901001` form. The canonical value is the bare id with any `vN` suffix removed,
+  because a version is a rendition of one work and not a second identifier. A DOI or an ISBN
+  is not claimed.
+
+**Changed**
+
+- Needs `pyrefman` 0.1.0a9, the first release with the identifier-kind contract.
+
 ## pyrefman 0.1.0a9 — unreleased
 
 **Added**
 
+- A resolver can declare an optional `priority`; among the resolvers that claim one scheme,
+  the lowest number is asked first and ties keep registration order. A resolver without the
+  attribute counts as `0` and stays valid (`pyrefman-doi` declares `10` as a fallback).
+- Identifier kinds are a plugin contract: a `pyrefman.identifiers` entry point names the
+  scheme it owns, the patterns that find a value in text and the validator that returns the
+  canonical form (ADR-0012). `Identifier.parse` and `find_identifiers` consult only the
+  installed kinds, a second kind for one scheme is refused with a warning, and an
+  unrecognised value's error names the schemes the installation provides.
 - Signature detection: when several importers claim one suffix, an importer's optional
   `signatures` — a literal prefix, an anchored regex or an XML root element name — decide
   which one reads the file (ADR-0008). Ranking is XML root, then longer prefix, then regex,
@@ -35,10 +82,36 @@ separately, so one entry per package.
 
 **Changed**
 
+- The core recognises no identifier on its own. `classify`, its scheme table and its DOI and
+  arXiv patterns are gone, and `add(identifier=...)` reads a value only through the kinds the
+  installation provides — install an owning package (`pyrefman-doi` for a DOI,
+  `pyrefman-arxiv` for an arXiv id, `pyrefman-isbn` for an ISBN) or the value is unknown. A
+  prefix naming an installed kind whose validator turns the value down still reports
+  `invalid <scheme>`, and the PDF text scan finds exactly what the façade can resolve.
 - An empty file under a contested suffix is skipped with a note instead of raising a
   selection error, so a bulk import continues.
 - A plugin's malformed regex is a non-match, never an import failure, and `(?m)` anchors `^`
   at line starts as documented.
+- `import_from` asks the importer for `enrich_by_default` when the caller does not decide, so
+  a PDF import is enriched as its README always promised, and it resolves every identifier
+  the importer supplied — DOI, ISBN and a resolver's `custom.identifiers` value alike —
+  instead of only `entry.fields["DOI"]`.
+- `Reference.identifiers()` lowercases the scheme as its documentation promised, so an arXiv
+  id stored under `custom.refman.identifiers.arxiv` matches the arXiv resolver's own `arXiv`
+  and a resolved identifier folds into the imported record instead of creating a second one.
+
+## pyrefman-dblp 0.1.0a1 — unreleased
+
+**Added**
+
+- A DBLP identifier kind under the `dblp` scheme: the bare key, the `dblp:` prefix and a
+  `dblp.org/rec/...` URL with or without `.html` or `.xml` all parse to one canonical key,
+  case preserved.
+- A DBLP resolver that reads `https://dblp.org/rec/<key>.xml` with the standard library and
+  maps the record to CSL: title, authors, the book or journal title as `container-title`,
+  the year as `issued`, the publication element as the CSL type, and a DOI mined from
+  `<ee>` with the record URL as fallback. A key dblp does not know is an error naming the
+  identifier, never an exception.
 
 ## pyrefman-bibtex 0.1.0a2 — unreleased
 
@@ -67,6 +140,23 @@ separately, so one entry per package.
   same way every other importer does. The behaviour is unchanged.
 - Needs `pyrefman` 0.1.0a9, the first release with that reader.
 
+## pyrefman-pubmed 0.1.0a1 — unreleased
+
+**Added**
+
+- The PMID identifier kind under `pyrefman.identifiers`: `pmid:` in any case and the two
+  PubMed URL spellings parse to the digits. A PMID is one to eight digits, and bare digits
+  are never claimed — any number could be a page or a year, and the PDF importer's text
+  scan would send all of them to the resolver (ADR-0012).
+- `PubmedResolver` under `pyrefman.resolvers`, answering scheme `pmid` with PubMed's own
+  `efetch.fcgi` XML. The fields are `pyrefman-medline`'s, so a resolved record agrees with
+  an import of the same response body; the PMID travels in
+  `custom.refman.identifiers.pmid`.
+- An unknown PMID, a refused id, a rate limit, a network failure and a malformed body are
+  report lines, never exceptions (ADR-0010). The request names the package and a contact
+  URL in its `User-Agent`.
+- Needs `pyrefman` 0.1.0a9 and `pyrefman-medline` 0.1.0a1.
+
 ## pyrefman-csl 0.1.0a2 — unreleased
 
 **Added**
@@ -91,6 +181,30 @@ separately, so one entry per package.
 - CSL YAML is recognised when comments or blank lines precede the `---` marker and sit
   between it and `references:`, so such a file can no longer be claimed by the Hayagriva
   importer and import nothing.
+
+## pyrefman-isbn 0.1.0a1 — unreleased
+
+**Added**
+
+- The ISBN identifier kind under `pyrefman.identifiers`: ten or thirteen digits, a
+  `978`/`979` prefix for the thirteen-digit form and the check digit verified, with
+  `ISBN:` labels, spaces and hyphens normalised. A valid ISBN-10 is converted locally to
+  thirteen digits; a bad check digit is refused before a resolver is asked (needs
+  `pyrefman` 0.1.0a9).
+- `IsbnResolver` under `pyrefman.resolvers`, registered for Open Library as `isbn-openl`.
+  Google Books (`isbn-google`) and Wikipedia (`isbn-wikipedia`) are chosen in the
+  constructor, and provenance names the source that answered.
+- Open Library supplies title, authors, publisher, place, date, page count, URL and the
+  ISBN; the ten-digit twin is derived locally because a catalogue's own pairing can be
+  wrong.
+- Google Books maps the recorded `volumeInfo` shape; a keyless `429` is reported as the
+  source's answer rather than retried.
+- The Wikipedia source resolves the ISBN through Wikidata's `P212` claim, because
+  Wikipedia's own search returns articles that cite the book rather than the book. The
+  edition's claims give title, authors, publisher and date, and its work item's enwiki
+  sitelink gives the article URL.
+- A missing book is an error naming the source and the ISBN. Every source is exercised
+  from a recorded response; no test calls the live service.
 
 ## pyrefman-ris 0.1.0a1 — unreleased
 
@@ -524,6 +638,20 @@ separately, so one entry per package.
   from an HTTP response can reuse the format work.
 - Needs `pyrefman` 0.1.0a8, which is the first release with an exporter protocol.
 
+## pyrefman-crossref 0.1.0a4 — unreleased
+
+**Changed**
+
+- The package registers no identifier kind of its own: the `doi` kind belongs to
+  `pyrefman-doi` (ADR-0012), so `pyrefman-crossref` now depends on it. Installing Crossref
+  is still enough for `Identifier.parse` to recognise a DOI, because the dependency provides
+  the kind.
+- `CrossrefResolver` declares `priority = 5`, ahead of the generic DOI resolver's `10`:
+  Crossref answers first when both are installed, and a DOI Crossref does not know falls
+  through to `pyrefman-doi`, whose fields are recorded with `doi` as their provenance.
+- Needs `pyrefman` 0.1.0a9, the first release with the resolver `priority` contract, and
+  `pyrefman-doi` 0.1.0a1 for the kind.
+
 ## pyrefman-arxiv 0.1.0a2 — 2026-12-05
 
 **Fixed** — found by reviewing a release that had shipped
@@ -547,6 +675,29 @@ separately, so one entry per package.
 
 **Note:** this needs `pyrefman` 0.1.0a4 (below) — a resolver may return a `custom`
 payload, and the library reports what it had to ignore instead of dropping it silently.
+
+## pyrefman-pdf 0.1.0a2 — unreleased
+
+**Added**
+
+- Text identifiers, read only when XMP and DocInfo carried none: page 1 first, pages 2 and 3
+  only when it names nothing. The scan consults `find_identifiers`, so the installed DOI,
+  arXiv and ISBN kinds decide what counts; no pattern or check digit lives in this package.
+  A hit lands in `DOI`, `ISBN` or `custom.identifiers.arxiv`; no title, author or year is
+  guessed from the text.
+- A references heading (`References`, `Literaturverzeichnis`, …) cuts the page there and ends
+  the scan, so a cited work's identifier is not adopted. Identical hits are one hit; two
+  different values of one scheme adopt neither and are both named in the report.
+- A PDF is enriched by default even when `import_from` is called without `enrich`, and
+  enrichment asks about every identifier the importer supplied: DOI, ISBN and arXiv id alike.
+
+**Changed**
+
+- The importer takes its identifier kinds from the registry the manager hands it (or the
+  installed kinds when it is used directly), so the scan finds exactly what the installation
+  can resolve. It needs `pyrefman` 0.1.0a9 for the identifier-kind contract.
+- A file whose metadata carries no identifier now says `no identifier in the text` in the
+  import report instead of leaving the miss unmentioned.
 
 ## pyrefman-pdf 0.1.0a1 — 2026-12-06
 

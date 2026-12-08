@@ -19,7 +19,7 @@ from .adapters import (
 from .core.citation import STYLES
 from .core.citation import render as render_citation
 from .core.conformance import ConformanceReport, Misplaced
-from .core.importing import ImportReport
+from .core.importing import ImportedEntry, ImportReport
 from .core.keys import KeyFn, default_key, ensure_unique, family_name
 from .core.matching import normalise_title
 from .core.merge import MergeReport
@@ -37,7 +37,7 @@ from .core.organize import Move, OrganizeReport
 from .core.patterns import render
 from .core.payload import FieldPayload, reference_from
 from .core.reconcile import ReconcileReport
-from .core.resolution import ResolutionReport, classify
+from .core.resolution import Identifier, ResolutionReport
 from .core.selection import choose
 from .plugins import Registry, default_registry
 from .ports import AttachmentLayout, Exporter, Importer, Layout, Organizer, Repository
@@ -58,6 +58,79 @@ def _file_digest(path: Path) -> str:
     """sha256 of a file, read in chunks so a large PDF never lands in memory."""
     with path.open("rb") as handle:
         return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def _supplied_identifiers(entry: ImportedEntry, registry: Registry) -> list[str]:
+    """Every identifier one imported entry carries, spelled as a kind accepts it.
+
+    A value is handed over as the importer wrote it when an installed kind parses it
+    that way, and with its scheme prefix otherwise. The raw spelling keeps a DOI stored
+    as a URL a DOI; the prefix is what a scheme whose canonical form is not itself an
+    accepted spelling needs, such as a bare dblp key. A DOI or ISBN is a CSL field;
+    anything else the importer put in ``custom.identifiers`` is read under its own
+    scheme. Equal values are asked about once.
+
+    Parameters
+    ----------
+    entry : ImportedEntry
+        What one importer returned.
+    registry : Registry
+        The kinds the installation resolves with, so the spelling is one they accept.
+
+    Returns
+    -------
+    list of str
+        Values such as ``"10.1234/x"`` or ``"dblp:conf/nips/X"``, in DOI, ISBN, then
+        custom order.
+    """
+    found: list[str] = []
+
+    def spelling(scheme: str, value: str) -> str:
+        return (
+            value if Identifier.parse(value, registry=registry) is not None else f"{scheme}:{value}"
+        )
+
+    for name in ("DOI", "ISBN"):
+        value = entry.fields.get(name)
+        if isinstance(value, str) and value.strip():
+            found.append(spelling(name.lower(), value.strip()))
+    custom = entry.custom.get("identifiers")
+    if isinstance(custom, dict):
+        for scheme, value in custom.items():
+            if isinstance(value, str) and value.strip():
+                found.append(spelling(scheme, value.strip()))
+    return list(dict.fromkeys(found))
+
+
+def _provided_schemes(kinds: dict[str, Any]) -> str:
+    """Say what the installation recognises, for an error a caller can act on."""
+    if not kinds:
+        return "this installation provides no identifier scheme"
+    return f"this installation provides the schemes {', '.join(sorted(kinds))}"
+
+
+def _named_scheme(identifier: str) -> str | None:
+    """The scheme a caller spelled before a colon, when there is one.
+
+    Reading a prefix is not deciding what a value of that scheme looks like — the
+    installed kind does that — so this only lets a refusal say ``invalid isbn``
+    rather than ``unknown`` once the owning kind has turned the value down.
+
+    Parameters
+    ----------
+    identifier : str
+        Whatever the caller typed: prefixed, pasted as a URL, or bare.
+
+    Returns
+    -------
+    str or None
+        The lowercase word before the first colon, or ``None`` when the value
+        carries no prefix.
+    """
+    prefix, separator, _ = identifier.strip().partition(":")
+    if not separator or not prefix or not prefix.replace("-", "").isalnum():
+        return None
+    return prefix.casefold()
 
 
 class ReferenceManager:
@@ -268,8 +341,27 @@ class ReferenceManager:
         return incoming
 
     def _resolve(self, identifier: str) -> ResolutionReport:
-        """Ask a resolver for the fields of an identifier, first match wins."""
-        scheme, value = classify(identifier)
+        """Ask a resolver for the fields of an identifier, best priority first."""
+        kinds = self.registry.of("identifiers")
+        parsed = Identifier.parse(identifier, registry=self.registry)
+        if parsed is not None:
+            scheme, value = parsed.scheme, parsed.value
+        else:
+            # No installed kind claims the value. A prefix naming one of them means the
+            # kind refused it, and that refusal is the answer; anything else is a value
+            # this installation cannot recognise at all.
+            named = _named_scheme(identifier)
+            if named is None or named not in kinds:
+                return ResolutionReport(
+                    identifier=identifier,
+                    scheme=named or "unknown",
+                    error=(f"unknown identifier {identifier!r}: {_provided_schemes(kinds)}"),
+                )
+            return ResolutionReport(
+                identifier=identifier,
+                scheme=named,
+                error=f"invalid {named} identifier {identifier!r}",
+            )
         error: str | None = None
         notes: list[str] = []
 
@@ -279,8 +371,14 @@ class ReferenceManager:
             )
 
         candidates = [r for r in self.registry.of("resolvers").values() if scheme in r.schemes]
+        # Lower wins, and an absent priority means 0. The sort is stable, so equal
+        # priorities keep the order the registry discovered them in.
+        candidates.sort(key=lambda resolver: int(getattr(resolver, "priority", 0)))
         if not candidates:
-            return failed(f"no resolver claims the scheme {scheme!r}")
+            reason = f"no resolver claims the scheme {scheme!r}"
+            if scheme not in kinds:
+                reason += f"; {_provided_schemes(kinds)}"
+            return failed(reason)
 
         for resolver in candidates:
             try:
@@ -720,8 +818,9 @@ class ReferenceManager:
             signature detection entirely. Defaults to ``None``, which detects the format
             from the file. An unknown name raises and lists the available names.
         enrich : bool, optional
-            Resolve an identifier found in the fields and merge the result. Defaults to what the
-            importer asks for — true for PDF, false otherwise.
+            Resolve every identifier the importer supplied — a DOI, an ISBN and each
+            ``custom.identifiers`` entry — and merge the result. Defaults to the importer's
+            ``enrich_by_default`` — true for PDF, false otherwise.
 
         Returns
         -------
@@ -750,6 +849,13 @@ class ReferenceManager:
                 return report
             importer = selection.importer
             notes = selection.warnings
+
+        # An importer that reads identifiers scans with the same registry the manager
+        # resolves with, so what it finds is exactly what the installation can resolve.
+        if hasattr(importer, "registry"):
+            importer.registry = self.registry
+        if enrich is None:
+            enrich = bool(getattr(importer, "enrich_by_default", False))
 
         entries, warnings = importer.load(source)
         report = ImportReport(source=source, warnings=[*notes, *warnings])
@@ -786,16 +892,16 @@ class ReferenceManager:
             else:
                 report.added.append(reference.id)
 
-            doi = entry.fields.get("DOI")
-            if enrich and isinstance(doi, str) and doi.strip():
-                resolved = self.add(identifier=doi, type=reference.type)
-                resolution = self.last_resolution
-                if resolution is not None and resolution.error is not None:
-                    report.warnings.append(f"{doi}: {resolution.error}")
-                elif resolution is not None:
-                    report.warnings.extend(resolution.notes)
-                if resolved is not None and resolved.id != reference.id:
-                    report.merged.append(resolved.id)
+            if enrich:
+                for identifier in _supplied_identifiers(entry, self.registry):
+                    resolved = self.add(identifier=identifier, type=reference.type)
+                    resolution = self.last_resolution
+                    if resolution is not None and resolution.error is not None:
+                        report.warnings.append(f"{identifier}: {resolution.error}")
+                    elif resolution is not None:
+                        report.warnings.extend(resolution.notes)
+                    if resolved is not None and resolved.id != reference.id:
+                        report.merged.append(resolved.id)
 
         return report
 

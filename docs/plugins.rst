@@ -21,9 +21,15 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-csv``
      - writes a CSV table
      - :class:`pyrefman_csv.CsvExporter`
+   * - ``pyrefman-doi``
+     - owns the DOI kind and resolves any DOI through doi.org content negotiation
+     - :func:`pyrefman_doi.doi_kind`, :class:`pyrefman_doi.DoiResolver`
    * - ``pyrefman-crossref``
      - resolves a DOI through the Crossref API
      - :class:`pyrefman_crossref.CrossrefResolver`
+   * - ``pyrefman-dblp``
+     - owns the ``dblp`` identifier and resolves a DBLP record key
+     - :class:`pyrefman_dblp.DblpResolver`, :func:`pyrefman_dblp.dblp_kind`
    * - ``pyrefman-arxiv``
      - resolves an arXiv id
      - :class:`pyrefman_arxiv.ArxivResolver`
@@ -36,6 +42,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-hayagriva``
      - reads and writes Hayagriva bibliographies for Typst
      - :class:`pyrefman_hayagriva.HayagrivaImporter`, :class:`pyrefman_hayagriva.HayagrivaExporter`
+   * - ``pyrefman-isbn``
+     - owns the ISBN kind and resolves it through Open Library, Google Books or Wikipedia
+     - :func:`pyrefman_isbn.isbn_kind`, :class:`pyrefman_isbn.IsbnResolver`
    * - ``pyrefman-cff``
      - reads and writes Citation File Format files, one entry per file
      - :class:`pyrefman_cff.CffImporter`, :class:`pyrefman_cff.CffExporter`
@@ -45,6 +54,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-medline``
      - imports PubMed ``.nbib`` exports and PubMed XML
      - :class:`pyrefman_medline.MedlineImporter`
+   * - ``pyrefman-pubmed``
+     - resolves a PMID through PubMed and owns the PMID kind
+     - :class:`pyrefman_pubmed.PubmedResolver`, :class:`pyrefman_pubmed.PubmedKind`
    * - ``pyrefman-marc``
      - reads MARCXML from library catalogues
      - :class:`pyrefman_marc.MarcImporter`
@@ -75,14 +87,18 @@ The notes each package ships with
    plugin-bibtex
    plugin-csl
    plugin-csv
+   plugin-doi
    plugin-crossref
+   plugin-dblp
    plugin-arxiv
    plugin-pdf
    plugin-ris
    plugin-hayagriva
+   plugin-isbn
    plugin-cff
    plugin-endnote
    plugin-medline
+   plugin-pubmed
    plugin-marc
    plugin-bibframe
    plugin-mods

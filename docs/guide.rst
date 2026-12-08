@@ -26,7 +26,8 @@ Add a work
    print(reference.citation_key)  # smith2020 — derived, unique, an alias
    print(reference.id)  # the identity, which never changes
 
-An identifier is enough when the resolver stage knows it:
+An identifier is enough when an installed kind recognises it and a resolver claims its scheme
+(the DOI value below needs `pyrefman-doi` and `pyrefman-crossref`):
 
 .. code:: python
 
@@ -112,6 +113,9 @@ Everything external is a plugin, discovered through entry points:
    * - ``pyrefman.resolvers``
      - turns an identifier into fields
      - ``pyrefman-crossref``, ``pyrefman-arxiv``
+   * - ``pyrefman.identifiers``
+     - says what an identifier of one scheme looks like
+     - the owning packages of ADR-0012, as they register their kinds
    * - ``pyrefman.layouts``
      - decides where files live
      - built in

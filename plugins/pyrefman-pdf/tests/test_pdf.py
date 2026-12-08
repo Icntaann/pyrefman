@@ -5,10 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 
 import pypdf
+from pdf_support import doi_kind
 from pypdf.generic import DecodedStreamObject, NameObject
 from pyrefman_pdf import PdfImporter
 
 from pyrefman import ReferenceManager
+from pyrefman.core.resolution import IdentifierKind
 from pyrefman.plugins import Registry
 
 XMP_WITH_DOI = b"""<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF
@@ -40,9 +42,11 @@ def make_pdf(
     return path
 
 
-def manager_for(tmp_path: Path) -> ReferenceManager:
+def manager_for(tmp_path: Path, kinds: list[IdentifierKind] | None = None) -> ReferenceManager:
     registry = Registry()
     registry.register("importers", PdfImporter())
+    for kind in [doi_kind()] if kinds is None else kinds:
+        registry.register("identifiers", kind)
     return ReferenceManager(tmp_path / "library", registry=registry)
 
 
@@ -144,8 +148,32 @@ def test_a_pdf_already_attached_resolves_to_its_reference(tmp_path: Path) -> Non
     assert len(manager.find("widgets")) == 1
 
 
+def test_an_xmp_doi_without_a_doi_kind_is_not_adopted(tmp_path: Path) -> None:
+    manager = manager_for(tmp_path, kinds=[])
+
+    report = manager.import_from(make_pdf(tmp_path, xmp=XMP_WITH_DOI), enrich=False)
+
+    reference = manager.find("widgets")[0]
+    assert "DOI" not in reference.fields
+    assert any("no identifier" in warning for warning in report.warnings)
+
+
+def test_the_entry_carries_the_warnings_the_scan_produced(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register("identifiers", doi_kind())
+    importer = PdfImporter(registry=registry)
+    pdf = make_pdf(tmp_path, docinfo={"/Title": "On Widgets"})
+
+    entries, warnings = importer.load(pdf)
+
+    assert warnings == []
+    assert any("no identifier" in warning for warning in entries[0].warnings)
+
+
 def test_the_importer_makes_no_network_call(tmp_path: Path) -> None:
-    importer = PdfImporter()
+    registry = Registry()
+    registry.register("identifiers", doi_kind())
+    importer = PdfImporter(registry=registry)
     pdf = make_pdf(tmp_path, xmp=XMP_WITH_DOI)
 
     entries, warnings = importer.load(pdf)

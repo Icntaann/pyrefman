@@ -44,9 +44,14 @@ class Importer(Protocol):
     ``priority``
         An integer tie-breaker among equally specific signatures; lower wins. Absent
         means ``0``.
+    ``registry``
+        A writable attribute holding the :class:`Registry <pyrefman.plugins.Registry>`
+        to consult. The manager hands its own registry to the importer before
+        ``load``, so an importer that recognises identifiers scans with exactly the
+        kinds the installation resolves with. Absent means the importer needs none.
 
-    An importer that declares neither keeps working: a unique extension selects it
-    without the file being opened.
+    An importer that declares none of them keeps working: a unique extension selects
+    it without the file being opened.
     """
 
     name: str
@@ -90,6 +95,17 @@ class Resolver(Protocol):
     schemes : tuple of str
         Identifier schemes it accepts, such as ``("doi",)``. The library picks a
         resolver by scheme, not by name.
+
+    Notes
+    -----
+    A resolver may declare one optional capability, read structurally and never
+    required by this port:
+
+    ``priority``
+        An integer preference among the resolvers that claim one scheme; lower wins.
+        Absent means ``0``. The library asks the best priority first and falls back to
+        the next candidate when it returns no fields, so a general resolver can stand
+        behind a more specific one. Equal priorities keep registration order.
     """
 
     name: str

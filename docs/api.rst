@@ -46,6 +46,21 @@ claims, and ``choose`` applies the claims without running the plugin.
    pyrefman.core.selection.Selection
    pyrefman.core.selection.choose
 
+Identifiers
+-----------
+
+What a value is depends on the kinds the installation provides. An identifier kind is a
+value — a scheme, the patterns that find it and a validator that returns its canonical
+form — and ``parse`` and ``find_identifiers`` consult only the registered kinds.
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+
+   pyrefman.core.resolution.Identifier
+   pyrefman.core.resolution.IdentifierKind
+   pyrefman.core.resolution.find_identifiers
+
 Head decoding
 -------------
 
@@ -115,13 +130,14 @@ use it — see :doc:`plugins` for installation and for what each package writes 
 Each plugin is documented on the page of the port it implements —
 :doc:`generated/pyrefman.ports.Resolver` carries the resolvers,
 :doc:`generated/pyrefman.ports.Importer` the importers,
-:doc:`generated/pyrefman.ports.Exporter` the exporter — so the contract and its
-implementations are read together.
+:doc:`generated/pyrefman.ports.Exporter` the exporter and
+:doc:`generated/pyrefman.core.resolution.IdentifierKind` the identifier kinds — so the
+contract and its implementations are read together.
 
 .. list-table::
    :header-rows: 1
 
-   * - Class
+   * - Implementation
      - Package
      - Implements
    * - :class:`pyrefman_bibtex.BibTeXImporter`
@@ -145,12 +161,40 @@ implementations are read together.
    * - :class:`pyrefman_csv.CsvExporter`
      - ``pyrefman-csv``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``csv``
+   * - :func:`pyrefman_doi.doi_kind`
+     - ``pyrefman-doi``
+     - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``doi``
+   * - :class:`pyrefman_doi.DoiResolver`
+     - ``pyrefman-doi``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``doi``
    * - :class:`pyrefman_crossref.CrossrefResolver`
      - ``pyrefman-crossref``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``doi``
    * - :class:`pyrefman_arxiv.ArxivResolver`
      - ``pyrefman-arxiv``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``arxiv``
+   * - :func:`pyrefman_arxiv.arxiv_kind`
+     - ``pyrefman-arxiv``
+     - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``arxiv``
+   * - :class:`pyrefman_dblp.DblpResolver`
+     - ``pyrefman-dblp``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``dblp``
+   * - :func:`pyrefman_dblp.dblp_kind`
+     - ``pyrefman-dblp``
+     - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``dblp``
+   * - :class:`pyrefman_isbn.IsbnResolver`
+     - ``pyrefman-isbn``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``isbn`` (Open Library,
+       Google Books or Wikipedia, chosen in the constructor)
+   * - :func:`pyrefman_isbn.isbn_kind`
+     - ``pyrefman-isbn``
+     - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``isbn``
+   * - :class:`pyrefman_pubmed.PubmedResolver`
+     - ``pyrefman-pubmed``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``pmid``
+   * - :class:`pyrefman_pubmed.PubmedKind`
+     - ``pyrefman-pubmed``
+     - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``pmid``
    * - :class:`pyrefman_pdf.PdfImporter`
      - ``pyrefman-pdf``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.pdf``
