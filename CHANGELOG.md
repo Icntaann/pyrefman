@@ -613,6 +613,20 @@ separately, so one entry per package.
   from an HTTP response can reuse the format work.
 - Needs `pyrefman` 0.1.0a8, which is the first release with an exporter protocol.
 
+## pyrefman-crossref 0.1.0a4 — unreleased
+
+**Changed**
+
+- The package registers no identifier kind of its own: the `doi` kind belongs to
+  `pyrefman-doi` (ADR-0012), so `pyrefman-crossref` now depends on it. Installing Crossref
+  is still enough for `Identifier.parse` to recognise a DOI, because the dependency provides
+  the kind.
+- `CrossrefResolver` declares `priority = 5`, ahead of the generic DOI resolver's `10`:
+  Crossref answers first when both are installed, and a DOI Crossref does not know falls
+  through to `pyrefman-doi`, whose fields are recorded with `doi` as their provenance.
+- Needs `pyrefman` 0.1.0a9, the first release with the resolver `priority` contract, and
+  `pyrefman-doi` 0.1.0a1 for the kind.
+
 ## pyrefman-arxiv 0.1.0a2 — 2026-12-05
 
 **Fixed** — found by reviewing a release that had shipped

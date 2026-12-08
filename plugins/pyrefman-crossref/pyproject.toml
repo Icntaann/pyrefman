@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyrefman-crossref"
-version = "0.1.0a3"
+version = "0.1.0a4"
 description = "Crossref resolver plugin for pyrefman"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["pyrefman>=0.1.0a3"]
+dependencies = ["pyrefman>=0.1.0a9", "pyrefman-doi>=0.1.0a1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
