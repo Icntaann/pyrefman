@@ -44,9 +44,14 @@ class Importer(Protocol):
     ``priority``
         An integer tie-breaker among equally specific signatures; lower wins. Absent
         means ``0``.
+    ``registry``
+        A writable attribute holding the :class:`Registry <pyrefman.plugins.Registry>`
+        to consult. The manager hands its own registry to the importer before
+        ``load``, so an importer that recognises identifiers scans with exactly the
+        kinds the installation resolves with. Absent means the importer needs none.
 
-    An importer that declares neither keeps working: a unique extension selects it
-    without the file being opened.
+    An importer that declares none of them keeps working: a unique extension selects
+    it without the file being opened.
     """
 
     name: str

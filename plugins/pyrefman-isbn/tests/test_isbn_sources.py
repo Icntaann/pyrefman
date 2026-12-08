@@ -212,4 +212,4 @@ def test_provenance_names_the_source_that_answered(tmp_path: Path) -> None:
 
     assert reference is not None
     assert reference.provenance["title"]["source"] == "isbn-wikipedia"
-    assert reference.identifiers() == [("ISBN", ISBN13), ("ISBN", ISBN10)]
+    assert reference.identifiers() == [("isbn", ISBN13), ("isbn", ISBN10)]

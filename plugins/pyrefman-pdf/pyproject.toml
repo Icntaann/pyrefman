@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyrefman-pdf"
-version = "0.1.0a1"
-description = "PDF importer plugin for pyrefman: XMP and DocInfo, read locally"
+version = "0.1.0a2"
+description = "PDF importer plugin for pyrefman: XMP, DocInfo and first-page text, read locally"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["pyrefman>=0.1.0a7", "pypdf>=7"]
+dependencies = ["pyrefman>=0.1.0a9", "pypdf>=7"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",

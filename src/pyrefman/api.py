@@ -19,7 +19,7 @@ from .adapters import (
 from .core.citation import STYLES
 from .core.citation import render as render_citation
 from .core.conformance import ConformanceReport, Misplaced
-from .core.importing import ImportReport
+from .core.importing import ImportedEntry, ImportReport
 from .core.keys import KeyFn, default_key, ensure_unique, family_name
 from .core.matching import normalise_title
 from .core.merge import MergeReport
@@ -58,6 +58,37 @@ def _file_digest(path: Path) -> str:
     """sha256 of a file, read in chunks so a large PDF never lands in memory."""
     with path.open("rb") as handle:
         return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def _supplied_identifiers(entry: ImportedEntry) -> list[str]:
+    """Every identifier one imported entry carries, spelled with its scheme.
+
+    The scheme prefix makes the value unambiguous even when the installed kind's pattern
+    is narrower than the import format. A DOI or ISBN is a CSL field; anything else the
+    importer put in ``custom.identifiers`` is read under its own scheme. Equal values are
+    asked about once.
+
+    Parameters
+    ----------
+    entry : ImportedEntry
+        What one importer returned.
+
+    Returns
+    -------
+    list of str
+        Values such as ``"doi:10.1234/x"``, in DOI, ISBN, then custom order.
+    """
+    found: list[str] = []
+    for name in ("DOI", "ISBN"):
+        value = entry.fields.get(name)
+        if isinstance(value, str) and value.strip():
+            found.append(f"{name.lower()}:{value.strip()}")
+    custom = entry.custom.get("identifiers")
+    if isinstance(custom, dict):
+        for scheme, value in custom.items():
+            if isinstance(value, str) and value.strip():
+                found.append(f"{scheme}:{value.strip()}")
+    return list(dict.fromkeys(found))
 
 
 def _provided_schemes(kinds: dict[str, Any]) -> str:
@@ -752,8 +783,9 @@ class ReferenceManager:
             signature detection entirely. Defaults to ``None``, which detects the format
             from the file. An unknown name raises and lists the available names.
         enrich : bool, optional
-            Resolve an identifier found in the fields and merge the result. Defaults to what the
-            importer asks for — true for PDF, false otherwise.
+            Resolve every identifier the importer supplied — a DOI, an ISBN and each
+            ``custom.identifiers`` entry — and merge the result. Defaults to the importer's
+            ``enrich_by_default`` — true for PDF, false otherwise.
 
         Returns
         -------
@@ -782,6 +814,13 @@ class ReferenceManager:
                 return report
             importer = selection.importer
             notes = selection.warnings
+
+        # An importer that reads identifiers scans with the same registry the manager
+        # resolves with, so what it finds is exactly what the installation can resolve.
+        if hasattr(importer, "registry"):
+            importer.registry = self.registry
+        if enrich is None:
+            enrich = bool(getattr(importer, "enrich_by_default", False))
 
         entries, warnings = importer.load(source)
         report = ImportReport(source=source, warnings=[*notes, *warnings])
@@ -818,16 +857,16 @@ class ReferenceManager:
             else:
                 report.added.append(reference.id)
 
-            doi = entry.fields.get("DOI")
-            if enrich and isinstance(doi, str) and doi.strip():
-                resolved = self.add(identifier=doi, type=reference.type)
-                resolution = self.last_resolution
-                if resolution is not None and resolution.error is not None:
-                    report.warnings.append(f"{doi}: {resolution.error}")
-                elif resolution is not None:
-                    report.warnings.extend(resolution.notes)
-                if resolved is not None and resolved.id != reference.id:
-                    report.merged.append(resolved.id)
+            if enrich:
+                for identifier in _supplied_identifiers(entry):
+                    resolved = self.add(identifier=identifier, type=reference.type)
+                    resolution = self.last_resolution
+                    if resolution is not None and resolution.error is not None:
+                        report.warnings.append(f"{identifier}: {resolution.error}")
+                    elif resolution is not None:
+                        report.warnings.extend(resolution.notes)
+                    if resolved is not None and resolved.id != reference.id:
+                        report.merged.append(resolved.id)
 
         return report
 

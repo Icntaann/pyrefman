@@ -215,12 +215,12 @@ class Reference:
         for name in ("DOI", "ISBN", "arXiv"):
             value = self.fields.get(name)
             if isinstance(value, str) and value.strip():
-                found.append((name, value.strip().lower()))
+                found.append((name.lower(), value.strip().lower()))
         extra = self.refman_extra.get("identifiers")
         if isinstance(extra, dict):
             for name, value in extra.items():
                 if isinstance(value, str) and value.strip():
-                    found.append((str(name), value.strip().lower()))
+                    found.append((str(name).lower(), value.strip().lower()))
         return found
 
     # --- keys ----------------------------------------------------------------
