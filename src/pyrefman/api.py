@@ -37,7 +37,7 @@ from .core.organize import Move, OrganizeReport
 from .core.patterns import render
 from .core.payload import FieldPayload, reference_from
 from .core.reconcile import ReconcileReport
-from .core.resolution import Identifier, ResolutionReport, classify
+from .core.resolution import Identifier, ResolutionReport
 from .core.selection import choose
 from .plugins import Registry, default_registry
 from .ports import AttachmentLayout, Exporter, Importer, Layout, Organizer, Repository
@@ -96,6 +96,30 @@ def _provided_schemes(kinds: dict[str, Any]) -> str:
     if not kinds:
         return "this installation provides no identifier scheme"
     return f"this installation provides the schemes {', '.join(sorted(kinds))}"
+
+
+def _named_scheme(identifier: str) -> str | None:
+    """The scheme a caller spelled before a colon, when there is one.
+
+    Reading a prefix is not deciding what a value of that scheme looks like — the
+    installed kind does that — so this only lets a refusal say ``invalid isbn``
+    rather than ``unknown`` once the owning kind has turned the value down.
+
+    Parameters
+    ----------
+    identifier : str
+        Whatever the caller typed: prefixed, pasted as a URL, or bare.
+
+    Returns
+    -------
+    str or None
+        The lowercase word before the first colon, or ``None`` when the value
+        carries no prefix.
+    """
+    prefix, separator, _ = identifier.strip().partition(":")
+    if not separator or not prefix or not prefix.replace("-", "").isalnum():
+        return None
+    return prefix.casefold()
 
 
 class ReferenceManager:
@@ -312,21 +336,21 @@ class ReferenceManager:
         if parsed is not None:
             scheme, value = parsed.scheme, parsed.value
         else:
-            scheme, value = classify(identifier)
-            if scheme == "unknown":
+            # No installed kind claims the value. A prefix naming one of them means the
+            # kind refused it, and that refusal is the answer; anything else is a value
+            # this installation cannot recognise at all.
+            named = _named_scheme(identifier)
+            if named is None or named not in kinds:
                 return ResolutionReport(
                     identifier=identifier,
-                    scheme=scheme,
+                    scheme=named or "unknown",
                     error=(f"unknown identifier {identifier!r}: {_provided_schemes(kinds)}"),
                 )
-            if scheme in kinds:
-                # An installed kind owns the scheme: its refusal is the answer, not an
-                # invitation to hand the value to a resolver anyway.
-                return ResolutionReport(
-                    identifier=identifier,
-                    scheme=scheme,
-                    error=f"invalid {scheme} identifier {identifier!r}",
-                )
+            return ResolutionReport(
+                identifier=identifier,
+                scheme=named,
+                error=f"invalid {named} identifier {identifier!r}",
+            )
         error: str | None = None
         notes: list[str] = []
 
