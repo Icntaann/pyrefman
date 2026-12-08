@@ -21,6 +21,14 @@ CrossrefResolver
 .. autoclass:: CrossrefResolver
    :members:
 
+.. currentmodule:: pyrefman_dblp
+
+DblpResolver
+------------
+
+.. autoclass:: DblpResolver
+   :members:
+
 .. currentmodule:: pyrefman_doi
 
 DoiResolver

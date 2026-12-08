@@ -88,6 +88,19 @@ separately, so one entry per package.
 - A plugin's malformed regex is a non-match, never an import failure, and `(?m)` anchors `^`
   at line starts as documented.
 
+## pyrefman-dblp 0.1.0a1 — unreleased
+
+**Added**
+
+- A DBLP identifier kind under the `dblp` scheme: the bare key, the `dblp:` prefix and a
+  `dblp.org/rec/...` URL with or without `.html` or `.xml` all parse to one canonical key,
+  case preserved.
+- A DBLP resolver that reads `https://dblp.org/rec/<key>.xml` with the standard library and
+  maps the record to CSL: title, authors, the book or journal title as `container-title`,
+  the year as `issued`, the publication element as the CSL type, and a DOI mined from
+  `<ee>` with the record URL as fallback. A key dblp does not know is an error naming the
+  identifier, never an exception.
+
 ## pyrefman-bibtex 0.1.0a2 — unreleased
 
 **Added**

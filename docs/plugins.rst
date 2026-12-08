@@ -27,6 +27,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-crossref``
      - resolves a DOI through the Crossref API
      - :class:`pyrefman_crossref.CrossrefResolver`
+   * - ``pyrefman-dblp``
+     - owns the ``dblp`` identifier and resolves a DBLP record key
+     - :class:`pyrefman_dblp.DblpResolver`, :class:`pyrefman_dblp.DblpKind`
    * - ``pyrefman-arxiv``
      - resolves an arXiv id
      - :class:`pyrefman_arxiv.ArxivResolver`
@@ -86,6 +89,7 @@ The notes each package ships with
    plugin-csv
    plugin-doi
    plugin-crossref
+   plugin-dblp
    plugin-arxiv
    plugin-pdf
    plugin-ris
