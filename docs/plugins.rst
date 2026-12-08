@@ -51,6 +51,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-cff``
      - reads and writes Citation File Format files, one entry per file
      - :class:`pyrefman_cff.CffImporter`, :class:`pyrefman_cff.CffExporter`
+   * - ``pyrefman-googlebooks``
+     - resolves an ISBN through the Google Books API
+     - :class:`pyrefman_googlebooks.GoogleBooksResolver`
    * - ``pyrefman-endnote``
      - reads EndNote XML and tagged ``.enw`` text, writes XML
      - :class:`pyrefman_endnote.EndnoteImporter`, :class:`pyrefman_endnote.EndnoteExporter`
@@ -100,6 +103,7 @@ The notes each package ships with
    plugin-hayagriva
    plugin-isbn
    plugin-cff
+   plugin-googlebooks
    plugin-endnote
    plugin-medline
    plugin-pubmed

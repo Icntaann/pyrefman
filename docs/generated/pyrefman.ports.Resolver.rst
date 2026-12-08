@@ -37,6 +37,14 @@ DoiResolver
 .. autoclass:: DoiResolver
    :members:
 
+.. currentmodule:: pyrefman_googlebooks
+
+GoogleBooksResolver
+-------------------
+
+.. autoclass:: GoogleBooksResolver
+   :members:
+
 .. currentmodule:: pyrefman_openlibrary
 
 OpenLibraryResolver

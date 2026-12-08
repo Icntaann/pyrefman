@@ -170,6 +170,25 @@ separately, so one entry per package.
   URL in its `User-Agent`.
 - Needs `pyrefman` 0.1.0a9 and `pyrefman-medline` 0.1.0a1.
 
+## pyrefman-googlebooks 0.1.0a1 — unreleased
+
+**Added**
+
+- A Google Books resolver under the `googlebooks` entry point: `volumes?q=isbn:<isbn>` is
+  asked for the canonical ISBN and the first volume's `volumeInfo` becomes CSL fields —
+  title and subtitle, authors as literal names, publisher, `publishedDate` as `issued`,
+  `pageCount`, the canonical volume URL and `type: book`. Both ISBN spellings are kept: the
+  requested value is canonicalised locally rather than read from the volume's
+  `industryIdentifiers`, whose ten/ thirteen pairing can be wrong.
+- The resolver declares `schemes = ("isbn",)`, `name = "isbn-google"` and `priority = 20`,
+  so it chains behind an ISBN source that declares a lower number and the record's
+  provenance names the source that answered (ADR-0014). It needs `pyrefman` 0.1.0a9 and
+  `pyrefman-isbn` 0.1.0a1 for the kind and the checksum arithmetic.
+- An empty `totalItems`, an HTTP status — `429` is the service's normal answer to a caller
+  without an API key — a timeout and a malformed body are error strings naming Google
+  Books and the ISBN, never exceptions (ADR-0010). The standard-library request sends a
+  `User-Agent` naming the package.
+
 ## pyrefman-csl 0.1.0a2 — unreleased
 
 **Added**
