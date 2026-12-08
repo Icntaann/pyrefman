@@ -46,6 +46,21 @@ claims, and ``choose`` applies the claims without running the plugin.
    pyrefman.core.selection.Selection
    pyrefman.core.selection.choose
 
+Identifiers
+-----------
+
+What a value is depends on the kinds the installation provides. An identifier kind is a
+value — a scheme, the patterns that find it and a validator that returns its canonical
+form — and ``parse`` and ``find_identifiers`` consult only the registered kinds.
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+
+   pyrefman.core.resolution.Identifier
+   pyrefman.core.resolution.IdentifierKind
+   pyrefman.core.resolution.find_identifiers
+
 Head decoding
 -------------
 

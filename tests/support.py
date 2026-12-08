@@ -50,6 +50,30 @@ def manager_with(tmp_path: Path, *importers: object) -> ReferenceManager:
 
 
 @dataclass
+class FakeEntryPoint:
+    """One entry point, answering without an installed distribution.
+
+    Attributes
+    ----------
+    name : str
+        The entry point's name, as the group would list it.
+    factory : callable or None
+        What ``load()`` returns; discovery calls it to get the plugin.
+    error : Exception or None
+        Raised by ``load()`` instead, standing in for a broken package.
+    """
+
+    name: str
+    factory: Callable[[], object] | None = None
+    error: Exception | None = None
+
+    def load(self) -> Callable[[], object] | None:
+        if self.error is not None:
+            raise self.error
+        return self.factory
+
+
+@dataclass
 class StubImporter:
     """An importer that declares a claim and hands back what the test set up.
 

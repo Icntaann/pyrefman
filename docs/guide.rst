@@ -112,6 +112,9 @@ Everything external is a plugin, discovered through entry points:
    * - ``pyrefman.resolvers``
      - turns an identifier into fields
      - ``pyrefman-crossref``, ``pyrefman-arxiv``
+   * - ``pyrefman.identifiers``
+     - says what an identifier of one scheme looks like
+     - the owning packages of ADR-0012, as they register their kinds
    * - ``pyrefman.layouts``
      - decides where files live
      - built in

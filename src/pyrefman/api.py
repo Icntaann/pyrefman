@@ -37,7 +37,7 @@ from .core.organize import Move, OrganizeReport
 from .core.patterns import render
 from .core.payload import FieldPayload, reference_from
 from .core.reconcile import ReconcileReport
-from .core.resolution import ResolutionReport, classify
+from .core.resolution import Identifier, ResolutionReport, classify
 from .core.selection import choose
 from .plugins import Registry, default_registry
 from .ports import AttachmentLayout, Exporter, Importer, Layout, Organizer, Repository
@@ -58,6 +58,13 @@ def _file_digest(path: Path) -> str:
     """sha256 of a file, read in chunks so a large PDF never lands in memory."""
     with path.open("rb") as handle:
         return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def _provided_schemes(kinds: dict[str, Any]) -> str:
+    """Say what the installation recognises, for an error a caller can act on."""
+    if not kinds:
+        return "this installation provides no identifier scheme"
+    return f"this installation provides the schemes {', '.join(sorted(kinds))}"
 
 
 class ReferenceManager:
@@ -269,7 +276,18 @@ class ReferenceManager:
 
     def _resolve(self, identifier: str) -> ResolutionReport:
         """Ask a resolver for the fields of an identifier, first match wins."""
-        scheme, value = classify(identifier)
+        kinds = self.registry.of("identifiers")
+        parsed = Identifier.parse(identifier, registry=self.registry)
+        if parsed is not None:
+            scheme, value = parsed.scheme, parsed.value
+        else:
+            scheme, value = classify(identifier)
+            if scheme == "unknown":
+                return ResolutionReport(
+                    identifier=identifier,
+                    scheme=scheme,
+                    error=(f"unknown identifier {identifier!r}: {_provided_schemes(kinds)}"),
+                )
         error: str | None = None
         notes: list[str] = []
 
@@ -280,7 +298,10 @@ class ReferenceManager:
 
         candidates = [r for r in self.registry.of("resolvers").values() if scheme in r.schemes]
         if not candidates:
-            return failed(f"no resolver claims the scheme {scheme!r}")
+            reason = f"no resolver claims the scheme {scheme!r}"
+            if scheme not in kinds:
+                reason += f"; {_provided_schemes(kinds)}"
+            return failed(reason)
 
         for resolver in candidates:
             try:
