@@ -210,3 +210,6 @@ implementations are read together.
    * - :class:`pyrefman_tei.TeiExporter`
      - ``pyrefman-tei``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``tei`` (writes TEI P5)
+   * - :class:`pyrefman_zotero_rdf.ZoteroRdfImporter`
+     - ``pyrefman-zotero-rdf``
+     - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.rdf`` and ``.xml``
