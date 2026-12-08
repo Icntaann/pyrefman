@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pypdf
+from pdf_support import doi_kind
 from pypdf.generic import DecodedStreamObject, NameObject
 from pyrefman_pdf import PdfImporter
 
@@ -51,6 +52,7 @@ def manager_for(tmp_path: Path, resolvers: list | None = None) -> ReferenceManag
     registry = Registry()
     registry.register("importers", PdfImporter())
     registry.register("importers", StubImporter())
+    registry.register("identifiers", doi_kind())
     for resolver in resolvers or []:
         registry.register("resolvers", resolver)
     return ReferenceManager(tmp_path / "library", registry=registry)

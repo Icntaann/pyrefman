@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from support import stub_kind
 
 from pyrefman import ReferenceManager
 from pyrefman.adapters import RECORD_NAME
@@ -31,6 +32,7 @@ class FakeResolver:
 
 def manager_with(tmp_path: Path, fields: dict[str, Any]) -> ReferenceManager:
     registry = Registry()
+    registry.register("identifiers", stub_kind("arxiv"))
     registry.register("resolvers", FakeResolver(fields=fields))
     return ReferenceManager(tmp_path / "library", registry=registry)
 
@@ -148,6 +150,7 @@ def test_a_resolver_returning_something_that_is_not_fields_is_reported(tmp_path:
             return "not fields", None  # type: ignore[return-value]
 
     registry = Registry()
+    registry.register("identifiers", stub_kind("arxiv"))
     registry.register("resolvers", Broken())
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 

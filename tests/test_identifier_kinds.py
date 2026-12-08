@@ -12,7 +12,7 @@ from pyrefman import ReferenceManager
 from pyrefman.core.resolution import Identifier, IdentifierKind, find_identifiers
 from pyrefman.plugins import Registry
 
-#: A DOI as the core fallback knows it, with the prefix left for the validator.
+#: A DOI as ``pyrefman-doi`` knows it, with the prefix left for the validator.
 DOI_PATTERN = re.compile(r"(?:doi:)?10\.\d{4,9}/\S+", re.IGNORECASE)
 
 #: A new-style arXiv id.
@@ -187,19 +187,6 @@ def test_a_resolver_receives_the_canonical_form_of_a_registered_kind(
     assert reference is not None
     assert resolver.seen == ["A-7"]
     assert reference.title == "Work A-7"
-
-
-def test_the_built_in_doi_fallback_survives_another_kind(tmp_path: Path) -> None:
-    registry = Registry()
-    registry.register("identifiers", arxiv_kind())
-    resolver = RecordingResolver("doi", ("doi",))
-    registry.register("resolvers", resolver)
-    manager = ReferenceManager(tmp_path / "library", registry=registry)
-
-    reference = manager.add(identifier="10.1234/Widgets")
-
-    assert reference is not None
-    assert resolver.seen == ["10.1234/Widgets"]
 
 
 def test_a_value_a_registered_kind_refuses_never_reaches_a_resolver(tmp_path: Path) -> None:

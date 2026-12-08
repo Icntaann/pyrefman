@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import arxiv
-from pyrefman_arxiv import ArxivResolver, to_csl
+from pyrefman_arxiv import ArxivResolver, arxiv_kind, to_csl
 
 from pyrefman import ReferenceManager
 from pyrefman.plugins import Registry
@@ -109,6 +109,7 @@ def test_an_unexpected_error_is_a_reason_not_an_exception() -> None:
 
 def test_the_plugin_creates_a_reference_through_the_api(tmp_path: Path) -> None:
     registry = Registry()
+    registry.register("identifiers", arxiv_kind())
     registry.register("resolvers", ArxivResolver(fetch=fake_fetch()))
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 
@@ -122,6 +123,7 @@ def test_the_plugin_creates_a_reference_through_the_api(tmp_path: Path) -> None:
 
 def test_two_preprints_from_arxiv_fold_into_one(tmp_path: Path) -> None:
     registry = Registry()
+    registry.register("identifiers", arxiv_kind())
     registry.register("resolvers", ArxivResolver(fetch=fake_fetch()))
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 
@@ -134,6 +136,7 @@ def test_two_preprints_from_arxiv_fold_into_one(tmp_path: Path) -> None:
 
 def test_a_failed_lookup_creates_nothing(tmp_path: Path) -> None:
     registry = Registry()
+    registry.register("identifiers", arxiv_kind())
     registry.register("resolvers", ArxivResolver(fetch=fake_fetch(error=StopIteration())))
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 

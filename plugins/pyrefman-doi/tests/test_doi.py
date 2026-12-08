@@ -302,6 +302,7 @@ def test_the_default_fetch_asks_for_csl_json_and_refuses_a_html_answer(
 
 def test_a_datacite_doi_becomes_a_reference_without_crossref(tmp_path: Path) -> None:
     registry = Registry()
+    registry.register("identifiers", DoiKind())
     registry.register("resolvers", DoiResolver(fetch=fake_fetch()))
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 
@@ -319,6 +320,7 @@ def test_a_datacite_doi_becomes_a_reference_without_crossref(tmp_path: Path) -> 
 def test_a_doi_that_resolves_nowhere_creates_nothing(tmp_path: Path) -> None:
     failure = urllib.error.HTTPError("url", 404, "Not Found", {}, None)  # type: ignore[arg-type]
     registry = Registry()
+    registry.register("identifiers", DoiKind())
     registry.register("resolvers", DoiResolver(fetch=fake_fetch(error=failure)))
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 
