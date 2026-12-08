@@ -6,9 +6,12 @@ tree under ``plugins/`` and its own README. Each is documented on the port page 
 to, so the contract and its implementations are read in one place: :doc:`api`.
 
 Every group a plugin can claim maps to a port, and no group is declared without one
-(ADR-0015). A missing half is reported at startup through
-:attr:`ReferenceManager.plugin_warnings <pyrefman.ReferenceManager.plugin_warnings>`: a
-resolver whose scheme no installed kind owns, or a kind no installed resolver claims.
+(ADR-0015). A missing half is reported at startup: constructing a
+:class:`ReferenceManager <pyrefman.ReferenceManager>` raises one ``UserWarning`` per problem
+and
+:attr:`ReferenceManager.plugin_warnings <pyrefman.ReferenceManager.plugin_warnings>` lists
+the same sentences — a resolver whose scheme no installed kind owns, or a kind no installed
+resolver claims.
 
 .. list-table::
    :header-rows: 1

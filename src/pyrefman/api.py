@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -82,6 +83,12 @@ class ReferenceManager:
         What the last fold into an existing record decided.
     last_resolution : ResolutionReport or None
         What the last identifier lookup produced, including its error.
+
+    Notes
+    -----
+    An installation that cannot work is reported when the library is opened: constructing
+    a manager raises one ``UserWarning`` per distinct problem, and
+    :attr:`plugin_warnings` lists the same sentences for a caller who asks.
     """
 
     def __init__(
@@ -108,6 +115,10 @@ class ReferenceManager:
             ),
         )
         self._context.rebuild_lookups()
+        # An installation that cannot work should say so when it is opened, not only to a
+        # caller who thinks to ask. Each distinct problem is one warning.
+        for problem in dict.fromkeys(self._context.registry.problems()):
+            warnings.warn(problem, UserWarning, stacklevel=2)
         self._attachments = Attachments(self._context)
         self._organizing = Organizing(self._context)
         self._records = Records(self._context)
@@ -312,7 +323,8 @@ class ReferenceManager:
             One message per plugin that raised while being discovered, per resolver
             whose scheme no installed kind owns and per kind no resolver claims. A
             broken or incomplete installation must not stop the library from opening,
-            so it is reported here instead.
+            so each of these was also raised as a ``UserWarning`` when this manager was
+            constructed, and is listed here for a caller who wants to inspect it.
         """
         return self.registry.problems()
 
@@ -337,7 +349,7 @@ class ReferenceManager:
         key : str, optional
             Citation key. Derived from author and year when omitted.
         source : str, optional
-            Where the values came from, recorded in their provenance. Default ``"manual"``.
+            Where the values came from. Default ``"manual"``.
         identifier : str, optional
             A DOI, ISBN or arXiv id, resolved through the resolver stage.
 
@@ -506,9 +518,6 @@ class ReferenceManager:
         ConformanceReport
             ``misplaced`` for files at the wrong path or under the wrong name, ``unknown``
             for files inside a record's directory that the library never wrote.
-
-        Nothing is moved here; ``organize()`` is what repairs. A layout built on the
-        identity cannot fail this check, which is why the default one does.
         """
         return self._organizing.check()
 
@@ -580,6 +589,11 @@ class ReferenceManager:
         -------
         str
             The rendered citation.
+
+        Raises
+        ------
+        KeyError
+            If no reference carries ``key``.
         """
         return self._citing.cite(key, style)
 

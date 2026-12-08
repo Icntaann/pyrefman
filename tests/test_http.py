@@ -16,7 +16,7 @@ from typing import Any, Self
 
 import pytest
 
-from pyrefman.core.http import JSON_TYPES, USER_AGENT, Fetched, fetch, fetch_json, fetch_xml
+from pyrefman.core.http import JSON_TYPES, USER_AGENT, Fetched, fetch, fetch_json
 
 URL = "https://example.test/record"
 CSL_JSON = "application/vnd.citationstyles.csl+json"
@@ -92,7 +92,7 @@ def test_a_successful_fetch_returns_the_body_status_and_media_type(
     )
 
 
-def test_the_request_carries_the_user_agent_and_the_callers_accept_header(
+def test_the_request_goes_to_the_url_with_the_user_agent_and_the_callers_accept_header(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls = install(monkeypatch, FakeResponse(b"{}"))
@@ -100,9 +100,18 @@ def test_the_request_carries_the_user_agent_and_the_callers_accept_header(
     fetch(URL, accept=CSL_JSON, timeout=2.5, media_types=(CSL_JSON,))
 
     request = calls[0]["request"]
-    assert request.full_url == URL
-    assert request.get_header("User-agent") == USER_AGENT
-    assert request.get_header("Accept") == CSL_JSON
+    assert (request.full_url, request.get_header("User-agent"), request.get_header("Accept")) == (
+        URL,
+        USER_AGENT,
+        CSL_JSON,
+    )
+
+
+def test_the_callers_timeout_reaches_urlopen(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = install(monkeypatch, FakeResponse(b"{}"))
+
+    fetch(URL, accept=CSL_JSON, timeout=2.5, media_types=(CSL_JSON,))
+
     assert calls[0]["timeout"] == 2.5
 
 
@@ -145,7 +154,7 @@ def test_the_body_of_a_failing_status_stays_with_the_answer(
     assert answer.body == b"<eFetchResult><ERROR>Invalid uid</ERROR></eFetchResult>"
 
 
-def test_a_non_success_status_returned_instead_of_raised_becomes_an_error_string(
+def test_a_non_success_status_urlopen_returns_instead_of_raising_becomes_an_error_string(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     install(
@@ -207,6 +216,15 @@ def test_an_unreachable_host_becomes_an_error_string(monkeypatch: pytest.MonkeyP
     assert (answer.kind, answer.error) == ("network", "Name or service not known")
 
 
+def test_a_malformed_url_becomes_an_error_string(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = install(monkeypatch, FakeResponse(b"{}"))
+
+    answer = fetch("not a url", accept="application/json", timeout=5.0, media_types=JSON_TYPES)
+
+    assert (answer.kind, answer.error) == ("network", "invalid URL: unknown url type: 'not a url'")
+    assert calls == []
+
+
 def test_an_empty_media_types_tuple_accepts_any_media_type(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -239,7 +257,6 @@ def test_fetch_json_reports_a_body_that_is_not_json(monkeypatch: pytest.MonkeyPa
     answer, document = fetch_json(URL, timeout=5.0)
 
     assert (answer.kind, document) == ("decode", {})
-    assert answer.error is not None
     assert answer.error.startswith("not valid JSON: ")
 
 
@@ -266,23 +283,3 @@ def test_fetch_json_carries_a_status_failure_without_parsing(
     answer, document = fetch_json(URL, timeout=5.0)
 
     assert (answer.status, answer.kind, document) == (404, "status", {})
-
-
-def test_fetch_xml_returns_the_body_as_text(monkeypatch: pytest.MonkeyPatch) -> None:
-    install(
-        monkeypatch, FakeResponse(b'<?xml version="1.0"?><dblp></dblp>', content_type="text/xml")
-    )
-
-    answer, text = fetch_xml(URL, timeout=5.0)
-
-    assert (answer.error, text) == (None, '<?xml version="1.0"?><dblp></dblp>')
-
-
-def test_fetch_xml_reports_a_body_that_is_not_utf8(monkeypatch: pytest.MonkeyPatch) -> None:
-    install(monkeypatch, FakeResponse(b"<\xff\xfe>", content_type="application/xml"))
-
-    answer, text = fetch_xml(URL, timeout=5.0)
-
-    assert (answer.kind, text) == ("decode", "")
-    assert answer.error is not None
-    assert answer.error.startswith("not valid UTF-8: ")
