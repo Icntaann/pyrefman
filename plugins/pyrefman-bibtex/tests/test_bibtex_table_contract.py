@@ -74,3 +74,8 @@ def test_the_field_table_is_the_agreed_mapping() -> None:
         ("publisher-place", "location", ["address", "location"]),
         ("container-title", "booktitle", ["journal", "journaltitle", "booktitle"]),
     ]
+
+
+def test_no_spelling_serves_two_csl_fields() -> None:
+    spellings = [spelling for spec in FIELD_SPECS for spelling in (spec.reads or (spec.biblatex,))]
+    assert len(spellings) == len(set(spellings))

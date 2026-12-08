@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-import csv
 from pathlib import Path
 
-from pyrefman_csv import CsvExporter
-
-from pyrefman import ReferenceManager
-from pyrefman.plugins import Registry
+from csv_support import manager_at, read_rows
 
 COLUMNS = [
     "citation-key",
@@ -25,17 +21,6 @@ COLUMNS = [
     "URL",
     "id",
 ]
-
-
-def manager_at(root: Path) -> ReferenceManager:
-    registry = Registry()
-    registry.register("exporters", CsvExporter())
-    return ReferenceManager(root, registry=registry)
-
-
-def read_rows(path: Path) -> list[list[str]]:
-    with path.open(encoding="utf-8", newline="") as handle:
-        return list(csv.reader(handle))
 
 
 def test_the_header_is_written_once_with_the_agreed_columns(tmp_path: Path) -> None:

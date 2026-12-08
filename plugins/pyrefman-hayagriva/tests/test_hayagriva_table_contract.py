@@ -101,3 +101,8 @@ def test_the_export_field_table_is_the_agreed_mapping() -> None:
         ["volume", "volume"],
         ["issue", "issue"],
     ]
+
+
+def test_no_hayagriva_name_serves_two_csl_fields() -> None:
+    names = [*_FIELDS, *_SERIALS]
+    assert len(names) == len(set(names))

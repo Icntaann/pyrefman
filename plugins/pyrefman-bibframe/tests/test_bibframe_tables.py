@@ -97,4 +97,7 @@ def test_every_identifier_is_written_as_its_element(tmp_path: Path, csl: str, el
     written = manager.export_to(tmp_path / "out.rdf", fmt="bibframe")
 
     root = ET.fromstring(written.read_text(encoding="utf-8"))
-    assert root.find(f".//{{{BF}}}{element}") is not None
+    identifier = root.find(f".//{{{BF}}}{element}")
+    assert identifier is not None
+    value = identifier.find(f"{{{RDF}}}value")
+    assert value is not None and value.text == "value"

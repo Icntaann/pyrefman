@@ -45,3 +45,9 @@ def test_the_date_fields_are_the_agreed_order() -> None:
         "published",
         "created",
     ]
+
+
+def test_the_field_lists_are_disjoint() -> None:
+    assert not (set(PLAIN_FIELDS) & set(LIST_FIELDS))
+    assert not (set(PLAIN_FIELDS) & set(DATE_FIELDS))
+    assert not (set(LIST_FIELDS) & set(DATE_FIELDS))

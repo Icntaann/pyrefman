@@ -25,3 +25,7 @@ def test_the_columns_are_the_agreed_list() -> None:
         "URL",
         "id",
     ]
+
+
+def test_the_columns_are_unique() -> None:
+    assert len(COLUMNS) == len(set(COLUMNS))

@@ -7,17 +7,21 @@ manual; the structural cases keep the two directions of one table in step with e
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import bibtexparser
 import pytest
 from pyrefman_bibtex.mapping import (
     BIBTEX_TO_CSL,
     CSL_TO_BIBTEX,
-    CSL_TO_BIBTEX_FIELD,
     FIELD_SPECS,
     TYPE_SPECS,
     FieldSpec,
     csl_type,
     to_csl,
 )
+
+from pyrefman import ReferenceManager
 
 #: A sample of the manual's entry types, written out so the table cannot drift silently.
 KNOWN_TYPES = {
@@ -59,8 +63,15 @@ def test_an_unknown_type_falls_back_and_says_so() -> None:
 
 
 @pytest.mark.parametrize("csl,spelling", sorted(CSL_TO_BIBTEX.items()))
-def test_every_exported_type_reads_back_as_the_type_it_was(csl: str, spelling: str) -> None:
-    assert csl_type(spelling)[0] == BIBTEX_TO_CSL[spelling]
+def test_every_exported_type_is_written_as_its_spelling(
+    tmp_path: Path, csl: str, spelling: str
+) -> None:
+    manager = ReferenceManager(tmp_path / "library")
+    manager.add({"title": "A Work"}, type=csl, key="work")
+    written = manager.export_to(tmp_path / "out.bib")
+
+    (entry,) = bibtexparser.parse_file(str(written)).entries
+    assert entry.entry_type == spelling
 
 
 @pytest.mark.parametrize("spec", FIELD_SPECS, ids=lambda spec: spec.csl)
@@ -71,8 +82,29 @@ def test_every_field_reads_every_spelling_it_declares(spec: FieldSpec) -> None:
 
 
 @pytest.mark.parametrize("spec", FIELD_SPECS, ids=lambda spec: spec.csl)
-def test_the_declared_spelling_is_the_one_the_exporter_writes(spec: FieldSpec) -> None:
-    assert CSL_TO_BIBTEX_FIELD[spec.csl] == spec.biblatex
+def test_every_field_is_written_under_the_spelling_it_declares(
+    tmp_path: Path, spec: FieldSpec
+) -> None:
+    manager = ReferenceManager(tmp_path / "library")
+    manager.add({"title": "A Work", spec.csl: "value"}, type="book", key="work")
+    written = manager.export_to(tmp_path / "out.bib")
+
+    (entry,) = bibtexparser.parse_file(str(written)).entries
+    fields = {field.key: str(field.value) for field in entry.fields}
+    assert fields[spec.biblatex] == "value"
+
+
+@pytest.mark.parametrize("spec", FIELD_SPECS, ids=lambda spec: spec.csl)
+def test_every_written_field_reads_back_where_it_came_from(tmp_path: Path, spec: FieldSpec) -> None:
+    manager = ReferenceManager(tmp_path / "library")
+    manager.add({"title": "A Work", spec.csl: "value"}, type="book", key="work")
+    written = manager.export_to(tmp_path / "out.bib")
+
+    reader = ReferenceManager(tmp_path / "reader")
+    reader.import_from(written)
+    (reference,) = reader.repository.all()
+    assert reference.title == "A Work"
+    assert reference.fields[spec.csl] == "value"
 
 
 @pytest.mark.parametrize(

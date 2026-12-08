@@ -44,3 +44,8 @@ def test_the_field_table_is_the_agreed_mapping() -> None:
 
 def test_the_page_tags_are_the_agreed_pair() -> None:
     assert list(PAGE_TAGS) == ["SP", "EP"]
+
+
+def test_no_tag_serves_two_csl_fields() -> None:
+    tags = [tag for tags in FIELD_TAGS.values() for tag in tags]
+    assert len(tags) == len(set(tags))

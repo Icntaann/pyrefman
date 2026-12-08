@@ -128,7 +128,21 @@ def test_every_role_is_written_under_its_creator_list_property(
     written = manager.export_to(tmp_path / "out.rdf", fmt="zotero-rdf")
 
     root = ET.fromstring(written.read_text(encoding="utf-8"))
-    assert root.find(f".//{property_name}") is not None
+    creator_list = root.find(f".//{property_name}")
+    assert creator_list is not None
+    item = creator_list.find(".//{http://www.w3.org/1999/02/22-rdf-syntax-ns#}li")
+    assert item is not None
+    about = item.get("{http://www.w3.org/1999/02/22-rdf-syntax-ns#}resource")
+    person = root.find(
+        f".//foaf:Person[@rdf:about='{about}']",
+        {
+            "foaf": "http://xmlns.com/foaf/0.1/",
+            "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+        },
+    )
+    assert person is not None
+    surname = person.find("{http://xmlns.com/foaf/0.1/}surname")
+    assert surname is not None and surname.text == "Smith"
 
 
 @pytest.mark.parametrize(

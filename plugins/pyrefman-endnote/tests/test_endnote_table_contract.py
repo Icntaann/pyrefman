@@ -153,3 +153,7 @@ def test_the_export_type_table_is_the_agreed_mapping() -> None:
         "thesis": ("Thesis", "32"),
         "webpage": ("Web Page", "12"),
     }
+
+
+def test_no_tag_serves_two_csl_fields() -> None:
+    assert len(_SINGLE_FIELDS) == len(set(_SINGLE_FIELDS.values()))
