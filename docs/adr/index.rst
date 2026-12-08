@@ -22,4 +22,7 @@ rejected alternative.
    0013-the-wikipedia-isbn-source-asks-wikidata
    0014-isbn-sources-are-plugins-of-their-own
    0015-a-plugin-group-needs-a-contract
+   0016-a-live-library-is-a-source
+   0017-collections-are-a-model-field
+   0018-a-file-record-carries-a-file
 

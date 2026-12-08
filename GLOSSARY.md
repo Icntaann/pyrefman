@@ -130,10 +130,29 @@ The rule for one Scheme, provided by a plugin: what counts as that identifier, h
 validated and what its canonical form is. Exactly one plugin owns a kind. A value whose
 Scheme has no installed owner is not an Identifier, however much it looks like one.
 
+## Service
+
+The external service a Resolver asks: Crossref, Open Library, Google Books, Wikipedia,
+`doi.org`, DBLP, PubMed or arXiv. One Resolver may know several Services; Provenance
+records the one that answered. A Service is queried over the network; a Source is read.
+
 ## Source
 
-The external service a Resolver asks: Crossref, Open Library, Google Books, Wikipedia or
-`doi.org`. One Resolver may know several Sources; Provenance records the one that answered.
+A library outside pyrefman from which records are imported, such as a Zotero library. A
+Source is read once into a Library; it is not a Service and it is not an Importer, because
+it brings records and their files rather than one document.
+
+## Collection
+
+A named place a Reference is filed in, such as `Konferenzen/2024`. A Reference may belong to
+several Collections; a Collection is independent of the Layout and of the directory tree, so
+filing never moves a record.
+
+## File record
+
+A Reference whose content is a file and whose bibliography is empty, such as a PDF that
+Zotero held without a parent item. It has the CSL type `document`, takes its title from the
+file name and carries the file as its Attachment.
 
 ## Identifier
 
