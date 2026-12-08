@@ -15,7 +15,7 @@ import urllib.request
 from collections.abc import Callable
 from typing import Any
 
-from .kind import _canonical_isbn, _isbn10_from_13
+from .numbers import _canonical_isbn, _isbn10_from_13
 
 #: A contact address in the User-Agent is what Open Library asks for; nothing is cached
 #: because the caller decides how often a value is worth asking for (ADR-0011).
