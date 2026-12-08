@@ -92,7 +92,7 @@ class Records:
                 incoming.provenance[name]["scheme"] = scheme
         return self.accept(incoming, requested_key=key)
 
-    def accept(self, incoming: Reference, *, requested_key: str | None) -> Reference | None:
+    def accept(self, incoming: Reference, *, requested_key: str | None) -> Reference:
         """Fold a prepared reference into the library: duplicate check, key, write.
 
         Parameters

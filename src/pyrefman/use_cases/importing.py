@@ -152,9 +152,6 @@ class Importing:
                 reference = self._records.accept(
                     reference_from(payload, key="", type=entry.type), requested_key=None
                 )
-            if reference is None:
-                report.warnings.append(f"{entry.key}: nothing could be created")
-                continue
             if self._context.last_merge is not None:
                 report.merged.append(reference.id)
             else:
