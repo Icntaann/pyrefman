@@ -15,8 +15,9 @@ publisher that prints the same DOI in every page footer has still named one iden
 Several *different* identifiers mean the file does not say which work it is; nothing is
 adopted, and the report names every candidate. A found identifier lands in the record as a
 DOI or, for an arXiv id, under ``custom.identifiers.arxiv``. The import step that resolves
-identifiers asks about the DOI and the arXiv id the importer supplied, and nothing else: an
-ISBN would make every import call a book service unasked.
+identifiers asks about every identifier the importer supplied — the DOI, the arXiv id and the
+ISBN alike — because the importer is what found it; it resolves nothing the record merely
+carried in from elsewhere.
 
 *Considered options.* JabRef samples five percent of the pages at each end and lets the
 earliest DOI match win; its page sampling deliberately reaches the last pages, where the
@@ -33,4 +34,6 @@ visible: a file whose DOI sits on page 4 is reported as "no identifier in the te
 than silently skipped. The references heading is the one heuristic in the rule and is
 language-dependent; when it is absent the page bound alone decides, and the rule prefers
 silence to a guess. Searching further pages, or accepting several candidates, is a new
-decision, not a configuration knob.
+decision, not a configuration knob. Because enrichment now asks about an ISBN as well, an
+import whose metadata carries one calls the book source; the text scan itself still looks
+only for a DOI or an arXiv id.
