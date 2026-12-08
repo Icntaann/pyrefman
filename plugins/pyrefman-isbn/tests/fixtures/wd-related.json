@@ -1,0 +1,52 @@
+{
+  "entities": {
+    "Q1141518": {
+      "type": "item",
+      "id": "Q1141518",
+      "labels": {},
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Introduction to Algorithms",
+          "badges": []
+        }
+      }
+    },
+    "Q2524992": {
+      "type": "item",
+      "id": "Q2524992",
+      "labels": {
+        "en": {"language": "en", "value": "Thomas H. Cormen"}
+      }
+    },
+    "Q93028": {
+      "type": "item",
+      "id": "Q93028",
+      "labels": {
+        "en": {"language": "en", "value": "Charles E. Leiserson"}
+      }
+    },
+    "Q578036": {
+      "type": "item",
+      "id": "Q578036",
+      "labels": {
+        "en": {"language": "en", "value": "Ron Rivest"}
+      }
+    },
+    "Q73820": {
+      "type": "item",
+      "id": "Q73820",
+      "labels": {
+        "en": {"language": "en", "value": "The MIT Press"}
+      }
+    },
+    "Q2024396": {
+      "type": "item",
+      "id": "Q2024396",
+      "labels": {
+        "en": {"language": "en", "value": "Clifford Stein"}
+      }
+    }
+  },
+  "success": 1
+}

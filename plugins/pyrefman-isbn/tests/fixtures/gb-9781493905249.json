@@ -1,0 +1,30 @@
+{
+  "kind": "books#volumes",
+  "totalItems": 1,
+  "items": [
+    {
+      "kind": "books#volume",
+      "id": "fnG8BAAAQBAJ",
+      "etag": "5Fjzzj0PvTA",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/fnG8BAAAQBAJ",
+      "volumeInfo": {
+        "title": "Ecoregions",
+        "subtitle": "The Ecosystem Geography of the Oceans and Continents",
+        "authors": ["Robert G. Bailey"],
+        "publisher": "Springer Science & Business Media",
+        "publishedDate": "2014-04-03",
+        "industryIdentifiers": [
+          {"type": "ISBN_13", "identifier": "9781493905249"},
+          {"type": "ISBN_10", "identifier": "1493905244"}
+        ],
+        "pageCount": 180,
+        "printType": "BOOK",
+        "categories": ["Science"],
+        "language": "en",
+        "previewLink": "http://books.google.se/books?id=fnG8BAAAQBAJ&printsec=frontcover&dq=isbn:1493905244&hl=&cd=1&source=gbs_api",
+        "infoLink": "https://play.google.com/store/books/details?id=fnG8BAAAQBAJ&source=gbs_api",
+        "canonicalVolumeLink": "https://play.google.com/store/books/details?id=fnG8BAAAQBAJ"
+      }
+    }
+  ]
+}

@@ -200,3 +200,25 @@ def test_the_built_in_doi_fallback_survives_another_kind(tmp_path: Path) -> None
 
     assert reference is not None
     assert resolver.seen == ["10.1234/Widgets"]
+
+
+def test_a_value_a_registered_kind_refuses_never_reaches_a_resolver(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register(
+        "identifiers",
+        IdentifierKind(
+            scheme="doi",
+            patterns=(re.compile(r"doi:\S+", re.IGNORECASE),),
+            validate=lambda candidate: None,
+        ),
+    )
+    resolver = RecordingResolver("doi", ("doi",))
+    registry.register("resolvers", resolver)
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    reference = manager.add(identifier="doi:10.1234/Widgets")
+
+    assert reference is None
+    assert resolver.seen == []
+    assert manager.last_resolution is not None
+    assert "invalid doi" in (manager.last_resolution.error or "")
