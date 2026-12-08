@@ -21,4 +21,5 @@ rejected alternative.
    0012-an-identifier-kind-is-a-plugin
    0013-the-wikipedia-isbn-source-asks-wikidata
    0014-isbn-sources-are-plugins-of-their-own
+   0015-a-plugin-group-needs-a-contract
 

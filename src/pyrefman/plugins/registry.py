@@ -6,15 +6,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-#: Entry-point groups a plugin can claim, one per contract (ADR-0003).
+#: Entry-point groups a plugin can claim, one per port (ADR-0003, ADR-0015).
 GROUPS = {
     "importers": "pyrefman.importers",
     "exporters": "pyrefman.exporters",
     "resolvers": "pyrefman.resolvers",
-    "enrichers": "pyrefman.enrichers",
     "layouts": "pyrefman.layouts",
     "repositories": "pyrefman.repositories",
-    "renderers": "pyrefman.renderers",
     "identifiers": "pyrefman.identifiers",
 }
 
@@ -130,16 +128,39 @@ class Registry:
         """
         return self.plugins["identifiers"]
 
-    @property
-    def renderers(self) -> dict[str, Any]:
-        """The renderers, keyed by the name each answers to.
+    # --- startup health -------------------------------------------------------
+    def problems(self) -> list[str]:
+        """Everything about this registry that will not work as installed.
+
+        A resolver whose schemes no installed kind owns can never be reached: nothing
+        recognises the value it would look up. A kind no resolver claims recognises
+        values that cannot be looked up. Both are reported here, alongside the load
+        failures already in :attr:`warnings`.
 
         Returns
         -------
-        dict
-            The live mapping for the ``renderers`` kind.
+        list of str
+            One message per load failure, per resolver scheme without a kind, and per
+            kind without a resolver. Computed fresh on each call, so reading it twice
+            reports each problem once.
         """
-        return self.plugins["renderers"]
+        problems = list(self.warnings)
+        kinds = self.plugins["identifiers"]
+        resolvers = self.plugins["resolvers"]
+        for name, resolver in resolvers.items():
+            for scheme in dict.fromkeys(resolver.schemes):
+                if scheme not in kinds:
+                    problems.append(
+                        f"{GROUPS['resolvers']}:{name} claims scheme {scheme!r} "
+                        "with no installed identifier kind"
+                    )
+        for scheme in kinds:
+            if not any(scheme in resolver.schemes for resolver in resolvers.values()):
+                problems.append(
+                    f"{GROUPS['identifiers']}:{scheme} has no installed resolver; "
+                    "values of that scheme cannot be looked up"
+                )
+        return problems
 
     # --- discovery ------------------------------------------------------------
     def discover(self, loader: Callable[[str], Any] | None = None) -> Registry:
