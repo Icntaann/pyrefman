@@ -48,6 +48,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-marc``
      - reads MARCXML from library catalogues
      - :class:`pyrefman_marc.MarcImporter`
+   * - ``pyrefman-bibframe``
+     - reads BIBFRAME 2.0 RDF/XML, one record per Work
+     - :class:`pyrefman_bibframe.BibframeImporter`
    * - ``pyrefman-mods``
      - reads and writes MODS records from repository exports
      - :class:`pyrefman_mods.ModsImporter`, :class:`pyrefman_mods.ModsExporter`
@@ -77,6 +80,7 @@ The notes each package ships with
    plugin-endnote
    plugin-medline
    plugin-marc
+   plugin-bibframe
    plugin-mods
    plugin-tagged
    plugin-tei

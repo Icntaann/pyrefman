@@ -68,6 +68,7 @@ IMPLEMENTATIONS = {
         "pyrefman_crossref.CrossrefResolver",
     ],
     "pyrefman.ports.Importer": [
+        "pyrefman_bibframe.BibframeImporter",
         "pyrefman_bibtex.BibTeXImporter",
         "pyrefman_cff.CffImporter",
         "pyrefman_csl.CslJsonImporter",
