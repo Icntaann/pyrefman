@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -10,20 +9,19 @@ from .adapters import DefaultLayout, DirectoryRepository
 from .core.citation import STYLES
 from .core.citation import render as render_citation
 from .core.conformance import ConformanceReport
-from .core.importing import ImportedEntry, ImportReport
+from .core.importing import ImportReport
 from .core.keys import KeyFn, default_key, family_name
 from .core.merge import MergeReport
 from .core.model import Attachment, Reference
 from .core.organize import OrganizeReport
 from .core.patterns import render
-from .core.payload import reference_from
 from .core.reconcile import ReconcileReport
-from .core.resolution import Identifier, ResolutionReport
-from .core.selection import choose
+from .core.resolution import ResolutionReport
 from .plugins import Registry, default_registry
 from .ports import Exporter, Importer, Layout, Repository
-from .use_cases.attachments import Attachments, _file_digest
+from .use_cases.attachments import Attachments
 from .use_cases.context import LibraryContext
+from .use_cases.importing import Importing
 from .use_cases.organizing import Organizing
 from .use_cases.records import Records
 
@@ -37,48 +35,6 @@ def _as_key_fn(spec: KeyFn | str) -> KeyFn:
         return render(spec, family=family_name(reference), year=reference.year)
 
     return from_template
-
-
-def _supplied_identifiers(entry: ImportedEntry, registry: Registry) -> list[str]:
-    """Every identifier one imported entry carries, spelled as a kind accepts it.
-
-    A value is handed over as the importer wrote it when an installed kind parses it
-    that way, and with its scheme prefix otherwise. The raw spelling keeps a DOI stored
-    as a URL a DOI; the prefix is what a scheme whose canonical form is not itself an
-    accepted spelling needs, such as a bare dblp key. A DOI or ISBN is a CSL field;
-    anything else the importer put in ``custom.identifiers`` is read under its own
-    scheme. Equal values are asked about once.
-
-    Parameters
-    ----------
-    entry : ImportedEntry
-        What one importer returned.
-    registry : Registry
-        The kinds the installation resolves with, so the spelling is one they accept.
-
-    Returns
-    -------
-    list of str
-        Values such as ``"10.1234/x"`` or ``"dblp:conf/nips/X"``, in DOI, ISBN, then
-        custom order.
-    """
-    found: list[str] = []
-
-    def spelling(scheme: str, value: str) -> str:
-        return (
-            value if Identifier.parse(value, registry=registry) is not None else f"{scheme}:{value}"
-        )
-
-    for name in ("DOI", "ISBN"):
-        value = entry.fields.get(name)
-        if isinstance(value, str) and value.strip():
-            found.append(spelling(name.lower(), value.strip()))
-    custom = entry.custom.get("identifiers")
-    if isinstance(custom, dict):
-        for scheme, value in custom.items():
-            if isinstance(value, str) and value.strip():
-                found.append(spelling(scheme, value.strip()))
-    return list(dict.fromkeys(found))
 
 
 class ReferenceManager:
@@ -154,6 +110,7 @@ class ReferenceManager:
         self._attachments = Attachments(self._context)
         self._organizing = Organizing(self._context)
         self._records = Records(self._context)
+        self._importing = Importing(self._context, self._records)
 
     @property
     def layout(self) -> Layout:
@@ -577,92 +534,7 @@ class ReferenceManager:
             is empty under a contested suffix appears in ``skipped`` with the reason in
             ``warnings``; no importer is called for it.
         """
-        source = Path(path)
-        notes: tuple[str, ...] = ()
-        if fmt is not None:
-            importer = next(
-                (candidate for candidate in self.importers if candidate.name == fmt),
-                None,
-            )
-            if importer is None:
-                known = ", ".join(sorted(candidate.name for candidate in self.importers))
-                raise ValueError(
-                    f"no importer named {fmt!r}: known importers are {known or 'none installed'}"
-                )
-        else:
-            selection = choose(self.importers, source)
-            if selection.importer is None:
-                report = ImportReport(source=source, warnings=list(selection.warnings))
-                report.skipped.append(str(source))
-                return report
-            importer = selection.importer
-            notes = selection.warnings
-
-        # An importer that reads identifiers scans with the same registry the manager
-        # resolves with, so what it finds is exactly what the installation can resolve.
-        if hasattr(importer, "registry"):
-            importer.registry = self.registry
-        if enrich is None:
-            enrich = bool(getattr(importer, "enrich_by_default", False))
-
-        entries, warnings = importer.load(source)
-        report = ImportReport(source=source, warnings=[*notes, *warnings])
-
-        if not entries:
-            report.skipped.append(str(source))
-            return report
-
-        attached = self._attached_reference(source)
-        if attached is not None:
-            report.merged.append(attached.id)
-            report.warnings.append(f"{source.name} is already attached to {attached.citation_key}")
-            return report
-
-        for entry in entries:
-            report.warnings.extend(entry.warnings)
-            payload = entry if entry.source else replace(entry, source=importer.name)
-            try:
-                reference = self._records.accept(
-                    reference_from(payload, key=entry.key, type=entry.type),
-                    requested_key=entry.key,
-                )
-            except ValueError as error:
-                # A key that cannot be a directory name costs the key, not the entry.
-                report.warnings.append(f"{entry.key}: {error}; key generated instead")
-                reference = self._records.accept(
-                    reference_from(payload, key="", type=entry.type), requested_key=None
-                )
-            if reference is None:
-                report.warnings.append(f"{entry.key}: nothing could be created")
-                continue
-            if self.last_merge is not None:
-                report.merged.append(reference.id)
-            else:
-                report.added.append(reference.id)
-
-            if enrich:
-                for identifier in _supplied_identifiers(entry, self.registry):
-                    resolved = self._records.add(identifier=identifier, type=reference.type)
-                    resolution = self.last_resolution
-                    if resolution is not None and resolution.error is not None:
-                        report.warnings.append(f"{identifier}: {resolution.error}")
-                    elif resolution is not None:
-                        report.warnings.extend(resolution.notes)
-                    if resolved is not None and resolved.id != reference.id:
-                        report.merged.append(resolved.id)
-
-        return report
-
-    def _attached_reference(self, path: Path) -> Reference | None:
-        """The reference whose attachment already holds these bytes, if any."""
-        try:
-            digest = _file_digest(path)
-        except OSError:
-            return None
-        for reference in self.repository.all():
-            if any(attachment.sha256 == digest for attachment in reference.attachments):
-                return reference
-        return None
+        return self._importing.import_from(path, fmt=fmt, enrich=enrich)
 
     def export_to(self, path: str | Path, fmt: str = "bibtex") -> Path:
         """
