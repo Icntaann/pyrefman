@@ -37,6 +37,14 @@ DoiResolver
 .. autoclass:: DoiResolver
    :members:
 
+.. currentmodule:: pyrefman_isbn
+
+IsbnResolver
+------------
+
+.. autoclass:: IsbnResolver
+   :members:
+
 .. currentmodule:: pyrefman_pubmed
 
 PubmedResolver

@@ -69,12 +69,14 @@ IMPLEMENTATIONS = {
         "pyrefman_crossref.CrossrefResolver",
         "pyrefman_dblp.DblpResolver",
         "pyrefman_doi.DoiResolver",
+        "pyrefman_isbn.IsbnResolver",
         "pyrefman_pubmed.PubmedResolver",
     ],
     "pyrefman.core.resolution.IdentifierKind": [
         "pyrefman_arxiv.arxiv_kind",
         "pyrefman_dblp.DblpKind",
         "pyrefman_doi.DoiKind",
+        "pyrefman_isbn.isbn_kind",
         "pyrefman_pubmed.PubmedKind",
     ],
     "pyrefman.ports.Importer": [
