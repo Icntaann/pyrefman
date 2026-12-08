@@ -7,7 +7,6 @@ from typing import Any
 
 from .adapters import DefaultLayout, DirectoryRepository
 from .core.citation import STYLES
-from .core.citation import render as render_citation
 from .core.conformance import ConformanceReport
 from .core.importing import ImportReport
 from .core.keys import KeyFn, default_key, family_name
@@ -20,6 +19,7 @@ from .core.resolution import ResolutionReport
 from .plugins import Registry, default_registry
 from .ports import Importer, Layout, Repository
 from .use_cases.attachments import Attachments
+from .use_cases.citing import Citing
 from .use_cases.context import LibraryContext
 from .use_cases.exporting import Exporting
 from .use_cases.importing import Importing
@@ -113,6 +113,7 @@ class ReferenceManager:
         self._records = Records(self._context)
         self._importing = Importing(self._context, self._records)
         self._exporting = Exporting(self._context)
+        self._citing = Citing(self._context)
 
     @property
     def layout(self) -> Layout:
@@ -578,13 +579,7 @@ class ReferenceManager:
         str
             The rendered citation.
         """
-        reference = self.repository.find_by_key(key)
-        if reference is None:
-            raise KeyError(key)
-
-        ordered = sorted(self.repository.all(), key=lambda item: item.citation_key)
-        position = ordered.index(reference) + 1
-        return render_citation(reference, style, position)
+        return self._citing.cite(key, style)
 
     #: Citation styles the core renders without a CSL processor.
     available_styles = STYLES
