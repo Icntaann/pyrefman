@@ -122,7 +122,9 @@ def _document(url: str, timeout: float) -> Any:
     The default fetch is turned back into that shape here so ``resolve`` keeps one wording
     path, and the helper's ``kind`` decides which sentence it produces.
     """
-    answer, document = fetch_json(url, accept="application/json", timeout=timeout)
+    answer, document = fetch_json(
+        url, accept="application/json", timeout=timeout, user_agent=USER_AGENT
+    )
     if answer.kind in ("status", "redirect"):
         raise _Answered(answer.status)
     if answer.kind == "network":

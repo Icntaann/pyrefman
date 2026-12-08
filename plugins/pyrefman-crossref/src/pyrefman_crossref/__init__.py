@@ -212,7 +212,9 @@ def _document(url: str, timeout: float) -> dict[str, Any]:
     A 404 keeps its own refusal; every other failure is raised in the shape an injected
     ``fetch`` would use, with the helper's ``kind`` choosing the sentence.
     """
-    answer, document = fetch_json(url, accept="application/json", timeout=timeout)
+    answer, document = fetch_json(
+        url, accept="application/json", timeout=timeout, user_agent=USER_AGENT
+    )
     if answer.kind in ("status", "redirect"):
         if answer.status == 404:
             raise LookupError(f"Crossref does not know the DOI in {url}")

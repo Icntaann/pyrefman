@@ -384,7 +384,11 @@ def _document(url: str, timeout: float) -> dict[str, Any]:
     path, and the helper's ``kind`` decides which sentence it produces.
     """
     answer, document = fetch_json(
-        url, accept=CSL_MEDIA_TYPE, timeout=timeout, media_types=(CSL_MEDIA_TYPE,)
+        url,
+        accept=CSL_MEDIA_TYPE,
+        timeout=timeout,
+        media_types=(CSL_MEDIA_TYPE,),
+        user_agent=USER_AGENT,
     )
     if answer.kind in ("status", "redirect"):
         raise _Answered(answer.status)

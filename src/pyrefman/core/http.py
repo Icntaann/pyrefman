@@ -68,6 +68,7 @@ def fetch(
     accept: str,
     timeout: float,
     media_types: tuple[str, ...],
+    user_agent: str = USER_AGENT,
 ) -> Fetched:
     """Request one URL and report what came back.
 
@@ -83,6 +84,9 @@ def fetch(
     media_types : tuple[str, ...]
         The media types the caller can handle. A ``"*+suffix"`` entry matches every media
         type with that suffix; an empty tuple accepts anything.
+    user_agent : str
+        The value of the ``User-Agent`` header, defaulting to :data:`USER_AGENT`. A resolver
+        names its own package so a source can tell the callers apart.
 
     Returns
     -------
@@ -90,7 +94,7 @@ def fetch(
         The body, the status and the media type, plus an error sentence and the failure kind
         when the request produced no usable answer. Nothing the network does raises.
     """
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
+    request = urllib.request.Request(url, headers={"User-Agent": user_agent, "Accept": accept})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             body = response.read()
@@ -117,6 +121,7 @@ def fetch_json(
     accept: str = "application/json",
     timeout: float,
     media_types: tuple[str, ...] = JSON_TYPES,
+    user_agent: str = USER_AGENT,
 ) -> tuple[Fetched, dict[str, Any]]:
     """Request a URL and read the JSON object out of the answer.
 
@@ -132,6 +137,8 @@ def fetch_json(
     media_types : tuple[str, ...]
         The media types the caller can parse. :data:`JSON_TYPES`, the default, accepts JSON
         and every ``+json`` type.
+    user_agent : str
+        The value of the ``User-Agent`` header, passed to :func:`fetch`.
 
     Returns
     -------
@@ -141,7 +148,9 @@ def fetch_json(
     document : dict[str, Any]
         The JSON object, or an empty mapping when ``answer.error`` is set.
     """
-    answer = fetch(url, accept=accept, timeout=timeout, media_types=media_types)
+    answer = fetch(
+        url, accept=accept, timeout=timeout, media_types=media_types, user_agent=user_agent
+    )
     if answer.error is not None:
         return answer, {}
     try:
@@ -159,6 +168,7 @@ def fetch_xml(
     accept: str = "application/xml",
     timeout: float,
     media_types: tuple[str, ...] = XML_TYPES,
+    user_agent: str = USER_AGENT,
 ) -> tuple[Fetched, str]:
     """Request a URL and read the XML answer as text.
 
@@ -177,6 +187,8 @@ def fetch_xml(
         How many seconds to wait for the response.
     media_types : tuple[str, ...]
         The media types the caller can parse. :data:`XML_TYPES` is the default.
+    user_agent : str
+        The value of the ``User-Agent`` header, passed to :func:`fetch`.
 
     Returns
     -------
@@ -186,7 +198,9 @@ def fetch_xml(
     text : str
         The decoded body, or ``""`` when ``answer.error`` is set.
     """
-    answer = fetch(url, accept=accept, timeout=timeout, media_types=media_types)
+    answer = fetch(
+        url, accept=accept, timeout=timeout, media_types=media_types, user_agent=user_agent
+    )
     if answer.error is not None:
         return answer, ""
     try:

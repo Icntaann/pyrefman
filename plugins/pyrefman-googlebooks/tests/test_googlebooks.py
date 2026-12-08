@@ -14,7 +14,6 @@ from pyrefman_googlebooks import GoogleBooksResolver
 from pyrefman_isbn import isbn_kind
 
 from pyrefman import ReferenceManager
-from pyrefman.core.http import USER_AGENT
 from pyrefman.plugins import Registry
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -193,7 +192,7 @@ def test_the_default_fetch_names_this_package_in_the_user_agent(
     assert fields is not None
     assert fields["title"].startswith("Ecoregions")
     assert captured["accept"] == "application/json"
-    assert captured["user-agent"] == USER_AGENT, "every resolver carries the shared one"
+    assert (captured["user-agent"] or "").startswith("pyrefman-googlebooks/")
 
 
 # --- through the library ----------------------------------------------------

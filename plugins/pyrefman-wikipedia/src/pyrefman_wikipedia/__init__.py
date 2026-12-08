@@ -352,7 +352,9 @@ def _document(url: str, timeout: float) -> Any:
     path, and the helper's ``kind`` decides which sentence it produces. A lookup spans
     several requests, and the first refusal ends it.
     """
-    answer, document = fetch_json(url, accept="application/json", timeout=timeout)
+    answer, document = fetch_json(
+        url, accept="application/json", timeout=timeout, user_agent=USER_AGENT
+    )
     if answer.kind in ("status", "redirect"):
         raise _Answered(answer.status)
     if answer.kind == "network":

@@ -12,7 +12,6 @@ import pytest
 from pyrefman_doi import DoiResolver, doi_kind, to_csl
 
 from pyrefman import ReferenceManager
-from pyrefman.core.http import USER_AGENT
 from pyrefman.core.resolution import Identifier, find_identifiers
 from pyrefman.plugins import Registry
 
@@ -302,7 +301,8 @@ def test_the_default_fetch_asks_for_csl_json_and_refuses_a_html_answer(
     _, error = DoiResolver().resolve("10.1038/nphys1170")
 
     assert captured["accept"] == "application/vnd.citationstyles.csl+json"
-    assert captured["user-agent"] == USER_AGENT, "every resolver carries the shared one"
+    assert (captured["user-agent"] or "").startswith("pyrefman-doi/")
+    assert "https://github.com/Icntaann/pyrefman" in (captured["user-agent"] or "")
     assert error == "doi.org sent an unusable answer: doi.org answered text/html, not CSL JSON"
 
 
