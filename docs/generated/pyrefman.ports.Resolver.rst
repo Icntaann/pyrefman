@@ -20,3 +20,11 @@ CrossrefResolver
 
 .. autoclass:: CrossrefResolver
    :members:
+
+.. currentmodule:: pyrefman_isbn
+
+IsbnResolver
+------------
+
+.. autoclass:: IsbnResolver
+   :members:

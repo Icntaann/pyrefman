@@ -166,6 +166,13 @@ implementations are read together.
    * - :class:`pyrefman_arxiv.ArxivResolver`
      - ``pyrefman-arxiv``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``arxiv``
+   * - :class:`pyrefman_isbn.IsbnResolver`
+     - ``pyrefman-isbn``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``isbn`` (Open Library,
+       Google Books or Wikipedia, chosen in the constructor)
+   * - :func:`pyrefman_isbn.isbn_kind`
+     - ``pyrefman-isbn``
+     - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``isbn``
    * - :class:`pyrefman_pdf.PdfImporter`
      - ``pyrefman-pdf``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.pdf``
