@@ -24,8 +24,8 @@ discovered first — that is installation order, not a default.
 *Consequences.* Selecting another source is a code-level choice, not a setting; pyrefman has
 no configuration file and this is not the decision that introduces one. Adding a fourth source
 is a row in the package and a constructor value, not a new plugin. A bare ISBN pasted without
-a prefix must classify as ``isbn``, so the scheme table gains that shape; today only
-``isbn:`` does, which would leave the resolver unreachable from the façade. The resolver sends a
+a prefix must be recognised as ``isbn``, or the resolver would be unreachable from the façade;
+since ADR-0012 that spelling belongs to the kind ``pyrefman-isbn`` owns. The resolver sends a
 ``User-Agent`` with a contact address and does not cache: Open Library asks for identification
 and for answers to be reused, so a caller who resolves the same ISBN repeatedly should do the
 caching.

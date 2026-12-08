@@ -141,8 +141,8 @@ An identifier kind is a value, not an implementation: the scheme it owns, the pa
 find it in text and the validator that returns its canonical form. ``Identifier.parse`` and
 ``find_identifiers`` consult only the installed kinds, the registry refuses a second owner of
 a scheme with a warning (ADR-0012), and an error for an unrecognised value names the schemes
-the installation provides. The core keeps its built-in DOI and arXiv shapes until the owning
-packages register their kinds.
+the installation provides. The core holds no pattern of its own: a scheme is recognised only
+where the package that owns its kind is installed.
 
 **Record format.** One file ``refman.csl.yaml`` per reference, a CSL-JSON object serialised as
 YAML. Required fields ``id`` (UUID) and ``type`` (CSL type). ``citation-key`` carries the BibTeX

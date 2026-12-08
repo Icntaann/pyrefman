@@ -26,7 +26,8 @@ Add a work
    print(reference.citation_key)  # smith2020 — derived, unique, an alias
    print(reference.id)  # the identity, which never changes
 
-An identifier is enough when the resolver stage knows it:
+An identifier is enough when an installed kind recognises it and a resolver claims its scheme
+(the DOI value below needs `pyrefman-doi` and `pyrefman-crossref`):
 
 .. code:: python
 
