@@ -39,6 +39,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-ris``
      - reads and writes RIS exports from library catalogues
      - :class:`pyrefman_ris.RisImporter`, :class:`pyrefman_ris.RisExporter`
+   * - ``pyrefman-openlibrary``
+     - resolves an ISBN through Open Library, the first of the ISBN sources
+     - :class:`pyrefman_openlibrary.OpenLibraryResolver`
    * - ``pyrefman-hayagriva``
      - reads and writes Hayagriva bibliographies for Typst
      - :class:`pyrefman_hayagriva.HayagrivaImporter`, :class:`pyrefman_hayagriva.HayagrivaExporter`
@@ -93,6 +96,7 @@ The notes each package ships with
    plugin-arxiv
    plugin-pdf
    plugin-ris
+   plugin-openlibrary
    plugin-hayagriva
    plugin-isbn
    plugin-cff

@@ -37,6 +37,14 @@ DoiResolver
 .. autoclass:: DoiResolver
    :members:
 
+.. currentmodule:: pyrefman_openlibrary
+
+OpenLibraryResolver
+-------------------
+
+.. autoclass:: OpenLibraryResolver
+   :members:
+
 .. currentmodule:: pyrefman_pubmed
 
 PubmedResolver

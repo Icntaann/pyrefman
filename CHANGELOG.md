@@ -113,6 +113,19 @@ separately, so one entry per package.
   `<ee>` with the record URL as fallback. A key dblp does not know is an error naming the
   identifier, never an exception.
 
+## pyrefman-openlibrary 0.1.0a1 — unreleased
+
+**Added**
+
+- An Open Library resolver under the `openlibrary` entry point, the first of the ISBN
+  sources: it asks the `jscmd=data` URL with the standard library and maps title, authors
+  as literal names, publisher, place, date, pages, the record URL and both ISBN spellings
+  to CSL. It declares `priority = 10`, so a second source installed beside it is asked
+  only after Open Library has no record.
+- The package depends on `pyrefman-isbn` for the kind and the arithmetic and registers no
+  identifier kind of its own (ADR-0014). A missing book, an HTTP status, a timeout and a
+  malformed body are error strings naming Open Library and the ISBN, never exceptions.
+
 ## pyrefman-bibtex 0.1.0a2 — unreleased
 
 **Added**

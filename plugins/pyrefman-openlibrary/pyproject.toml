@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pyrefman-openlibrary"
+version = "0.1.0a1"
+description = "Open Library resolver plugin for pyrefman"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["pyrefman>=0.1.0a9", "pyrefman-isbn>=0.1.0a1"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[project.entry-points."pyrefman.resolvers"]
+openlibrary = "pyrefman_openlibrary:OpenLibraryResolver"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pyrefman_openlibrary"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

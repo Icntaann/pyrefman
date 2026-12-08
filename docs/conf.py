@@ -69,6 +69,7 @@ IMPLEMENTATIONS = {
         "pyrefman_crossref.CrossrefResolver",
         "pyrefman_dblp.DblpResolver",
         "pyrefman_doi.DoiResolver",
+        "pyrefman_openlibrary.OpenLibraryResolver",
         "pyrefman_pubmed.PubmedResolver",
     ],
     "pyrefman.core.resolution.IdentifierKind": [
