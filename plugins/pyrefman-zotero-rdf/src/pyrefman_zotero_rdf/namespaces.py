@@ -13,6 +13,8 @@ RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 ZOTERO = "http://www.zotero.org/namespaces/export#"
 #: The Bibliontology vocabulary Zotero uses for item classes and author lists.
 BIBLIO = "http://purl.org/net/biblio#"
+#: The bibliographic ontology (BIBO) that a Bibliontology RDF export is written in.
+BIBO = "http://purl.org/ontology/bibo/"
 #: Unqualified Dublin Core elements such as ``title``, ``date`` and ``identifier``.
 DC = "http://purl.org/dc/elements/1.1/"
 #: Qualified Dublin Core terms such as ``isPartOf`` and ``URI``.

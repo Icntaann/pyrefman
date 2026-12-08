@@ -154,9 +154,9 @@ NOT_ZOTERO = """\
 <?xml version="1.0" encoding="UTF-8"?>
 <rdf:RDF
  xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
- xmlns:dc="http://purl.org/dc/elements/1.1/">
+ xmlns:ex="http://example.org/ns#">
   <rdf:Description rdf:about="#other">
-    <dc:title>Some other RDF</dc:title>
+    <ex:title>Some other RDF</ex:title>
   </rdf:Description>
 </rdf:RDF>
 """

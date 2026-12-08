@@ -1,13 +1,15 @@
-"""Reading Zotero RDF/XML exports, leaving their attachments where they are.
+"""Reading the RDF vocabularies Zotero can export, leaving attachments where they are.
 
 A Zotero export is one RDF/XML document: every item is a subject typed in Zotero's export
 vocabulary, with its citation data in the Bibliontology, Dublin Core, FOAF and PRISM
-namespaces. The reader maps the citation slice onto CSL and reports attachments by name
-instead of copying a foreign library's files into this one.
+namespaces. The same reader accepts Zotero's plainer exports — unqualified Dublin Core and
+Bibliontology RDF — and chooses the vocabulary from what the document declares. The reader
+maps the citation slice onto CSL and reports attachments by name instead of copying a
+foreign library's files into this one.
 
 The vocabulary-neutral graph parser in :mod:`pyrefman_zotero_rdf.graph` is separate from the
-Zotero mapping in :mod:`pyrefman_zotero_rdf.zotero`, so another RDF vocabulary can share the
-parser without borrowing Zotero's namespaces.
+vocabulary mapping in :mod:`pyrefman_zotero_rdf.vocabularies`, so a reader can be added or
+changed without touching RDF/XML parsing.
 """
 
 from __future__ import annotations
@@ -19,17 +21,26 @@ from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.selection import Signature
 
+from . import bibliontology, dublin_core, zotero
 from .graph import parse_graph
-from .zotero import entries_from_graph, uses_zotero_namespace
+from .vocabularies import entries_from_graph
 
 __all__ = ["ZoteroRdfImporter", "entries_from_text"]
 
-#: A Zotero export binds its own namespace in the root element, whenever the root's
-#: attributes are wrapped. Seeking it from the start of the head keeps detection on the
-#: document's declaration rather than on the shape of one exporter's line breaks.
-_ZOTERO_DECLARATION = (
+#: The vocabularies this reader maps, as a document declares them in the root element.
+_VOCABULARIES = (
+    "http://www.zotero.org/namespaces/export#",
+    "http://purl.org/ontology/bibo/",
+    "http://purl.org/dc/elements/1.1/",
+)
+
+#: An RDF document that binds any of the vocabularies above in its root element. Seeking
+#: the declaration from the start of the head keeps detection on the document's own words
+#: rather than on the shape of one exporter's line breaks.
+_VOCABULARY_DECLARATION = (
     r"(?s)^\s*(?:<\?[^>]*\?>\s*)?<rdf:RDF\b.*"
-    r'xmlns:[A-Za-z_][\w.-]*\s*=\s*"http://www\.zotero\.org/namespaces/export#"'
+    r"(?:http://www\.zotero\.org/namespaces/export#|http://purl\.org/ontology/bibo/|"
+    r"http://purl\.org/dc/elements/1\.1/)"
 )
 
 
@@ -43,8 +54,9 @@ class ZoteroRdfImporter:
     extensions : tuple of str
         ``(".rdf", ".xml")``. Zotero writes RDF/XML under either suffix.
     signatures : tuple of Signature
-        A regex on the document declaration: ``rdf:RDF`` plus Zotero's export namespace,
-        so a file shared with BIBFRAME and other RDF importers is claimed by its content.
+        A regex on the document declaration: ``rdf:RDF`` plus one of Zotero's export
+        vocabulary, unqualified Dublin Core or BIBO, so a file shared with BIBFRAME and
+        other RDF importers is claimed by its content.
     priority : int
         ``0``. The namespace declaration is specific, so no tie-breaker is needed.
 
@@ -57,11 +69,11 @@ class ZoteroRdfImporter:
 
     name = "zotero-rdf"
     extensions: tuple[str, ...] = (".rdf", ".xml")
-    signatures: tuple[Signature, ...] = (Signature(kind="regex", value=_ZOTERO_DECLARATION),)
+    signatures: tuple[Signature, ...] = (Signature(kind="regex", value=_VOCABULARY_DECLARATION),)
     priority = 0
 
     def sniff(self, head: str) -> bool:
-        """Recognise a Zotero export when the declaration's layout escaped the signature.
+        """Recognise a declared RDF vocabulary when the signature's layout missed.
 
         Parameters
         ----------
@@ -71,10 +83,11 @@ class ZoteroRdfImporter:
         Returns
         -------
         bool
-            ``True`` when the head names both RDF and the Zotero export vocabulary.
+            ``True`` when the head names both RDF and one of the vocabularies this
+            reader maps.
         """
         text = head.lstrip("\ufeff \t\r\n")
-        if "http://www.zotero.org/namespaces/export#" not in text:
+        if not any(vocabulary in text for vocabulary in _VOCABULARIES):
             return False
         return "<rdf:RDF" in text or "http://www.w3.org/1999/02/22-rdf-syntax-ns#" in text
 
@@ -115,11 +128,12 @@ def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
     Returns
     -------
     entries : list of ImportedEntry
-        One per item that carries a title, in document order. ``key`` is empty: Zotero RDF
-        writes no citation key, and the manager derives one.
+        One per item that carries a title, in document order. ``key`` is empty: the RDF
+        vocabularies write no citation key, and the manager derives one.
     warnings : list of str
-        What was skipped, guessed or left out, without a file name; a document that is
-        not Zotero RDF is refused here with a message naming the format.
+        What was skipped, guessed or left out, without a file name; a document that
+        declares none of the vocabularies this reader maps is refused here with a message
+        naming the format.
         :meth:`ZoteroRdfImporter.load` prefixes each line with the file it read.
     """
     try:
@@ -128,11 +142,12 @@ def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
         return [], [f"not a Zotero RDF document: not well-formed XML ({error})"]
     if graph is None:
         return [], ["not a Zotero RDF document: the root element is not rdf:RDF"]
-    if not uses_zotero_namespace(graph):
+    if not (
+        zotero.uses_zotero_namespace(graph)
+        or bibliontology.uses_bibliontology(graph)
+        or dublin_core.uses_dublin_core(graph)
+    ):
         return [], [
-            (
-                "not a Zotero RDF document: no http://www.zotero.org/namespaces/export# "
-                "vocabulary found"
-            )
+            ("not a Zotero RDF document: no Zotero, Dublin Core or Bibliontology vocabulary found")
         ]
     return entries_from_graph(graph)

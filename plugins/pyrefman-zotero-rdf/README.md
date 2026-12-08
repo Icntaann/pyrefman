@@ -2,7 +2,9 @@
 
 Reads [Zotero](https://www.zotero.org/) RDF/XML exports for
 [pyrefman](https://github.com/Icntaann/pyrefman): a `pyrefman.importers` entry point named
-`zotero-rdf`. The export is Zotero's own RDF vocabulary, not a generic RDF dump.
+`zotero-rdf`. It reads Zotero's own RDF vocabulary and the two plainer exports Zotero can
+write — unqualified Dublin Core and Bibliontology RDF — choosing the reader from what the
+document declares.
 
 ```sh
 pip install pyrefman pyrefman-zotero-rdf
@@ -48,6 +50,25 @@ becomes `book`, `bookSection` becomes `chapter`, `conferencePaper` becomes
 `paper-conference`, `thesis` becomes `thesis`, `webpage` becomes `webpage`, and so on. An
 item type the table does not know falls back to the item's RDF class, then to `article`.
 
+## Dublin Core and Bibliontology
+
+Zotero can also export the same library as unqualified Dublin Core or as Bibliontology
+RDF. A document declares its vocabulary in the root element, and the reader chooses by
+that declaration, not by the order the plugins were installed:
+
+| Vocabulary | Declared by | Mapping |
+|---|---|---|
+| Unqualified Dublin Core | `xmlns:dc="http://purl.org/dc/elements/1.1/"` | `dc:title`, `dc:creator`, `dc:date`, `dc:identifier` |
+| Bibliontology | `xmlns:bibo="http://purl.org/ontology/bibo/"` | `dcterms:title`, `bibo:authorList`, `dcterms:issued`, `dcterms:isPartOf` |
+
+A Dublin Core creator written as `Family, Given` becomes a CSL name, `dc:date` becomes
+`issued` at the precision it carries, and `DOI …`, `ISSN …`, `ISBN …` and a bare URL in
+`dc:identifier` land in their fields. A Bibliontology item is typed by its BIBO class
+(`bibo:AcademicArticle` is `article-journal`, `bibo:Book` is `book`), its author list is
+read through the FOAF people it references, and an issue is stepped through to the journal
+or book that holds it. A document that mixes vocabularies imports what it can and names
+the properties it could not map, once per record.
+
 ## Attachments stay where they are
 
 An attachment is a subject of the document, not a reference. Zotero writes it as
@@ -66,13 +87,13 @@ and are not turned into fields or attachments.
 ## Detection
 
 The importer claims `.rdf` and `.xml`. `.rdf` is also BIBFRAME's suffix, so selection is by
-declaration: a regex signature looks for the `rdf:RDF` root together with
-`xmlns:z="http://www.zotero.org/namespaces/export#"`, and `sniff` repeats the check for a
+declaration: a regex signature looks for the `rdf:RDF` root together with one of Zotero's
+export namespace, unqualified Dublin Core or BIBO, and `sniff` repeats the check for a
 document whose declaration sits in an unusual layout. A BIBFRAME document is left to the
 BIBFRAME reader whichever plugin was installed first.
 
-A file that is RDF but not Zotero RDF is refused with a report line naming Zotero RDF; it
-is not parsed as an empty library and does not raise.
+A file that is RDF but declares none of these vocabularies is refused with a report line
+naming Zotero RDF; it is not parsed as an empty library and does not raise.
 
 ## Reading from text
 
