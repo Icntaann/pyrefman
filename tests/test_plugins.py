@@ -165,6 +165,26 @@ def test_plugin_failures_reach_the_caller(tmp_path: Path) -> None:
     assert any("broken" in warning for warning in manager.plugin_warnings)
 
 
+class FakeResolver:
+    """A resolver that claims a scheme the core knows nothing about."""
+
+    name = "widgets"
+    schemes: tuple[str, ...] = ("widget",)
+
+    def resolve(self, identifier: str) -> tuple[dict[str, object] | None, str | None]:
+        return None, "not found"
+
+
+def test_a_resolver_without_an_installed_kind_is_reported(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register("resolvers", FakeResolver())
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    assert manager.plugin_warnings == [
+        "pyrefman.resolvers:widgets claims scheme 'widget' with no installed identifier kind"
+    ]
+
+
 def test_an_unknown_plugin_kind_is_refused() -> None:
     with pytest.raises(ValueError, match="unknown plugin kind"):
         Registry().register("wizards", FakeImporter())

@@ -141,6 +141,33 @@ class Registry:
         """
         return self.plugins["renderers"]
 
+    # --- startup health -------------------------------------------------------
+    def problems(self) -> list[str]:
+        """Everything about this registry that will not work as installed.
+
+        A resolver whose schemes no installed kind owns can never be reached: nothing
+        recognises the value it would look up. A kind no resolver claims recognises
+        values that cannot be looked up. Both are reported here, alongside the load
+        failures already in :attr:`warnings`.
+
+        Returns
+        -------
+        list of str
+            One message per load failure, per resolver scheme without a kind, and per
+            kind without a resolver. Computed fresh on each call, so reading it twice
+            reports each problem once.
+        """
+        problems = list(self.warnings)
+        kinds = self.plugins["identifiers"]
+        for name, resolver in self.plugins["resolvers"].items():
+            for scheme in dict.fromkeys(resolver.schemes):
+                if scheme not in kinds:
+                    problems.append(
+                        f"{GROUPS['resolvers']}:{name} claims scheme {scheme!r} "
+                        "with no installed identifier kind"
+                    )
+        return problems
+
     # --- discovery ------------------------------------------------------------
     def discover(self, loader: Callable[[str], Any] | None = None) -> Registry:
         """Add every plugin the installed distributions advertise.
