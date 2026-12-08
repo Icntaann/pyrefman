@@ -279,6 +279,8 @@ def test_the_default_fetch_asks_for_csl_json_and_refuses_a_html_answer(
     class Page:
         headers = Message()
         headers["Content-Type"] = "text/html; charset=utf-8"
+        status = 200
+        reason = "OK"
 
         def __enter__(self) -> Self:
             return self

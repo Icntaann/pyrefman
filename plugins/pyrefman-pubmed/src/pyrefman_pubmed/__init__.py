@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import re
-import urllib.error
 import urllib.parse
-import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from typing import Any
 
 from pyrefman_medline import entries_from_text
+
+from pyrefman.core.http import fetch
 
 __all__ = ["PubmedKind", "PubmedResolver"]
 
@@ -141,9 +141,7 @@ class PubmedResolver:
         url = f"{EFETCH}?db=pubmed&id={urllib.parse.quote(identifier, safe='')}&retmode=xml"
         try:
             status, body = self._fetch(url)
-        except urllib.error.URLError as error:
-            return None, f"PubMed unreachable for PMID {identifier}: {error.reason}"
-        except (TimeoutError, OSError) as error:
+        except OSError as error:
             return None, f"PubMed unreachable for PMID {identifier}: {error}"
 
         if status == 429:
@@ -171,19 +169,24 @@ class PubmedResolver:
 
 
 def _get(url: str, timeout: float) -> FetchResult:
-    """Fetch one URL; an HTTP error is a status and a body, not an exception."""
-    request = urllib.request.Request(
-        url, headers={"User-Agent": USER_AGENT, "Accept": "application/xml"}
+    """Fetch one URL; a status and its body are the answer, not an exception.
+
+    A rate limit and a refused id are answered with a status, so the body is kept for every
+    status. PubMed answers UTF-8; a byte it cannot place is replaced rather than ending the
+    lookup. The content type is not judged, as it was not before the shared helper.
+    """
+    answer = fetch(
+        url,
+        accept="application/xml",
+        timeout=timeout,
+        media_types=(),
+        user_agent=USER_AGENT,
     )
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            return response.status, response.read().decode("utf-8", "replace")
-    except urllib.error.HTTPError as error:
-        try:
-            body = error.read().decode("utf-8", "replace")
-        except OSError:
-            body = ""
-        return error.code, body
+    if answer.kind == "timeout":
+        raise TimeoutError(answer.error or "")
+    if answer.kind == "network":
+        raise OSError(answer.error or "")
+    return answer.status, answer.body.decode("utf-8", "replace")
 
 
 def _parse(body: str) -> tuple[ET.Element | None, str | None]:

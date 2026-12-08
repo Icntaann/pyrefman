@@ -121,7 +121,8 @@ directory wins during a test run and you would test something other than what sh
    * - Layer
      - Content
    * - ``core``
-     - ``Reference``, ``Attachment``, ``merge``, ``keys``, ``types`` — pure domain, no I/O
+     - ``Reference``, ``Attachment``, ``merge``, ``keys``, ``types`` — pure domain; the one
+       HTTP call every resolver shares (``core.http``) is the exception
    * - ``ports``
      - Protocols: ``Repository``, ``Importer``, ``Exporter``, ``Resolver``, ``Layout``
    * - ``adapters``

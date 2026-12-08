@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import re
-import urllib.error
 import urllib.parse
-import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from typing import Any
 
+from pyrefman.core.http import fetch
 from pyrefman.core.resolution import IdentifierKind
 
 #: A dblp key is a stream, a venue and a suffix. It is case-sensitive, so never fold it.
@@ -277,15 +276,19 @@ class DblpResolver:
             document = self._fetch(identifier)
         except LookupError as error:
             return None, str(error)
-        except urllib.error.HTTPError as error:
-            if error.code == 404:
-                return None, f"DBLP has no entry for {identifier!r}"
-            return None, f"dblp answered {error.code} for {identifier}"
-        except urllib.error.URLError as error:
-            return None, f"dblp unreachable: {error.reason}"
         except TimeoutError as error:
             return None, f"dblp timed out: {error}"
         except Exception as error:  # noqa: BLE001 - a plugin must not raise through the caller
+            # An injected ``fetch`` raises the standard-library HTTP errors, while the default
+            # one raises the helpers below; both carry a status as ``code`` or a host reason.
+            code = getattr(error, "code", None)
+            if isinstance(code, int):
+                if code == 404:
+                    return None, f"DBLP has no entry for {identifier!r}"
+                return None, f"dblp answered {code} for {identifier}"
+            reason = getattr(error, "reason", None)
+            if reason is not None:
+                return None, f"dblp unreachable: {reason}"
             return None, f"dblp lookup failed: {error}"
 
         try:
@@ -299,16 +302,46 @@ class DblpResolver:
 
 
 def _get_record(key: str, timeout: float) -> bytes:
-    """The ``<dblp>`` document for one key, as dblp serves it."""
+    """The ``<dblp>`` document for one key, as dblp serves it.
+
+    dblp answers UTF-8, but the document names its own encoding and :func:`to_csl` hands the
+    declared bytes to the parser, so the body is returned as it arrived. The body is judged by
+    the XML parser rather than by its content type, as it was before the shared helper.
+    """
     url = RECORD.format(key=urllib.parse.quote(key, safe="/"))
-    request = urllib.request.Request(
-        url, headers={"User-Agent": USER_AGENT, "Accept": "application/xml"}
+    answer = fetch(
+        url,
+        accept="application/xml",
+        timeout=timeout,
+        media_types=(),
+        user_agent=USER_AGENT,
     )
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            body: bytes = response.read()
-            return body
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            raise LookupError(f"DBLP has no entry for {key!r}") from error
-        raise
+    if answer.kind == "status":
+        if answer.status == 404:
+            raise LookupError(f"DBLP has no entry for {key!r}")
+        raise _Answered(answer.status)
+    if answer.kind == "redirect":
+        raise _Answered(answer.status)
+    if answer.kind == "timeout":
+        raise TimeoutError(answer.error or "")
+    if answer.kind == "network":
+        raise _Unreachable(answer.error or "")
+    if answer.error is not None:
+        raise ValueError(answer.error)
+    return answer.body
+
+
+class _Answered(Exception):
+    """A status dblp answered with, read as ``code`` the way an injected failure is."""
+
+    def __init__(self, code: int) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+class _Unreachable(Exception):
+    """A host dblp could not be reached at, read as ``reason`` the way ``URLError`` is."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason

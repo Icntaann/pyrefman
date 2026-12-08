@@ -79,6 +79,23 @@ which parses the text but does not guess its encoding.
    pyrefman.core.encoding.read_head
    pyrefman.core.encoding.read_text
 
+Network
+-------
+
+A resolver answers by asking a source, and the sources differ only in what they call and in
+how they word a failure. ``fetch`` makes the one request — with the caller's ``Accept``
+header and timeout — and returns the status, the media type and an error sentence instead of
+raising; ``fetch_json`` and ``fetch_xml`` read the two answer shapes a source sends.
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+
+   pyrefman.core.http.Fetched
+   pyrefman.core.http.fetch
+   pyrefman.core.http.fetch_json
+   pyrefman.core.http.fetch_xml
+
 Reports
 -------
 
