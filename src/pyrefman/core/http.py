@@ -94,8 +94,8 @@ def fetch(
         The body, the status and the media type, plus an error sentence and the failure kind
         when the request produced no usable answer. Nothing the network does raises.
     """
-    request = urllib.request.Request(url, headers={"User-Agent": user_agent, "Accept": accept})
     try:
+        request = urllib.request.Request(url, headers={"User-Agent": user_agent, "Accept": accept})
         with urllib.request.urlopen(request, timeout=timeout) as response:
             body = response.read()
             status = response.status

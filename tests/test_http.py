@@ -207,6 +207,15 @@ def test_an_unreachable_host_becomes_an_error_string(monkeypatch: pytest.MonkeyP
     assert (answer.kind, answer.error) == ("network", "Name or service not known")
 
 
+def test_a_malformed_url_becomes_an_error_string(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = install(monkeypatch, FakeResponse(b"{}"))
+
+    answer = fetch("not a url", accept="application/json", timeout=5.0, media_types=JSON_TYPES)
+
+    assert (answer.kind, answer.error) == ("network", "invalid URL: unknown url type: 'not a url'")
+    assert calls == []
+
+
 def test_an_empty_media_types_tuple_accepts_any_media_type(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
