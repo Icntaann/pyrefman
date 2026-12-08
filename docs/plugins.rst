@@ -55,6 +55,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - imports ISI / Web of Science, RefWorks, Refer / BibIX and Ovid tagged text
      - :class:`pyrefman_tagged.IsiImporter`, :class:`pyrefman_tagged.RefworksImporter`,
        :class:`pyrefman_tagged.ReferImporter`, :class:`pyrefman_tagged.OvidImporter`
+   * - ``pyrefman-tei``
+     - writes TEI P5 documents for scholarly editions
+     - :class:`pyrefman_tei.TeiExporter`
    * - ``pyrefman-zotero-rdf``
      - reads Zotero RDF/XML exports, leaving attachment files alone
      - :class:`pyrefman_zotero_rdf.ZoteroRdfImporter`
@@ -79,4 +82,5 @@ The notes each package ships with
    plugin-marc
    plugin-mods
    plugin-tagged
+   plugin-tei
    plugin-zotero-rdf
