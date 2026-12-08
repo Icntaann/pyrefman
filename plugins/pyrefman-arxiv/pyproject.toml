@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyrefman-arxiv"
-version = "0.1.0a2"
+version = "0.1.0a3"
 description = "arXiv resolver plugin for pyrefman"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["pyrefman>=0.1.0a4", "arxiv>=2.1"]
+dependencies = ["pyrefman>=0.1.0a9", "arxiv>=2.1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
@@ -22,6 +22,9 @@ dev = ["pytest>=8"]
 
 [project.entry-points."pyrefman.resolvers"]
 arxiv = "pyrefman_arxiv:ArxivResolver"
+
+[project.entry-points."pyrefman.identifiers"]
+arxiv = "pyrefman_arxiv:arxiv_kind"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyrefman_arxiv"]

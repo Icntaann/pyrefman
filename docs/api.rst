@@ -130,13 +130,14 @@ use it — see :doc:`plugins` for installation and for what each package writes 
 Each plugin is documented on the page of the port it implements —
 :doc:`generated/pyrefman.ports.Resolver` carries the resolvers,
 :doc:`generated/pyrefman.ports.Importer` the importers,
-:doc:`generated/pyrefman.ports.Exporter` the exporter — so the contract and its
-implementations are read together.
+:doc:`generated/pyrefman.ports.Exporter` the exporter and
+:doc:`generated/pyrefman.core.resolution.IdentifierKind` the identifier kinds — so the
+contract and its implementations are read together.
 
 .. list-table::
    :header-rows: 1
 
-   * - Class
+   * - Implementation
      - Package
      - Implements
    * - :class:`pyrefman_bibtex.BibTeXImporter`
@@ -166,6 +167,9 @@ implementations are read together.
    * - :class:`pyrefman_arxiv.ArxivResolver`
      - ``pyrefman-arxiv``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``arxiv``
+   * - :func:`pyrefman_arxiv.arxiv_kind`
+     - ``pyrefman-arxiv``
+     - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``arxiv``
    * - :class:`pyrefman_pdf.PdfImporter`
      - ``pyrefman-pdf``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.pdf``
