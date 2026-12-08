@@ -1,6 +1,11 @@
 ISBN resolution asks one source at a time
 =========================================
 
+.. note::
+
+   Superseded by ADR-0014: ``pyrefman-isbn`` now owns the ``isbn`` kind alone, and each
+   source is a distribution of its own, chained by resolver ``priority``.
+
 An ISBN names a book, but no free service is both complete and stable: Open Library answers
 without a key and returns title, authors, publisher, date, pages and both ISBN spellings;
 Google Books answered a keyless request with ``429 Too Many Requests`` while this was being

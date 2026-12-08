@@ -6,7 +6,7 @@ import re
 
 from pyrefman.core.resolution import IdentifierKind
 
-from .numbers import _canonical_isbn
+from .numbers import canonical_isbn
 
 #: An ISBN with an optional ``ISBN:`` label and optional hyphens or spaces. The
 #: thirteen-digit branch accepts only a 978/979 prefix; the ten-digit branch keeps a
@@ -28,4 +28,4 @@ def isbn_kind() -> IdentifierKind:
         Scheme ``"isbn"``, the patterns that find an ISBN and a validator that returns
         the canonical thirteen-digit form or refuses the candidate.
     """
-    return IdentifierKind(scheme="isbn", patterns=(_ISBN,), validate=_canonical_isbn)
+    return IdentifierKind(scheme="isbn", patterns=(_ISBN,), validate=canonical_isbn)

@@ -69,7 +69,6 @@ IMPLEMENTATIONS = {
         "pyrefman_crossref.CrossrefResolver",
         "pyrefman_dblp.DblpResolver",
         "pyrefman_doi.DoiResolver",
-        "pyrefman_isbn.IsbnResolver",
         "pyrefman_pubmed.PubmedResolver",
     ],
     "pyrefman.core.resolution.IdentifierKind": [

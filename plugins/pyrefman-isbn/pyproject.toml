@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "pyrefman-isbn"
 version = "0.1.0a1"
-description = "ISBN identifier kind and resolver plugin for pyrefman"
+description = "ISBN identifier kind for pyrefman"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -22,9 +22,6 @@ dev = ["pytest>=8"]
 
 [project.entry-points."pyrefman.identifiers"]
 isbn = "pyrefman_isbn:isbn_kind"
-
-[project.entry-points."pyrefman.resolvers"]
-isbn-openl = "pyrefman_isbn:IsbnResolver"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyrefman_isbn"]

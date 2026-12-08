@@ -182,10 +182,6 @@ contract and its implementations are read together.
    * - :func:`pyrefman_dblp.dblp_kind`
      - ``pyrefman-dblp``
      - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``dblp``
-   * - :class:`pyrefman_isbn.IsbnResolver`
-     - ``pyrefman-isbn``
-     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``isbn`` (Open Library,
-       Google Books or Wikipedia, chosen in the constructor)
    * - :func:`pyrefman_isbn.isbn_kind`
      - ``pyrefman-isbn``
      - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``isbn``
