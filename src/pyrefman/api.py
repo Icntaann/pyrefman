@@ -11,27 +11,21 @@ from .core.citation import STYLES
 from .core.citation import render as render_citation
 from .core.conformance import ConformanceReport
 from .core.importing import ImportedEntry, ImportReport
-from .core.keys import KeyFn, default_key, ensure_unique, family_name
-from .core.matching import normalise_title
+from .core.keys import KeyFn, default_key, family_name
 from .core.merge import MergeReport
-from .core.merge import merge as merge_references
-from .core.model import (
-    KEY_PATTERN,
-    Attachment,
-    Reference,
-    validate_key,
-)
+from .core.model import Attachment, Reference
 from .core.organize import OrganizeReport
 from .core.patterns import render
-from .core.payload import FieldPayload, reference_from
+from .core.payload import reference_from
 from .core.reconcile import ReconcileReport
-from .core.resolution import Identifier, ResolutionReport, resolve
+from .core.resolution import Identifier, ResolutionReport
 from .core.selection import choose
 from .plugins import Registry, default_registry
 from .ports import Exporter, Importer, Layout, Repository
 from .use_cases.attachments import Attachments, _file_digest
 from .use_cases.context import LibraryContext
 from .use_cases.organizing import Organizing
+from .use_cases.records import Records
 
 
 def _as_key_fn(spec: KeyFn | str) -> KeyFn:
@@ -159,6 +153,7 @@ class ReferenceManager:
         self._context.rebuild_lookups()
         self._attachments = Attachments(self._context)
         self._organizing = Organizing(self._context)
+        self._records = Records(self._context)
 
     @property
     def layout(self) -> Layout:
@@ -395,122 +390,7 @@ class ReferenceManager:
         >>> manager.add({"title": "On Widgets"}, type="article-journal").citation_key
         'smith2020'
         """
-        self.last_collision = None
-        self.last_merge = None
-        self.last_resolution = None
-
-        payload: FieldPayload
-        scheme: str | None = None
-        if identifier is not None:
-            resolution = self._resolve(identifier)
-            self.last_resolution = resolution
-            if not resolution.ok:
-                return None
-            resolved_type = resolution.fields.get("type")
-            if isinstance(resolved_type, str):
-                type = resolved_type
-            payload = resolution
-            scheme = resolution.scheme
-        else:
-            if fields is None:
-                raise ValueError("add() needs fields or an identifier")
-            payload = FieldPayload(fields=fields, source=source)
-
-        if key:
-            validate_key(key)
-
-        incoming = reference_from(payload, key=key or "", type=type)
-        if scheme is not None:
-            # The scheme outranks the resolver's own name when fields compete.
-            for name in incoming.provenance:
-                incoming.provenance[name]["scheme"] = scheme
-        return self._accept(incoming, requested_key=key)
-
-    def _accept(self, incoming: Reference, *, requested_key: str | None) -> Reference | None:
-        """Fold a prepared reference into the library: duplicate check, key, write.
-
-        Raises
-        ------
-        ValueError
-            If the key cannot become a directory name. The caller decides whether that
-            costs the entry or only the key.
-        """
-        if incoming.citation_key:
-            validate_key(incoming.citation_key)
-        # Each entry starts clean: the import loop reads these to sort the entry's fate.
-        self.last_collision = None
-        self.last_merge = None
-        duplicate = self._duplicate_of(incoming)
-        if duplicate is not None:
-            merged, report = self._fold(duplicate, incoming)
-            self.repository.save(merged)
-            self._context.index(merged)
-            self.last_merge = report
-            return merged
-
-        taken = frozenset(self.repository.keys())
-        requested = requested_key or self.key_fn(incoming, taken)
-        if self.unique_keys:
-            used, collided_with = ensure_unique(requested, taken)
-            if collided_with is not None:
-                self.last_collision = (collided_with, used)
-        else:
-            used = requested
-
-        incoming.citation_key = used
-        self.repository.save(incoming)
-        self._context.index(incoming)
-        return incoming
-
-    def _resolve(self, identifier: str) -> ResolutionReport:
-        """Ask a resolver for the fields of an identifier, best priority first."""
-        return resolve(
-            identifier,
-            kinds=self.registry.of("identifiers"),
-            resolvers=list(self.registry.of("resolvers").values()),
-        )
-
-    def _duplicate_of(self, incoming: Reference) -> Reference | None:
-        for identifier in incoming.identifiers():
-            known = self._context.by_identifier.get(identifier)
-            if known is not None:
-                return self.repository.get(known)
-
-        title = normalise_title(incoming.title)
-        if title:
-            known = self._context.by_title.get(title)
-            if known is not None:
-                return self.repository.get(known)
-        return None
-
-    def _adopt_files(self, merged: Reference, folded: Reference) -> Reference:
-        """Move a folded reference's managed attachments into the survivor's directory."""
-        adopt = getattr(self.repository, "adopt", None)
-        if adopt is None or not folded.attachments:
-            return merged
-
-        known = {attachment.sha256 for attachment in merged.attachments} - {
-            attachment.sha256 for attachment in folded.attachments
-        }
-        attachments = []
-        for attachment in merged.attachments:
-            if attachment.managed and attachment.sha256 not in known:
-                attachment = adopt(merged, attachment)
-            attachments.append(attachment)
-        return replace(merged, attachments=attachments)
-
-    def _fold(self, keep: Reference, other: Reference) -> tuple[Reference, MergeReport]:
-        """Merge and drop aliases another reference already holds."""
-        merged, report = merge_references(keep, other)
-        blocked = self.repository.keys() - set(keep.all_keys()) - set(other.all_keys())
-        kept = [
-            alias for alias in merged.aliases if alias not in blocked and KEY_PATTERN.match(alias)
-        ]
-        dropped = [alias for alias in report.aliases_added if alias not in kept]
-        merged.aliases = kept
-        report.aliases_added = [alias for alias in report.aliases_added if alias in kept]
-        report.aliases_dropped = dropped
-        return merged, report
+        return self._records.add(fields, type=type, key=key, source=source, identifier=identifier)
 
     def find(self, query: str) -> list[Reference]:
         """
@@ -526,7 +406,7 @@ class ReferenceManager:
         list of Reference
             Every reference that matches, most specific match first.
         """
-        return [reference for reference in self.repository.all() if reference.matches(query)]
+        return self._records.find(query)
 
     def rename(self, current_key: str, new_key: str) -> Reference:
         """
@@ -551,20 +431,7 @@ class ReferenceManager:
         ValueError
             If ``new_key`` is taken or malformed.
         """
-        reference = self.repository.find_by_key(current_key)
-        if reference is None:
-            raise KeyError(current_key)
-
-        taken = self.repository.keys() - set(reference.all_keys())
-        if new_key in taken:
-            raise ValueError(f"citation key {new_key!r} is already taken")
-
-        # Record first, index second: a failed write must not leave the index ahead.
-        renamed = reference.with_key(new_key)
-        self.repository.save(renamed)
-        self._context.rebuild_lookups()
-        # save() may have relocated the record and its files; return the stored object.
-        return self.repository.get(renamed.id) or renamed
+        return self._records.rename(current_key, new_key)
 
     def merge(self, keep_key: str, other_key: str) -> MergeReport:
         """
@@ -587,24 +454,7 @@ class ReferenceManager:
         ValueError
             If both keys name the same reference.
         """
-        keep = self.repository.find_by_key(keep_key)
-        other = self.repository.find_by_key(other_key)
-        if keep is None:
-            raise KeyError(keep_key)
-        if other is None:
-            raise KeyError(other_key)
-        if keep.id == other.id:
-            raise ValueError("cannot merge a reference into itself")
-
-        merged, report = self._fold(keep, other)
-        # The survivor must own the folded reference's files before its directory goes.
-        merged = self._adopt_files(merged, other)
-        # Record first, then forget the folded one: a crash leaves a duplicate, not a gap.
-        self.repository.save(merged)
-        self.repository.delete(other)
-        self._context.rebuild_lookups()
-        self.last_merge = report
-        return report
+        return self._records.merge(keep_key, other_key)
 
     def attach(self, key: str, path: str | Path, source: str = "manual") -> Attachment:
         """Copy a file into the library and record it as belonging to a reference.
@@ -772,14 +622,14 @@ class ReferenceManager:
             report.warnings.extend(entry.warnings)
             payload = entry if entry.source else replace(entry, source=importer.name)
             try:
-                reference = self._accept(
+                reference = self._records.accept(
                     reference_from(payload, key=entry.key, type=entry.type),
                     requested_key=entry.key,
                 )
             except ValueError as error:
                 # A key that cannot be a directory name costs the key, not the entry.
                 report.warnings.append(f"{entry.key}: {error}; key generated instead")
-                reference = self._accept(
+                reference = self._records.accept(
                     reference_from(payload, key="", type=entry.type), requested_key=None
                 )
             if reference is None:
@@ -792,7 +642,7 @@ class ReferenceManager:
 
             if enrich:
                 for identifier in _supplied_identifiers(entry, self.registry):
-                    resolved = self.add(identifier=identifier, type=reference.type)
+                    resolved = self._records.add(identifier=identifier, type=reference.type)
                     resolution = self.last_resolution
                     if resolution is not None and resolution.error is not None:
                         report.warnings.append(f"{identifier}: {resolution.error}")
