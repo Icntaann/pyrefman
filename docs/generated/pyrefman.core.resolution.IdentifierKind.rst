@@ -1,4 +1,4 @@
-﻿IdentifierKind
+﻿﻿IdentifierKind
 =======================================
 
 .. currentmodule:: pyrefman.core.resolution
@@ -18,4 +18,12 @@ DoiKind
 -------
 
 .. autoclass:: DoiKind
+   :members:
+
+.. currentmodule:: pyrefman_pubmed
+
+PubmedKind
+----------
+
+.. autoclass:: PubmedKind
    :members:

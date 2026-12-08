@@ -1,4 +1,4 @@
-﻿Resolver
+﻿﻿Resolver
 =======================
 
 .. currentmodule:: pyrefman.ports
@@ -27,4 +27,12 @@ DoiResolver
 -----------
 
 .. autoclass:: DoiResolver
+   :members:
+
+.. currentmodule:: pyrefman_pubmed
+
+PubmedResolver
+--------------
+
+.. autoclass:: PubmedResolver
    :members:

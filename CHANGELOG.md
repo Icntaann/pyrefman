@@ -115,6 +115,23 @@ separately, so one entry per package.
   same way every other importer does. The behaviour is unchanged.
 - Needs `pyrefman` 0.1.0a9, the first release with that reader.
 
+## pyrefman-pubmed 0.1.0a1 — unreleased
+
+**Added**
+
+- The PMID identifier kind under `pyrefman.identifiers`: `pmid:` in any case and the two
+  PubMed URL spellings parse to the digits. A PMID is one to eight digits, and bare digits
+  are never claimed — any number could be a page or a year, and the PDF importer's text
+  scan would send all of them to the resolver (ADR-0012).
+- `PubmedResolver` under `pyrefman.resolvers`, answering scheme `pmid` with PubMed's own
+  `efetch.fcgi` XML. The fields are `pyrefman-medline`'s, so a resolved record agrees with
+  an import of the same response body; the PMID travels in
+  `custom.refman.identifiers.pmid`.
+- An unknown PMID, a refused id, a rate limit, a network failure and a malformed body are
+  report lines, never exceptions (ADR-0010). The request names the package and a contact
+  URL in its `User-Agent`.
+- Needs `pyrefman` 0.1.0a9 and `pyrefman-medline` 0.1.0a1.
+
 ## pyrefman-csl 0.1.0a2 — unreleased
 
 **Added**

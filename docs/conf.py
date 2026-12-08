@@ -68,10 +68,12 @@ IMPLEMENTATIONS = {
         "pyrefman_arxiv.ArxivResolver",
         "pyrefman_crossref.CrossrefResolver",
         "pyrefman_doi.DoiResolver",
+        "pyrefman_pubmed.PubmedResolver",
     ],
     "pyrefman.core.resolution.IdentifierKind": [
         "pyrefman_arxiv.arxiv_kind",
         "pyrefman_doi.DoiKind",
+        "pyrefman_pubmed.PubmedKind",
     ],
     "pyrefman.ports.Importer": [
         "pyrefman_bibframe.BibframeImporter",
