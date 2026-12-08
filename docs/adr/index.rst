@@ -18,4 +18,5 @@ rejected alternative.
    0009-pdf-identifiers-come-from-the-first-pages
    0010-doi-resolution-is-our-own-client
    0011-isbn-resolution-asks-one-source
+   0012-an-identifier-kind-is-a-plugin
 
