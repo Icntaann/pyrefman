@@ -9,6 +9,7 @@ from __future__ import annotations
 import pyrefman.adapters
 import pyrefman.adapters.directory
 import pyrefman.adapters.layout
+import pyrefman.ports
 
 PUBLIC_NAMES = (
     "RECORD_NAME",
@@ -17,6 +18,8 @@ PUBLIC_NAMES = (
     "RESERVED_NAMES",
     "DefaultLayout",
     "DirectoryRepository",
+    "Layout",
+    "AttachmentLayout",
     "free_path",
 )
 
@@ -38,3 +41,8 @@ def test_package_still_exports_the_public_names() -> None:
 def test_record_name_is_the_name_the_layout_writes() -> None:
     assert pyrefman.adapters.layout.RECORD_NAME == "refman.csl.yaml"
     assert pyrefman.adapters.RECORD_NAME == pyrefman.adapters.layout.RECORD_NAME
+
+
+def test_the_ports_the_module_used_to_import_are_still_exported() -> None:
+    assert pyrefman.adapters.Layout is pyrefman.ports.Layout
+    assert pyrefman.adapters.AttachmentLayout is pyrefman.ports.AttachmentLayout

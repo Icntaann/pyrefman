@@ -6,6 +6,7 @@ The package keeps the public names in one place; the code lives in ``layout``,
 
 from __future__ import annotations
 
+from ..ports import AttachmentLayout, Layout
 from .directory import (
     INDEX_NAME,
     JOURNAL_NAME,
@@ -22,7 +23,9 @@ __all__ = [
     "RACY_SECONDS",
     "RECORD_NAME",
     "RESERVED_NAMES",
+    "AttachmentLayout",
     "DefaultLayout",
     "DirectoryRepository",
+    "Layout",
     "free_path",
 ]
