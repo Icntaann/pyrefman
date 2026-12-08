@@ -119,9 +119,16 @@ fails.
 
 ## Scheme
 
-The kind of Identifier a Resolver claims: `doi`, `arxiv` or `isbn`. It is read from what the
-caller typed — a prefix, a URL or the bare value — and it is the only thing that selects a
-Resolver.
+The name under which an Identifier kind and its Resolvers are known: `doi`, `arxiv`, `isbn`,
+`pmid`, `dblp`. It is read from what the caller typed — a prefix, a URL or the bare value —
+using the shape the kind's owner provides, and it selects both the kind that recognises a
+value and the Resolver that can look it up.
+
+## Identifier kind
+
+The rule for one Scheme, provided by a plugin: what counts as that identifier, how it is
+validated and what its canonical form is. Exactly one plugin owns a kind. A value whose
+Scheme has no installed owner is not an Identifier, however much it looks like one.
 
 ## Source
 
@@ -131,5 +138,6 @@ The external service a Resolver asks: Crossref, Open Library, Google Books, Wiki
 ## Identifier
 
 A value that names a work in a registry outside the Library — a DOI, an ISBN, an arXiv id —
-as opposed to the Citation key, which is ours. Identifiers survive a Merge, and a Reference
-may carry several.
+as opposed to the Citation key, which is ours. An Identifier has a Scheme and a canonical
+form, survives a Merge, and a Reference may carry several; the Library recognises only those
+whose Scheme an installed plugin owns.
