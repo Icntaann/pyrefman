@@ -76,30 +76,25 @@ def validate(candidate: str) -> str | None:
     return key
 
 
-class DblpKind(IdentifierKind):
-    """The identifier kind for a dblp record key.
+def dblp_kind() -> IdentifierKind:
+    """The identifier kind for a dblp record key, owned by this package.
 
-    Attributes
-    ----------
-    scheme : str
-        ``"dblp"``, the only scheme this package owns.
-    patterns : tuple of re.Pattern
-        The ``dblp:`` prefix and the ``dblp.org/rec/`` URL, each with an optional
-        ``www.`` and an optional ``.html`` or ``.xml`` suffix.
-    validate : callable
-        ``validate``, which returns the bare key or refuses the candidate.
+    Returns
+    -------
+    IdentifierKind
+        Scheme ``"dblp"`` and the ``dblp:`` prefix and ``dblp.org/rec/`` URL patterns,
+        each with an optional ``www.`` and an optional ``.html`` or ``.xml`` suffix.
+        The validator returns the bare key or refuses the candidate.
 
     Notes
     -----
-    The scheme is ``"dblp"`` and the canonical value is the bare key, such as
-    ``conf/nips/VaswaniSPUJGKP17``. A bare key is not a spelling the kind accepts —
-    every three-segment slash string would be claimed — so a caller adds the prefix
-    or the record URL. The key is never lower-cased: dblp generates it with mixed case
-    and two spellings of one key must not become two works.
+    The canonical value is the bare key, such as ``conf/nips/VaswaniSPUJGKP17``. A bare
+    key is not a spelling the kind accepts — every three-segment slash string would be
+    claimed — so a caller adds the prefix or the record URL. The key is never
+    lower-cased: dblp generates it with mixed case and two spellings of one key must not
+    become two works.
     """
-
-    def __init__(self) -> None:
-        super().__init__(scheme="dblp", patterns=(_WRAPPED,), validate=validate)
+    return IdentifierKind(scheme="dblp", patterns=(_WRAPPED,), validate=validate)
 
 
 def to_csl(document: str | bytes) -> dict[str, Any]:
@@ -262,7 +257,7 @@ class DblpResolver:
         ----------
         identifier : str
             The bare key, such as ``conf/nips/VaswaniSPUJGKP17``. A caller that came
-            through :class:`DblpKind` never passes a prefix or a URL.
+            through :func:`dblp_kind` never passes a prefix or a URL.
 
         Returns
         -------

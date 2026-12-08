@@ -14,19 +14,17 @@ arxiv_kind
 
 .. currentmodule:: pyrefman_dblp
 
-DblpKind
---------
+dblp_kind
+---------
 
-.. autoclass:: DblpKind
-   :members:
+.. autofunction:: dblp_kind
 
 .. currentmodule:: pyrefman_doi
 
-DoiKind
--------
+doi_kind
+--------
 
-.. autoclass:: DoiKind
-   :members:
+.. autofunction:: doi_kind
 
 .. currentmodule:: pyrefman_isbn
 

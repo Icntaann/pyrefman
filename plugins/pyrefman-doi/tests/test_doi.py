@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Self
 
 import pytest
-from pyrefman_doi import DoiKind, DoiResolver, to_csl
+from pyrefman_doi import DoiResolver, doi_kind, to_csl
 
 from pyrefman import ReferenceManager
 from pyrefman.core.resolution import Identifier, find_identifiers
@@ -73,7 +73,7 @@ def fake_fetch(document: Any = None, error: Exception | None = None):
 
 def kind_registry() -> Registry:
     registry = Registry()
-    registry.register("identifiers", DoiKind())
+    registry.register("identifiers", doi_kind())
     return registry
 
 
@@ -309,7 +309,7 @@ def test_the_default_fetch_asks_for_csl_json_and_refuses_a_html_answer(
 
 def test_a_datacite_doi_becomes_a_reference_without_crossref(tmp_path: Path) -> None:
     registry = Registry()
-    registry.register("identifiers", DoiKind())
+    registry.register("identifiers", doi_kind())
     registry.register("resolvers", DoiResolver(fetch=fake_fetch()))
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 
@@ -327,7 +327,7 @@ def test_a_datacite_doi_becomes_a_reference_without_crossref(tmp_path: Path) -> 
 def test_a_doi_that_resolves_nowhere_creates_nothing(tmp_path: Path) -> None:
     failure = urllib.error.HTTPError("url", 404, "Not Found", {}, None)  # type: ignore[arg-type]
     registry = Registry()
-    registry.register("identifiers", DoiKind())
+    registry.register("identifiers", doi_kind())
     registry.register("resolvers", DoiResolver(fetch=fake_fetch(error=failure)))
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 

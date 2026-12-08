@@ -23,13 +23,13 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - :class:`pyrefman_csv.CsvExporter`
    * - ``pyrefman-doi``
      - owns the DOI kind and resolves any DOI through doi.org content negotiation
-     - :class:`pyrefman_doi.DoiKind`, :class:`pyrefman_doi.DoiResolver`
+     - :func:`pyrefman_doi.doi_kind`, :class:`pyrefman_doi.DoiResolver`
    * - ``pyrefman-crossref``
      - resolves a DOI through the Crossref API
      - :class:`pyrefman_crossref.CrossrefResolver`
    * - ``pyrefman-dblp``
      - owns the ``dblp`` identifier and resolves a DBLP record key
-     - :class:`pyrefman_dblp.DblpResolver`, :class:`pyrefman_dblp.DblpKind`
+     - :class:`pyrefman_dblp.DblpResolver`, :func:`pyrefman_dblp.dblp_kind`
    * - ``pyrefman-arxiv``
      - resolves an arXiv id
      - :class:`pyrefman_arxiv.ArxivResolver`
