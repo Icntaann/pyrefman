@@ -1,9 +1,10 @@
 # pyrefman-bibframe
 
-Reads [BIBFRAME 2.0](https://www.loc.gov/bibframe/) RDF/XML for
-[pyrefman](https://github.com/Icntaann/pyrefman): a `pyrefman.importers` entry point named
-`bibframe`. BIBFRAME is the linked-data model the Library of Congress builds on MARC, and
-its RDF/XML is what `marc2bibframe2` and library exports write.
+Reads and writes [BIBFRAME 2.0](https://www.loc.gov/bibframe/) RDF/XML for
+[pyrefman](https://github.com/Icntaann/pyrefman): a `pyrefman.importers` and
+`pyrefman.exporters` entry point named `bibframe`. BIBFRAME is the linked-data model the
+Library of Congress builds on MARC, and its RDF/XML is what `marc2bibframe2` and library
+exports write.
 
 ```sh
 pip install pyrefman pyrefman-bibframe
@@ -15,6 +16,8 @@ from pyrefman import ReferenceManager
 manager = ReferenceManager("library")
 report = manager.import_from("export.rdf")
 print(report.added, report.warnings)
+
+manager.export_to("export.rdf", fmt="bibframe")
 ```
 
 One top-level `<bf:Work>` becomes one reference. A Work is realised in an Instance, linked
@@ -75,6 +78,33 @@ a MODS or MARCXML document under `.xml` keeps its own importer.
 
 A `.rdf` file that names no BIBFRAME namespace is still read when this importer is the
 only claimant; its `load` reports that it is not a BIBFRAME document.
+
+## What it writes
+
+`export_to(path, fmt="bibframe")` writes one RDF/XML document holding one `bf:Work` and the
+`bf:Instance` that realises it per reference, linked by `bf:hasInstance` and
+`bf:instanceOf` and listed in library order — never one file per record:
+
+| CSL | BIBFRAME |
+|---|---|
+| `title` | `bf:title/bf:Title/bf:mainTitle` |
+| `author`, `editor` | `bf:contribution/bf:Contribution`, an `bf:Agent` labelled `Family, Given` and the relator `aut` or `edt` |
+| CSL item type | `rdf:type` `bf:Serial` for `article-journal`, `bf:Monograph` otherwise |
+| `issued` | `bf:provisionActivity/bf:ProvisionActivity/bf:date`, EDTF, at the record's precision |
+| `publisher`, `publisher-place` | `bflc:simpleAgent`, `bflc:simplePlace` on the ProvisionActivity |
+| `ISBN`, `ISSN`, `DOI` | `bf:identifiedBy/bf:Isbn`, `bf:Issn`, `bf:Doi` around an `rdf:value` |
+
+Only the elements the importer maps are written, so an exported document imports back
+without a report line: title, names, date, publisher, place and identifiers return
+unchanged, and the Work's `rdf:type` brings a journal article back as one. Each pair is
+named by a `urn:uuid:` URI derived from the record's identity, so the same library exports
+to the same resource names.
+
+What the importer does not map is not invented on the way out. BIBFRAME has a place for the
+journal or book a record sits in, but this package's importer reads no container, so a
+`container-title` is not written and the record returns without one. A name with no given
+part is written as its family name alone and comes back as a literal, because the label is
+all the importer keeps.
 
 ## Encoding
 

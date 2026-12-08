@@ -4,18 +4,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pyrefman_bibframe import BibframeImporter
+from pyrefman_bibframe import BibframeExporter, BibframeImporter
 
 from pyrefman import ReferenceManager
 from pyrefman.plugins import Registry
 
 
 def manager_at(root: Path, *others: object) -> ReferenceManager:
-    """A manager with the BIBFRAME importer registered after any competing importers."""
+    """A manager with the BIBFRAME importer and exporter registered."""
     registry = Registry()
     for importer in others:
         registry.register("importers", importer)
     registry.register("importers", BibframeImporter())
+    registry.register("exporters", BibframeExporter())
     return ReferenceManager(root, registry=registry)
 
 
