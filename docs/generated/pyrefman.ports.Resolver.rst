@@ -20,3 +20,11 @@ CrossrefResolver
 
 .. autoclass:: CrossrefResolver
    :members:
+
+.. currentmodule:: pyrefman_dblp
+
+DblpResolver
+------------
+
+.. autoclass:: DblpResolver
+   :members:
