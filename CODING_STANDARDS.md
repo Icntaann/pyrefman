@@ -19,6 +19,9 @@ tickets kept finding.
   breaking the code, it is not testing that code.
 - **A detection test proves which importer ran.** Assert the record's provenance source or a
   stub's `loads`; a value both candidates would produce passes for the wrong reader.
+- **A refactor may not weaken an existing assertion.** An assertion that pins a behaviour
+  stays exactly as it is while the code moves around it. If the behaviour genuinely
+  changed, say so in the commit message and change that test there, on its own.
 
 ## Reports, not exceptions
 

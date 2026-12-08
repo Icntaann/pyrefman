@@ -113,6 +113,7 @@ conformance check, an organize run.
    pyrefman.core.conformance.ConformanceReport
    pyrefman.core.conformance.Misplaced
    pyrefman.core.organize.OrganizeReport
+   pyrefman.core.resolution.ResolutionReport
    pyrefman.core.patterns.PatternError
 
 Adapters
@@ -127,6 +128,7 @@ names records.
 
    pyrefman.adapters.DefaultLayout
    pyrefman.adapters.DirectoryRepository
+   pyrefman.adapters.free_path
    pyrefman.adapters.sqlite.SqliteRepository
 
 Plugins
