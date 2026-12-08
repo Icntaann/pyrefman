@@ -290,6 +290,33 @@ separately, so one entry per package.
   root no MARCXML signature names. Reads through `pyrefman.core.encoding.read_text`, so a
   UTF-16 or Windows-1252 file imports like any other; needs `pyrefman` 0.1.0a9.
 
+## pyrefman-bibframe 0.1.0a1 — unreleased
+
+**Added**
+
+- BIBFRAME 2.0 RDF/XML as its own distribution: `BibframeImporter` under
+  `pyrefman.importers`. One top-level `<bf:Work>` is one reference; a file with several
+  Works imports one record per Work, in document order, and a Work without a title is
+  reported and skipped.
+- The core of the model is mapped onto CSL: the Work title (`bf:mainTitle` and
+  `bf:subtitle`), a `bf:contribution` agent's label (role `aut` or `cre` as author, `edt`
+  as editor), and the publication date, simple publisher and place, and ISBN/ISSN/DOI.
+  A creator in `Family, Given` form keeps both parts; any other label becomes a literal.
+- The Instance is followed through `bf:hasInstance` and `bf:instanceOf`, whether it is
+  nested in the Work or linked by `rdf:resource`, so the date and identifiers that live
+  on the Instance land on the Work's record. A Work with no Instance still imports its
+  title and creators.
+- Everything outside the mapped core is named in one report line, counted once per file
+  and not once per occurrence, so subjects, summaries, administrative metadata, media,
+  extent, edition statements, locators and relations are reported rather than dropped.
+- Declares a document-declaration signature — an `rdf:RDF` root that binds the BIBFRAME
+  namespace — and the same rule as `sniff`, so a Zotero or Dublin Core RDF file is not
+  claimed by installation order. Claims `.rdf` and `.xml`. A document that is not
+  BIBFRAME, and malformed XML, are report lines naming BIBFRAME, not tracebacks. Reads
+  through `pyrefman.core.encoding.read_text`. Needs `pyrefman` 0.1.0a9.
+- `entries_from_text(text)` parses a document already in memory and returns what
+  `load(path)` returns without the file name in its warnings (ADR-0007).
+
 ## pyrefman-mods 0.1.0a1 — unreleased
 
 **Added**
