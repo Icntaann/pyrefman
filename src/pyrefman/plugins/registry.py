@@ -159,13 +159,20 @@ class Registry:
         """
         problems = list(self.warnings)
         kinds = self.plugins["identifiers"]
-        for name, resolver in self.plugins["resolvers"].items():
+        resolvers = self.plugins["resolvers"]
+        for name, resolver in resolvers.items():
             for scheme in dict.fromkeys(resolver.schemes):
                 if scheme not in kinds:
                     problems.append(
                         f"{GROUPS['resolvers']}:{name} claims scheme {scheme!r} "
                         "with no installed identifier kind"
                     )
+        for scheme in kinds:
+            if not any(scheme in resolver.schemes for resolver in resolvers.values()):
+                problems.append(
+                    f"{GROUPS['identifiers']}:{scheme} has no installed resolver; "
+                    "values of that scheme cannot be looked up"
+                )
         return problems
 
     # --- discovery ------------------------------------------------------------
