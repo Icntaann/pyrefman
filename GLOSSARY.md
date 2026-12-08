@@ -108,7 +108,7 @@ Selection is a value, not an action.
 ## Plugin
 
 A replaceable building block at the edge of the system: an Importer, a Resolver, an
-Enricher, a Layout, a Repository or a Renderer. The core knows only the contracts, never the
+Identifier kind, a Layout or a Repository. The core knows only the contracts, never the
 blocks.
 
 ## Resolver

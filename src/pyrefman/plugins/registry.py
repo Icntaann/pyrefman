@@ -6,15 +6,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-#: Entry-point groups a plugin can claim, one per contract (ADR-0003).
+#: Entry-point groups a plugin can claim, one per port (ADR-0003, ADR-0015).
 GROUPS = {
     "importers": "pyrefman.importers",
     "exporters": "pyrefman.exporters",
     "resolvers": "pyrefman.resolvers",
-    "enrichers": "pyrefman.enrichers",
     "layouts": "pyrefman.layouts",
     "repositories": "pyrefman.repositories",
-    "renderers": "pyrefman.renderers",
     "identifiers": "pyrefman.identifiers",
 }
 
@@ -129,17 +127,6 @@ class Registry:
             The live mapping for the ``identifiers`` kind.
         """
         return self.plugins["identifiers"]
-
-    @property
-    def renderers(self) -> dict[str, Any]:
-        """The renderers, keyed by the name each answers to.
-
-        Returns
-        -------
-        dict
-            The live mapping for the ``renderers`` kind.
-        """
-        return self.plugins["renderers"]
 
     # --- startup health -------------------------------------------------------
     def problems(self) -> list[str]:

@@ -25,3 +25,7 @@ installation needs wiring code).
 
 **Consequences:** the core knows only the protocols, never the concrete packages. A failing
 Resolver is a report in the result, not a crash of the import.
+
+Amendment (December 2026): the group list above is superseded. ``pyrefman.enrichers`` and
+``pyrefman.renderers`` were declared without a protocol and are removed; every remaining
+group maps to a port. See ADR-0015.

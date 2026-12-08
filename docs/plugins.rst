@@ -5,6 +5,36 @@ These ship as separate distributions from this repository, so each one keeps its
 tree under ``plugins/`` and its own README. Each is documented on the port page it belongs
 to, so the contract and its implementations are read in one place: :doc:`api`.
 
+Every group a plugin can claim maps to a port, and no group is declared without one
+(ADR-0015). A missing half is reported at startup through
+:attr:`ReferenceManager.plugin_warnings <pyrefman.ReferenceManager.plugin_warnings>`: a
+resolver whose scheme no installed kind owns, or a kind no installed resolver claims.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Group
+     - Port
+     - What it provides
+   * - ``pyrefman.importers``
+     - :class:`Importer <pyrefman.ports.Importer>`
+     - reads a file format
+   * - ``pyrefman.exporters``
+     - :class:`Exporter <pyrefman.ports.Exporter>`
+     - writes a file format
+   * - ``pyrefman.resolvers``
+     - :class:`Resolver <pyrefman.ports.Resolver>`
+     - looks an identifier up
+   * - ``pyrefman.identifiers``
+     - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`
+     - recognises one identifier scheme
+   * - ``pyrefman.layouts``
+     - :class:`Layout <pyrefman.ports.Layout>`
+     - places records and names their files
+   * - ``pyrefman.repositories``
+     - :class:`Repository <pyrefman.ports.Repository>`
+     - stores records
+
 .. list-table::
    :header-rows: 1
 
