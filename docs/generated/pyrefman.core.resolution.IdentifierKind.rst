@@ -11,3 +11,11 @@ arxiv_kind
 ----------
 
 .. autofunction:: arxiv_kind
+
+.. currentmodule:: pyrefman_doi
+
+DoiKind
+-------
+
+.. autoclass:: DoiKind
+   :members:

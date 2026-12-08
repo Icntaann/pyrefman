@@ -3,6 +3,28 @@
 All notable changes to `pyrefman` and its plugins. The core and the plugins version
 separately, so one entry per package.
 
+## pyrefman-doi 0.1.0a1 — unreleased
+
+**Added**
+
+- A DOI resolver under the `doi` entry point that asks `https://doi.org/<doi>` for
+  `application/vnd.citationstyles.csl+json`, so Crossref and DataCite DOIs resolve through
+  one call and one provenance source, `doi` (ADR-0010). The standard-library client follows
+  the cross-host redirect, sends a `User-Agent` naming the package, and checks the status
+  and media type before parsing: a 404 or 400 is an error string, never a JSON decode, and a
+  200 carrying a publisher's web page is not a success.
+- The `doi` identifier kind, under the `pyrefman.identifiers` entry point: a bare value, a
+  `doi:` prefix, `https://doi.org/…` and `http://dx.doi.org/…` parse to the bare DOI.
+  DataCite's upper-cased `DOI` echo and its `id` collide with the model, so the caller's
+  spelling wins and the model-owned key is dropped. Crossref's `journal-article` type is
+  mapped to CSL's `article-journal`, while a type DataCite already sends in CSL is left
+  alone.
+
+**Changed**
+
+- The resolver declares `priority = 10`, the fallback behind a resolver with richer
+  agency-specific fields.
+
 ## pyrefman-tei 0.1.0a1 — unreleased
 
 **Added**
@@ -34,6 +56,9 @@ separately, so one entry per package.
 
 **Added**
 
+- A resolver can declare an optional `priority`; among the resolvers that claim one scheme,
+  the lowest number is asked first and ties keep registration order. A resolver without the
+  attribute counts as `0` and stays valid (`pyrefman-doi` declares `10` as a fallback).
 - Identifier kinds are a plugin contract: a `pyrefman.identifiers` entry point names the
   scheme it owns, the patterns that find a value in text and the validator that returns the
   canonical form (ADR-0012). `Identifier.parse` and `find_identifiers` consult only the

@@ -275,7 +275,7 @@ class ReferenceManager:
         return incoming
 
     def _resolve(self, identifier: str) -> ResolutionReport:
-        """Ask a resolver for the fields of an identifier, first match wins."""
+        """Ask a resolver for the fields of an identifier, best priority first."""
         kinds = self.registry.of("identifiers")
         parsed = Identifier.parse(identifier, registry=self.registry)
         if parsed is not None:
@@ -297,6 +297,9 @@ class ReferenceManager:
             )
 
         candidates = [r for r in self.registry.of("resolvers").values() if scheme in r.schemes]
+        # Lower wins, and an absent priority means 0. The sort is stable, so equal
+        # priorities keep the order the registry discovered them in.
+        candidates.sort(key=lambda resolver: int(getattr(resolver, "priority", 0)))
         if not candidates:
             reason = f"no resolver claims the scheme {scheme!r}"
             if scheme not in kinds:

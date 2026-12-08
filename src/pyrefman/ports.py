@@ -90,6 +90,17 @@ class Resolver(Protocol):
     schemes : tuple of str
         Identifier schemes it accepts, such as ``("doi",)``. The library picks a
         resolver by scheme, not by name.
+
+    Notes
+    -----
+    A resolver may declare one optional capability, read structurally and never
+    required by this port:
+
+    ``priority``
+        An integer preference among the resolvers that claim one scheme; lower wins.
+        Absent means ``0``. The library asks the best priority first and falls back to
+        the next candidate when it returns no fields, so a general resolver can stand
+        behind a more specific one. Equal priorities keep registration order.
     """
 
     name: str

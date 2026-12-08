@@ -21,6 +21,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-csv``
      - writes a CSV table
      - :class:`pyrefman_csv.CsvExporter`
+   * - ``pyrefman-doi``
+     - owns the DOI kind and resolves any DOI through doi.org content negotiation
+     - :class:`pyrefman_doi.DoiKind`, :class:`pyrefman_doi.DoiResolver`
    * - ``pyrefman-crossref``
      - resolves a DOI through the Crossref API
      - :class:`pyrefman_crossref.CrossrefResolver`
@@ -75,6 +78,7 @@ The notes each package ships with
    plugin-bibtex
    plugin-csl
    plugin-csv
+   plugin-doi
    plugin-crossref
    plugin-arxiv
    plugin-pdf
