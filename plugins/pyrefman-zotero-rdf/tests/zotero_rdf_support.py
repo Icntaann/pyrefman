@@ -4,16 +4,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pyrefman_zotero_rdf import ZoteroRdfImporter
+from pyrefman_zotero_rdf import ZoteroRdfExporter, ZoteroRdfImporter
 
 from pyrefman import ReferenceManager
 from pyrefman.plugins import Registry
 
 
 def manager_at(root: Path) -> ReferenceManager:
-    """A manager with the Zotero RDF importer registered."""
+    """A manager with the Zotero RDF importer and exporter registered."""
     registry = Registry()
     registry.register("importers", ZoteroRdfImporter())
+    registry.register("exporters", ZoteroRdfExporter())
     return ReferenceManager(root, registry=registry)
 
 

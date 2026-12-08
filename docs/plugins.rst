@@ -62,8 +62,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - writes TEI P5 documents for scholarly editions
      - :class:`pyrefman_tei.TeiExporter`
    * - ``pyrefman-zotero-rdf``
-     - reads Zotero RDF/XML exports, leaving attachment files alone
-     - :class:`pyrefman_zotero_rdf.ZoteroRdfImporter`
+     - reads and writes Zotero RDF/XML exports, leaving attachment files alone
+     - :class:`pyrefman_zotero_rdf.ZoteroRdfImporter`,
+       :class:`pyrefman_zotero_rdf.ZoteroRdfExporter`
 
 The notes each package ships with
 ---------------------------------

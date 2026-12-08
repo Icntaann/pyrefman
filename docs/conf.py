@@ -98,6 +98,7 @@ IMPLEMENTATIONS = {
         "pyrefman_mods.ModsExporter",
         "pyrefman_ris.RisExporter",
         "pyrefman_tei.TeiExporter",
+        "pyrefman_zotero_rdf.ZoteroRdfExporter",
     ],
 }
 
