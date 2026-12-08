@@ -26,8 +26,6 @@ from .core.merge import MergeReport
 from .core.merge import merge as merge_references
 from .core.model import (
     KEY_PATTERN,
-    MODEL_OWNED,
-    RESERVED,
     Attachment,
     Reference,
     now,
@@ -37,7 +35,7 @@ from .core.organize import Move, OrganizeReport
 from .core.patterns import render
 from .core.payload import FieldPayload, reference_from
 from .core.reconcile import ReconcileReport
-from .core.resolution import Identifier, ResolutionReport
+from .core.resolution import Identifier, ResolutionReport, resolve
 from .core.selection import choose
 from .plugins import Registry, default_registry
 from .ports import AttachmentLayout, Exporter, Importer, Layout, Organizer, Repository
@@ -100,37 +98,6 @@ def _supplied_identifiers(entry: ImportedEntry, registry: Registry) -> list[str]
             if isinstance(value, str) and value.strip():
                 found.append(spelling(scheme, value.strip()))
     return list(dict.fromkeys(found))
-
-
-def _provided_schemes(kinds: dict[str, Any]) -> str:
-    """Say what the installation recognises, for an error a caller can act on."""
-    if not kinds:
-        return "this installation provides no identifier scheme"
-    return f"this installation provides the schemes {', '.join(sorted(kinds))}"
-
-
-def _named_scheme(identifier: str) -> str | None:
-    """The scheme a caller spelled before a colon, when there is one.
-
-    Reading a prefix is not deciding what a value of that scheme looks like — the
-    installed kind does that — so this only lets a refusal say ``invalid isbn``
-    rather than ``unknown`` once the owning kind has turned the value down.
-
-    Parameters
-    ----------
-    identifier : str
-        Whatever the caller typed: prefixed, pasted as a URL, or bare.
-
-    Returns
-    -------
-    str or None
-        The lowercase word before the first colon, or ``None`` when the value
-        carries no prefix.
-    """
-    prefix, separator, _ = identifier.strip().partition(":")
-    if not separator or not prefix or not prefix.replace("-", "").isalnum():
-        return None
-    return prefix.casefold()
 
 
 class ReferenceManager:
@@ -342,91 +309,11 @@ class ReferenceManager:
 
     def _resolve(self, identifier: str) -> ResolutionReport:
         """Ask a resolver for the fields of an identifier, best priority first."""
-        kinds = self.registry.of("identifiers")
-        parsed = Identifier.parse(identifier, registry=self.registry)
-        if parsed is not None:
-            scheme, value = parsed.scheme, parsed.value
-        else:
-            # No installed kind claims the value. A prefix naming one of them means the
-            # kind refused it, and that refusal is the answer; anything else is a value
-            # this installation cannot recognise at all.
-            named = _named_scheme(identifier)
-            if named is None or named not in kinds:
-                return ResolutionReport(
-                    identifier=identifier,
-                    scheme=named or "unknown",
-                    error=(f"unknown identifier {identifier!r}: {_provided_schemes(kinds)}"),
-                )
-            return ResolutionReport(
-                identifier=identifier,
-                scheme=named,
-                error=f"invalid {named} identifier {identifier!r}",
-            )
-        error: str | None = None
-        notes: list[str] = []
-
-        def failed(reason: str) -> ResolutionReport:
-            return ResolutionReport(
-                identifier=identifier, scheme=scheme, notes=tuple(notes), error=reason
-            )
-
-        candidates = [r for r in self.registry.of("resolvers").values() if scheme in r.schemes]
-        # Lower wins, and an absent priority means 0. The sort is stable, so equal
-        # priorities keep the order the registry discovered them in.
-        candidates.sort(key=lambda resolver: int(getattr(resolver, "priority", 0)))
-        if not candidates:
-            reason = f"no resolver claims the scheme {scheme!r}"
-            if scheme not in kinds:
-                reason += f"; {_provided_schemes(kinds)}"
-            return failed(reason)
-
-        for resolver in candidates:
-            try:
-                fields, failure = resolver.resolve(value)
-            except Exception as raised:  # noqa: BLE001 - a plugin must not break add()
-                error = f"{resolver.name} raised {raised}"
-                continue
-            if failure is not None:
-                error = failure
-                continue
-            if fields is not None and not isinstance(fields, dict):
-                error = f"{resolver.name} returned {type(fields).__name__}, not fields"
-                continue
-            if not fields:
-                continue
-
-            fields = dict(fields)
-            custom = fields.pop("custom", None)
-            extras: dict[str, Any] = {}
-            if isinstance(custom, dict):
-                # A resolver's custom payload *is* our block, not a CSL block: the keys
-                # arrive already meant for custom.refman.
-                extras = {name: value for name, value in custom.items() if name not in MODEL_OWNED}
-                ignored = sorted(set(custom) & MODEL_OWNED)
-                if ignored:
-                    notes.append(
-                        f"{resolver.name}: {', '.join(ignored)} belong to the model and "
-                        "were ignored"
-                    )
-            dropped = sorted(((set(fields) & RESERVED) - {"type"}) | (set(fields) & MODEL_OWNED))
-            if dropped:
-                notes.append(
-                    f"{resolver.name}: {', '.join(dropped)} is set by the library and was ignored"
-                )
-            return ResolutionReport(
-                identifier=identifier,
-                scheme=scheme,
-                source=resolver.name,
-                fields={
-                    name: value
-                    for name, value in fields.items()
-                    if (name == "type" or name not in RESERVED) and name not in MODEL_OWNED
-                },
-                custom=extras,
-                notes=tuple(notes),
-            )
-
-        return failed(error or f"no resolver returned fields for {value!r}")
+        return resolve(
+            identifier,
+            kinds=self.registry.of("identifiers"),
+            resolvers=list(self.registry.of("resolvers").values()),
+        )
 
     def _duplicate_of(self, incoming: Reference) -> Reference | None:
         for identifier in incoming.identifiers():
