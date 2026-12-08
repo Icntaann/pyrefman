@@ -1,0 +1,1 @@
+../plugins/pyrefman-pubmed/README.md

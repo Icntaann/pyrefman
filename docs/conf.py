@@ -64,14 +64,18 @@ html_theme_options = {
 # each. One map entry per port page, nothing else to change. An identifier kind is not a
 # port but a value, so its implementations hang off the ``IdentifierKind`` page.
 IMPLEMENTATIONS = {
-    "pyrefman.core.resolution.IdentifierKind": [
-        "pyrefman_arxiv.arxiv_kind",
-        "pyrefman_isbn.isbn_kind",
-    ],
     "pyrefman.ports.Resolver": [
         "pyrefman_arxiv.ArxivResolver",
         "pyrefman_crossref.CrossrefResolver",
+        "pyrefman_doi.DoiResolver",
         "pyrefman_isbn.IsbnResolver",
+        "pyrefman_pubmed.PubmedResolver",
+    ],
+    "pyrefman.core.resolution.IdentifierKind": [
+        "pyrefman_arxiv.arxiv_kind",
+        "pyrefman_doi.DoiKind",
+        "pyrefman_isbn.isbn_kind",
+        "pyrefman_pubmed.PubmedKind",
     ],
     "pyrefman.ports.Importer": [
         "pyrefman_bibframe.BibframeImporter",
