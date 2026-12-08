@@ -1,8 +1,9 @@
 # pyrefman-zotero-rdf
 
-Reads [Zotero](https://www.zotero.org/) RDF/XML exports for
-[pyrefman](https://github.com/Icntaann/pyrefman): a `pyrefman.importers` entry point named
-`zotero-rdf`. The export is Zotero's own RDF vocabulary, not a generic RDF dump.
+Reads and writes [Zotero](https://www.zotero.org/) RDF/XML exports for
+[pyrefman](https://github.com/Icntaann/pyrefman): a `pyrefman.importers` and
+`pyrefman.exporters` entry point named `zotero-rdf`. The format is Zotero's own RDF
+vocabulary, not a generic RDF dump.
 
 ```sh
 pip install pyrefman pyrefman-zotero-rdf
@@ -14,6 +15,8 @@ from pyrefman import ReferenceManager
 manager = ReferenceManager("library")
 report = manager.import_from("zotero-export.rdf")
 print(report.added, report.warnings)
+
+manager.export_to("zotero-export.rdf", fmt="zotero-rdf")
 ```
 
 One item in the export is one reference. Every item carries `<z:itemType>`, which decides
@@ -85,10 +88,37 @@ from pyrefman_zotero_rdf import entries_from_text
 entries, warnings = entries_from_text(response.text)
 ```
 
+## What it writes
+
+`export_to(path, fmt="zotero-rdf")` writes one `rdf:RDF` document with one item subject
+per reference, in library order. The document carries the vocabulary Zotero itself writes,
+so a colleague can open it in Zotero, and this package's importer reads it back into the
+same record:
+
+| CSL | Zotero RDF |
+|---|---|
+| `title` | `dc:title` |
+| `author`, `editor`, `translator` | `bib:authors` / `bib:editors` / `bib:translators`, an `rdf:Seq` of `foaf:Person` with `foaf:surname` and `foaf:givenName`, or `foaf:name` for a literal name |
+| CSL item type | `z:itemType`, plus the Bibliontology class as the subject's RDF type |
+| `issued` | `dc:date` as `YYYY`, `YYYY-MM` or `YYYY-MM-DD`, at the record's precision |
+| `container-title` | `dcterms:isPartOf` → a journal, book or other container with a `dc:title` |
+| `volume`, `issue` | `prism:volume`, `prism:number` on the container |
+| `page` | `bib:pages` |
+| `DOI`, `ISBN`, `ISSN` | `dc:identifier` written as `DOI …`, `ISBN …` or `ISSN …` on the container, or on the item when it has none |
+| `URL` | `dc:identifier` → `dcterms:URI` → `rdf:value` |
+| `attachments` | `link:link` → a `z:Attachment` subject with its file name and `z:path` |
+
+Only the citation slice the importer reads is written, so an export imports back into the
+same record. A citation key is not written: Zotero RDF has no property for one, and the
+importer derives a key from the record. An item with no attachments produces no
+`link:link` and no attachment subject; when it has one, the importer names the attachment
+in its report as it does for any Zotero file.
+
 ## Encoding
 
 The file is read through `pyrefman.core.encoding.read_text`, the same reader every importer
 of this tier uses: UTF-8, a byte-order mark, UTF-16 with or without one, and Windows-1252
-all import the same way, and bad bytes never raise.
+all import the same way, and bad bytes never raise. The exporter writes UTF-8 and says so
+in the document's XML declaration.
 
 **Status: alpha.**

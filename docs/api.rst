@@ -213,3 +213,6 @@ implementations are read together.
    * - :class:`pyrefman_zotero_rdf.ZoteroRdfImporter`
      - ``pyrefman-zotero-rdf``
      - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.rdf`` and ``.xml``
+   * - :class:`pyrefman_zotero_rdf.ZoteroRdfExporter`
+     - ``pyrefman-zotero-rdf``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``zotero-rdf``

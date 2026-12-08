@@ -425,6 +425,17 @@ separately, so one entry per package.
   refused by name instead of importing nothing or raising.
 - Reads through `pyrefman.core.encoding.read_text`, so a UTF-16 or Windows-1252 export
   imports like any other. Needs `pyrefman` 0.1.0a9.
+- `ZoteroRdfExporter` under `pyrefman.exporters`, answering `zotero-rdf`: one `rdf:RDF`
+  document with one item subject per reference, written in Zotero's own vocabulary —
+  `z:itemType` and the Bibliontology class for the type, `bib:authors` as an `rdf:Seq` of
+  `foaf:Person`, `dc:title` and `dc:date`, `dcterms:isPartOf` for the container with
+  `prism:volume` and `prism:number`, `dc:identifier` for the DOI, ISBN, ISSN and the URL
+  written as a `dcterms:URI`. The file opens in Zotero and imports back here.
+- Export then import returns the same title, creators, date, container, DOI, ISSN and URL:
+  the writer covers exactly the citation slice the reader maps, so the round trip is proved
+  by the importer rather than asserted.
+- An item writes each attachment as a `link:link` to a `z:Attachment` subject with its file
+  name and path; a record with no attachments writes no attachment link.
 
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 
