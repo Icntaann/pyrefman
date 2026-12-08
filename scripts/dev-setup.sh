@@ -24,6 +24,10 @@ echo "dev-setup: uv sync ${groups}" >&2
 uv sync ${groups}
 echo "dev-setup: editable core, then every plugin" >&2
 uv pip install -e .
+# One uv call: a plugin may depend on another plugin in this tree (pyrefman-crossref on
+# pyrefman-doi), and installing them one at a time asks PyPI for the unpublished one.
+set --
 for plugin in plugins/*/; do
-    uv pip install -e "$plugin"
+    set -- "$@" -e "$plugin"
 done
+uv pip install "$@"
