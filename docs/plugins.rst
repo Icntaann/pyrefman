@@ -48,6 +48,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-marc``
      - reads MARCXML from library catalogues
      - :class:`pyrefman_marc.MarcImporter`
+   * - ``pyrefman-bibframe``
+     - reads and writes BIBFRAME 2.0 RDF/XML, one record per Work
+     - :class:`pyrefman_bibframe.BibframeImporter`, :class:`pyrefman_bibframe.BibframeExporter`
    * - ``pyrefman-mods``
      - reads and writes MODS records from repository exports
      - :class:`pyrefman_mods.ModsImporter`, :class:`pyrefman_mods.ModsExporter`
@@ -55,6 +58,13 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
      - imports ISI / Web of Science, RefWorks, Refer / BibIX and Ovid tagged text
      - :class:`pyrefman_tagged.IsiImporter`, :class:`pyrefman_tagged.RefworksImporter`,
        :class:`pyrefman_tagged.ReferImporter`, :class:`pyrefman_tagged.OvidImporter`
+   * - ``pyrefman-tei``
+     - writes TEI P5 documents for scholarly editions
+     - :class:`pyrefman_tei.TeiExporter`
+   * - ``pyrefman-zotero-rdf``
+     - reads and writes Zotero RDF/XML exports, leaving attachment files alone
+     - :class:`pyrefman_zotero_rdf.ZoteroRdfImporter`,
+       :class:`pyrefman_zotero_rdf.ZoteroRdfExporter`
 
 The notes each package ships with
 ---------------------------------
@@ -74,5 +84,8 @@ The notes each package ships with
    plugin-endnote
    plugin-medline
    plugin-marc
+   plugin-bibframe
    plugin-mods
    plugin-tagged
+   plugin-tei
+   plugin-zotero-rdf

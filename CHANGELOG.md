@@ -3,6 +3,16 @@
 All notable changes to `pyrefman` and its plugins. The core and the plugins version
 separately, so one entry per package.
 
+## pyrefman-tei 0.1.0a1 — unreleased
+
+**Added**
+
+- A TEI P5 exporter under the `tei` entry point: one XML document with a `teiHeader` and one
+  `biblStruct` per reference. An analytic type carries its title, authors and DOI in
+  `analytic` and its container in `monogr`; a monograph carries them in `monogr` alone. The
+  imprint holds place, volume, issue, page, publisher and year, and a URL is a `ptr`.
+- A reference without authors or a year still exports as well-formed TEI.
+
 ## pyrefman 0.1.0a9 — unreleased
 
 **Added**
@@ -290,6 +300,44 @@ separately, so one entry per package.
   root no MARCXML signature names. Reads through `pyrefman.core.encoding.read_text`, so a
   UTF-16 or Windows-1252 file imports like any other; needs `pyrefman` 0.1.0a9.
 
+## pyrefman-bibframe 0.1.0a1 — unreleased
+
+**Added**
+
+- BIBFRAME 2.0 RDF/XML as its own distribution: `BibframeImporter` under
+  `pyrefman.importers`. One top-level `<bf:Work>` is one reference; a file with several
+  Works imports one record per Work, in document order, and a Work without a title is
+  reported and skipped.
+- The core of the model is mapped onto CSL: the Work title (`bf:mainTitle` and
+  `bf:subtitle`), a `bf:contribution` agent's label (role `aut` or `cre` as author, `edt`
+  as editor), and the publication date, simple publisher and place, and ISBN/ISSN/DOI.
+  A creator in `Family, Given` form keeps both parts; any other label becomes a literal.
+- The Instance is followed through `bf:hasInstance` and `bf:instanceOf`, whether it is
+  nested in the Work or linked by `rdf:resource`, so the date and identifiers that live
+  on the Instance land on the Work's record. A Work with no Instance still imports its
+  title and creators.
+- Everything outside the mapped core is named in one report line, counted once per file
+  and not once per occurrence, so subjects, summaries, administrative metadata, media,
+  extent, edition statements, locators and relations are reported rather than dropped.
+- Declares a document-declaration signature — an `rdf:RDF` root that binds the BIBFRAME
+  namespace — and the same rule as `sniff`, so a Zotero or Dublin Core RDF file is not
+  claimed by installation order. Claims `.rdf` and `.xml`. A document that is not
+  BIBFRAME, and malformed XML, are report lines naming BIBFRAME, not tracebacks. Reads
+  through `pyrefman.core.encoding.read_text`. Needs `pyrefman` 0.1.0a9.
+- `entries_from_text(text)` parses a document already in memory and returns what
+  `load(path)` returns without the file name in its warnings (ADR-0007).
+- `BibframeExporter` under `pyrefman.exporters` as the format name `bibframe`, writing
+  one BIBFRAME RDF/XML document: a `bf:Work` with its `bf:title`, its contributions and
+  their `aut`/`edt` relators, and the `bf:Instance` that realises it, linked both ways by
+  `bf:hasInstance` and `bf:instanceOf`. The Instance carries the `bf:provisionActivity`
+  date as EDTF, `bflc:simpleAgent` and `bflc:simplePlace` for publisher and place, and an
+  `bf:identifiedBy/bf:Isbn`, `bf:Issn` or `bf:Doi` around an `rdf:value` per identifier.
+- The exporter writes only the elements the importer maps, so the round trip returns the
+  same title, names, date, publisher, place and identifiers with no report line; a
+  `bf:Serial` brings a journal article back as `article-journal`. A container is not
+  written, because the importer reads none. Each Work is named by a `urn:uuid:` URI
+  derived from the record's identity, so repeated exports agree.
+
 ## pyrefman-mods 0.1.0a1 — unreleased
 
 **Added**
@@ -369,6 +417,42 @@ separately, so one entry per package.
   journal, volume, issue, pages and year; the bracketed type suffix is stripped from the
   title and affiliation markers from authors. It declares a `<n>`-header-plus-`Title`
   signature, so the same `.txt` suffix is decided by content in either installation order.
+
+## pyrefman-zotero-rdf 0.1.0a1 — unreleased
+
+**Added**
+
+- Zotero RDF/XML as its own distribution: `ZoteroRdfImporter` under `pyrefman.importers`,
+  answering `zotero-rdf`, so a Zotero export imports without a converter. One item in the
+  document becomes one reference, and the item's `<z:itemType>` decides its CSL type.
+- Titles, creators (`bib:authors` as an `rdf:Seq` of FOAF people), dates, the container
+  (`dcterms:isPartOf`, with its title, volume, issue, ISSN and DOI), pages and the URL
+  written as a `dcterms:URI` identifier survive the import.
+- Attachments are named in the import report with their title and relative path, and are
+  never turned into attachments of a record: a foreign library's files stay where they are.
+- Claims `.rdf` and `.xml` with a namespace-specific regex signature plus a `sniff`
+  fallback, so a Zotero document is selected by its declaration rather than the install
+  order even when BIBFRAME also claims `.rdf`. A document that is RDF but declares none of
+  these vocabularies is refused by name instead of importing nothing or raising.
+- Reads unqualified Dublin Core and Bibliontology RDF with the same entry point: the
+  document's declared vocabulary chooses the mapping. Dublin Core's `dc:title`,
+  `dc:creator`, `dc:date` and `dc:identifier` become the same CSL fields, and a
+  Bibliontology item is typed by its BIBO class, with its author list and container read
+  through the subjects it references. A document that mixes vocabularies imports what it
+  can and reports the properties it could not map.
+- Reads through `pyrefman.core.encoding.read_text`, so a UTF-16 or Windows-1252 export
+  imports like any other. Needs `pyrefman` 0.1.0a9.
+- `ZoteroRdfExporter` under `pyrefman.exporters`, answering `zotero-rdf`: one `rdf:RDF`
+  document with one item subject per reference, written in Zotero's own vocabulary —
+  `z:itemType` and the Bibliontology class for the type, `bib:authors` as an `rdf:Seq` of
+  `foaf:Person`, `dc:title` and `dc:date`, `dcterms:isPartOf` for the container with
+  `prism:volume` and `prism:number`, `dc:identifier` for the DOI, ISBN, ISSN and the URL
+  written as a `dcterms:URI`. The file opens in Zotero and imports back here.
+- Export then import returns the same title, creators, date, container, DOI, ISSN and URL:
+  the writer covers exactly the citation slice the reader maps, so the round trip is proved
+  by the importer rather than asserted.
+- An item writes each attachment as a `link:link` to a `z:Attachment` subject with its file
+  name and path; a record with no attachments writes no attachment link.
 
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 

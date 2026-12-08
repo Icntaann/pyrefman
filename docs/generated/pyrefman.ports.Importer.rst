@@ -5,6 +5,14 @@
 
 .. autoclass:: Importer
    :members:
+.. currentmodule:: pyrefman_bibframe
+
+BibframeImporter
+----------------
+
+.. autoclass:: BibframeImporter
+   :members:
+
 .. currentmodule:: pyrefman_bibtex
 
 BibTeXImporter
@@ -115,4 +123,12 @@ RefworksImporter
 ----------------
 
 .. autoclass:: RefworksImporter
+   :members:
+
+.. currentmodule:: pyrefman_zotero_rdf
+
+ZoteroRdfImporter
+-----------------
+
+.. autoclass:: ZoteroRdfImporter
    :members:

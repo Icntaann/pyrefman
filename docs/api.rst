@@ -107,7 +107,7 @@ Plugins
 Bundled plugins
 ---------------
 
-The fourteen plugins that ship from this repository, each as its own distribution. A resolver
+The seventeen plugins that ship from this repository, each as its own distribution. A resolver
 answers a scheme; an importer answers a file extension; an exporter answers a format name.
 Installing one is all it takes for :class:`ReferenceManager <pyrefman.ReferenceManager>` to
 use it — see :doc:`plugins` for installation and for what each package writes about itself.
@@ -186,6 +186,12 @@ implementations are read together.
    * - :class:`pyrefman_marc.MarcImporter`
      - ``pyrefman-marc``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.xml``
+   * - :class:`pyrefman_bibframe.BibframeImporter`
+     - ``pyrefman-bibframe``
+     - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.rdf`` and ``.xml``
+   * - :class:`pyrefman_bibframe.BibframeExporter`
+     - ``pyrefman-bibframe``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``bibframe``
    * - :class:`pyrefman_mods.ModsImporter`
      - ``pyrefman-mods``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.xml``
@@ -204,3 +210,12 @@ implementations are read together.
    * - :class:`pyrefman_tagged.OvidImporter`
      - ``pyrefman-tagged``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.txt``
+   * - :class:`pyrefman_tei.TeiExporter`
+     - ``pyrefman-tei``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``tei`` (writes TEI P5)
+   * - :class:`pyrefman_zotero_rdf.ZoteroRdfImporter`
+     - ``pyrefman-zotero-rdf``
+     - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.rdf`` and ``.xml``
+   * - :class:`pyrefman_zotero_rdf.ZoteroRdfExporter`
+     - ``pyrefman-zotero-rdf``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``zotero-rdf``

@@ -68,6 +68,7 @@ IMPLEMENTATIONS = {
         "pyrefman_crossref.CrossrefResolver",
     ],
     "pyrefman.ports.Importer": [
+        "pyrefman_bibframe.BibframeImporter",
         "pyrefman_bibtex.BibTeXImporter",
         "pyrefman_cff.CffImporter",
         "pyrefman_csl.CslJsonImporter",
@@ -83,8 +84,10 @@ IMPLEMENTATIONS = {
         "pyrefman_tagged.OvidImporter",
         "pyrefman_tagged.ReferImporter",
         "pyrefman_tagged.RefworksImporter",
+        "pyrefman_zotero_rdf.ZoteroRdfImporter",
     ],
     "pyrefman.ports.Exporter": [
+        "pyrefman_bibframe.BibframeExporter",
         "pyrefman_bibtex.BibTeXExporter",
         "pyrefman_cff.CffExporter",
         "pyrefman_csl.CslJsonExporter",
@@ -94,6 +97,8 @@ IMPLEMENTATIONS = {
         "pyrefman_hayagriva.HayagrivaExporter",
         "pyrefman_mods.ModsExporter",
         "pyrefman_ris.RisExporter",
+        "pyrefman_tei.TeiExporter",
+        "pyrefman_zotero_rdf.ZoteroRdfExporter",
     ],
 }
 

@@ -99,6 +99,8 @@ _WORDS = (
     "thirteen",
     "fourteen",
     "fifteen",
+    "sixteen",
+    "seventeen",
 )
 
 #: The entry-point group of a plugin, and the port page its implementations are listed on.
