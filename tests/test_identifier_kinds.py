@@ -199,6 +199,23 @@ def test_only_the_scheme_a_registered_kind_owns_is_recognised(tmp_path: Path) ->
     )
 
 
+def test_a_prefix_for_a_scheme_nobody_owns_is_unknown(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register("identifiers", arxiv_kind())
+    resolver = RecordingResolver("doi", ("doi",))
+    registry.register("resolvers", resolver)
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    reference = manager.add(identifier="doi:10.1234/Widgets")
+
+    assert reference is None, "a prefix does not install the kind that owns it"
+    assert resolver.seen == []
+    assert manager.last_resolution is not None
+    assert manager.last_resolution.error == (
+        "unknown identifier 'doi:10.1234/Widgets': this installation provides the schemes arxiv"
+    )
+
+
 def test_a_resolver_receives_the_canonical_form_of_a_registered_kind(
     tmp_path: Path,
 ) -> None:
