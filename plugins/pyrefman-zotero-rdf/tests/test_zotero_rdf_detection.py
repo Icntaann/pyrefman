@@ -93,3 +93,12 @@ def test_an_xml_export_is_chosen_among_the_installed_xml_importers(tmp_path: Pat
 
     assert len(report.added) == 1, report.warnings
     assert manager.find("declaration")[0].fields["title"] == "Claimed by its declaration"
+
+
+def test_the_zotero_namespace_is_recognised_under_any_prefix(tmp_path: Path) -> None:
+    manager = _manager(tmp_path, ZoteroRdfImporter(), _BibframeImporter())
+    body = ZOTERO.replace('xmlns:z="', 'xmlns:zo="').replace("<z:", "<zo:").replace("</z:", "</zo:")
+
+    manager.import_from(write(tmp_path / "prefixed.rdf", body))
+
+    assert manager.find("declaration")[0].fields["title"] == "Claimed by its declaration"

@@ -29,7 +29,7 @@ __all__ = ["ZoteroRdfImporter", "entries_from_text"]
 #: document's declaration rather than on the shape of one exporter's line breaks.
 _ZOTERO_DECLARATION = (
     r"(?s)^\s*(?:<\?[^>]*\?>\s*)?<rdf:RDF\b.*"
-    r'xmlns:z\s*=\s*"http://www\.zotero\.org/namespaces/export#"'
+    r'xmlns:[A-Za-z_][\w.-]*\s*=\s*"http://www\.zotero\.org/namespaces/export#"'
 )
 
 

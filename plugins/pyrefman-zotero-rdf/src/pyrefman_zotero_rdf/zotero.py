@@ -383,7 +383,9 @@ def _identifier_text(text: str, fields: dict[str, str]) -> None:
     value = text.strip()
     for prefix, name in (("DOI ", "DOI"), ("ISSN ", "ISSN"), ("ISBN ", "ISBN")):
         if value.upper().startswith(prefix):
-            fields.setdefault(name, value[len(prefix) :].strip())
+            identifier = value[len(prefix) :].strip()
+            if identifier:
+                fields.setdefault(name, identifier)
             return
     if value.startswith(("http://", "https://")):
         fields.setdefault("URL", value)
