@@ -1,5 +1,5 @@
 An identifier kind is a plugin, and one plugin owns it
-=====================================================
+========================================================
 
 The library decides what an identifier is with a function in the core: a fixed table of
 schemes, a DOI pattern, an arXiv pattern and an ISBN check digit. Adding PMID or DBLP would
