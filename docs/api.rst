@@ -179,6 +179,9 @@ contract and its implementations are read together.
    * - :class:`pyrefman_dblp.DblpResolver`
      - ``pyrefman-dblp``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``dblp``
+   * - :class:`pyrefman_openlibrary.OpenLibraryResolver`
+     - ``pyrefman-openlibrary``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``isbn``
    * - :func:`pyrefman_dblp.dblp_kind`
      - ``pyrefman-dblp``
      - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``dblp``
