@@ -361,9 +361,9 @@ def _read_work(
             fields.update(_date_of(instance))
         for name, value in _publisher_of(instance).items():
             fields.setdefault(name, value)
-        for name, value in _identifiers_of(work, instance).items():
+        for name, value in _identifiers_of(instance).items():
             fields.setdefault(name, value)
-    for name, value in _identifiers_of(work, None).items():
+    for name, value in _identifiers_of(work).items():
         fields.setdefault(name, value)
     return ImportedEntry(key="", type=_type_of(work), fields=fields), ""
 
@@ -519,24 +519,19 @@ def _publisher_of(instance: ElementTree.Element | None) -> dict[str, Any]:
     return fields
 
 
-def _identifiers_of(
-    work: ElementTree.Element, instance: ElementTree.Element | None
-) -> dict[str, Any]:
-    """ISBN, ISSN and DOI from the Instance, falling back to the Work's own identifiers."""
+def _identifiers_of(source: ElementTree.Element) -> dict[str, Any]:
+    """ISBN, ISSN and DOI on a Work or an Instance, first occurrence of each kind."""
     fields: dict[str, Any] = {}
-    for source in (instance, work):
-        if source is None:
+    for block in source:
+        if block.tag != _bf("identifiedBy"):
             continue
-        for block in source:
-            if block.tag != _bf("identifiedBy"):
+        for identifier in block:
+            name = _IDENTIFIERS.get(_local(identifier.tag))
+            if name is None:
                 continue
-            for identifier in block:
-                name = _IDENTIFIERS.get(_local(identifier.tag))
-                if name is None:
-                    continue
-                value = _value_of(identifier)
-                if value:
-                    fields.setdefault(name, value)
+            value = _value_of(identifier)
+            if value:
+                fields.setdefault(name, value)
     return fields
 
 
