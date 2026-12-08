@@ -194,15 +194,17 @@ class ReferenceManager:
 
     @property
     def plugin_warnings(self) -> list[str]:
-        """Plugins that failed to load.
+        """Everything the installation cannot do, reported at startup.
 
         Returns
         -------
         list of str
-            One message per plugin that raised while being discovered. A broken plugin
-            must not stop the library from opening, so it is reported here instead.
+            One message per plugin that raised while being discovered, per resolver
+            whose scheme no installed kind owns and per kind no resolver claims. A
+            broken or incomplete installation must not stop the library from opening,
+            so it is reported here instead.
         """
-        return list(self.registry.warnings)
+        return self.registry.problems()
 
     def add(
         self,

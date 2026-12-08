@@ -1,4 +1,4 @@
-"""Plugins: importers, resolvers, renderers and layouts the core knows by contract."""
+"""Plugins: importers, exporters, resolvers, kinds, layouts and repositories by contract."""
 
 from __future__ import annotations
 
