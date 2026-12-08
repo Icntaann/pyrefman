@@ -15,9 +15,10 @@ print(reference.title, reference.year)
 ```
 
 The package claims two entry-point groups. Under `pyrefman.identifiers` it owns the
-`dblp` scheme: the bare key, the `dblp:` prefix and the `dblp.org/rec/...` URL all parse
-to the same canonical key, case preserved. Under `pyrefman.resolvers` it turns that key
-into CSL fields.
+`dblp` scheme: the `dblp:` prefix and the `dblp.org/rec/...` URL parse to the same
+canonical key, case preserved. A bare key is not a spelling the kind claims, because any
+three-segment slash string would then look like one. Under `pyrefman.resolvers` it turns
+that key into CSL fields.
 
 The resolver reads `https://dblp.org/rec/<key>.xml`, the record dblp addresses by the key
 itself, and never calls the live service from a test. Mapped: title (dblp's trailing period

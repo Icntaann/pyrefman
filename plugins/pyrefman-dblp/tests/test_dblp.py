@@ -9,7 +9,7 @@ import pytest
 from pyrefman_dblp import DblpKind, DblpResolver, to_csl
 
 from pyrefman import ReferenceManager
-from pyrefman.core.resolution import Identifier
+from pyrefman.core.resolution import Identifier, find_identifiers
 from pyrefman.plugins import Registry
 
 DATA = Path(__file__).parent / "data"
@@ -43,7 +43,6 @@ def test_the_prefixed_and_url_spellings_parse_to_one_canonical_key() -> None:
     [
         f"dblp:{KEY}",
         f"DBLP:{KEY}",
-        KEY,
         f"dblp.org/rec/{KEY}",
         f"https://dblp.org/rec/{KEY}",
         f"http://dblp.org/rec/{KEY}",
@@ -67,6 +66,7 @@ def test_the_key_is_never_lower_cased() -> None:
 @pytest.mark.parametrize(
     "not_a_key",
     [
+        KEY,
         "https://example.org/rec/conf/nips/X17",
         "dblp:not-a-key",
         "doi:10.1234/Widgets",
@@ -75,6 +75,17 @@ def test_the_key_is_never_lower_cased() -> None:
 )
 def test_a_value_that_is_not_a_dblp_key_is_not_claimed(not_a_key: str) -> None:
     assert Identifier.parse(not_a_key, registry=registry()) is None
+
+
+@pytest.mark.parametrize(
+    "prose",
+    [
+        "The read/write/execute bits",
+        "src/pyrefman/ports.py",
+    ],
+)
+def test_a_slash_string_in_prose_is_not_a_dblp_key(prose: str) -> None:
+    assert find_identifiers(prose, registry=registry()) == []
 
 
 # --- the record document -----------------------------------------------------

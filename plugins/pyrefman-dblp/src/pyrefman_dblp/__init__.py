@@ -15,14 +15,12 @@ from pyrefman.core.resolution import IdentifierKind
 #: A dblp key is a stream, a venue and a suffix. It is case-sensitive, so never fold it.
 _KEY = r"[A-Za-z][A-Za-z0-9_-]*(?:/[^/\s]+){2,}"
 
-#: The wrappers dblp itself emits: the scheme prefix and the record URL.
+#: The wrappers dblp itself emits: the scheme prefix and the record URL. A bare key is
+#: not a spelling a caller can hand in: any three-segment slash string would be claimed.
 _WRAPPED = re.compile(
     rf"(?:dblp:|(?:https?://)?(?:www\.)?dblp\.org/rec/)(?P<key>{_KEY})(?:\.html|\.xml)?",
     re.IGNORECASE,
 )
-
-#: The bare key, which is the canonical form and what dblp prints in a record.
-_BARE = re.compile(rf"(?P<key>{_KEY})")
 
 _SUFFIXES = (".html", ".xml")
 
@@ -57,8 +55,8 @@ def validate(candidate: str) -> str | None:
     Parameters
     ----------
     candidate : str
-        A ``dblp:`` value, a ``dblp.org/rec/...`` URL with or without ``.html`` or
-        ``.xml``, or the bare key. Surrounding whitespace is ignored.
+        A ``dblp:`` value or a ``dblp.org/rec/...`` URL with or without ``.html`` or
+        ``.xml``. Surrounding whitespace is ignored.
 
     Returns
     -------
@@ -67,33 +65,41 @@ def validate(candidate: str) -> str | None:
         candidate is not a dblp key.
     """
     text = candidate.strip()
-    for pattern in (_WRAPPED, _BARE):
-        match = pattern.fullmatch(text)
-        if match is None:
-            continue
-        key = match.group("key")
-        for suffix in _SUFFIXES:
-            if key.lower().endswith(suffix):
-                key = key[: -len(suffix)]
-                break
-        return key
-    return None
+    match = _WRAPPED.fullmatch(text)
+    if match is None:
+        return None
+    key = match.group("key")
+    for suffix in _SUFFIXES:
+        if key.lower().endswith(suffix):
+            key = key[: -len(suffix)]
+            break
+    return key
 
 
 class DblpKind(IdentifierKind):
     """The identifier kind for a dblp record key.
 
+    Attributes
+    ----------
+    scheme : str
+        ``"dblp"``, the only scheme this package owns.
+    patterns : tuple of re.Pattern
+        The ``dblp:`` prefix and the ``dblp.org/rec/`` URL, each with an optional
+        ``www.`` and an optional ``.html`` or ``.xml`` suffix.
+    validate : callable
+        ``validate``, which returns the bare key or refuses the candidate.
+
     Notes
     -----
     The scheme is ``"dblp"`` and the canonical value is the bare key, such as
-    ``conf/nips/VaswaniSPUJGKP17``. The kind accepts the key behind a ``dblp:``
-    prefix and behind a ``dblp.org/rec/`` URL, with or without the ``.html`` or
-    ``.xml`` suffix dblp answers with. The key is never lower-cased: dblp generates
-    it with mixed case and two spellings of one key must not become two works.
+    ``conf/nips/VaswaniSPUJGKP17``. A bare key is not a spelling the kind accepts —
+    every three-segment slash string would be claimed — so a caller adds the prefix
+    or the record URL. The key is never lower-cased: dblp generates it with mixed case
+    and two spellings of one key must not become two works.
     """
 
     def __init__(self) -> None:
-        super().__init__(scheme="dblp", patterns=(_WRAPPED, _BARE), validate=validate)
+        super().__init__(scheme="dblp", patterns=(_WRAPPED,), validate=validate)
 
 
 def to_csl(document: str | bytes) -> dict[str, Any]:
