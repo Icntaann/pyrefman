@@ -4,6 +4,11 @@ The plugin speaks the ``Resolver`` contract without importing it: a name, the sc
 answers for, and a ``resolve()`` that returns ``(fields, error)``. Every failure becomes an
 error string — a timeout, a malformed body and a DOI Crossref does not know are all normal
 answers to a lookup, not exceptions.
+
+It resolves DOIs but does not say what a DOI looks like: the ``doi`` identifier kind belongs
+to ``pyrefman-doi``, which this package depends on (ADR-0012). That package also carries the
+resolver for every registration agency, so a DOI Crossref does not know still resolves; this
+one declares the better priority and answers first when both are installed.
 """
 
 from __future__ import annotations
@@ -64,10 +69,16 @@ class CrossrefResolver:
         ``"crossref"``, recorded as the provenance source of the fields.
     schemes : tuple of str
         ``("doi",)`` — the only scheme it answers for.
+    priority : int
+        ``5``. Lower wins, so Crossref is asked before the generic DOI resolver's ``10``:
+        its API carries fields the CSL-JSON view leaves out, such as the abstract and the
+        container. A DOI Crossref does not know falls through to that resolver, because the
+        resolve loop tries the next candidate after a failure.
     """
 
     name = "crossref"
     schemes: tuple[str, ...] = ("doi",)
+    priority = 5
 
     def __init__(self, fetch: Callable[[str], dict[str, Any]] | None = None, timeout: float = 15.0):
         self._fetch = fetch or (lambda url: _get_json(url, timeout))
