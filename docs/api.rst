@@ -188,6 +188,9 @@ contract and its implementations are read together.
    * - :class:`pyrefman_pubmed.PubmedResolver`
      - ``pyrefman-pubmed``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``pmid``
+   * - :class:`pyrefman_wikipedia.WikipediaResolver`
+     - ``pyrefman-wikipedia``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``isbn``
    * - :class:`pyrefman_pubmed.PubmedKind`
      - ``pyrefman-pubmed``
      - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``pmid``

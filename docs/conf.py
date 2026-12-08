@@ -70,6 +70,7 @@ IMPLEMENTATIONS = {
         "pyrefman_dblp.DblpResolver",
         "pyrefman_doi.DoiResolver",
         "pyrefman_pubmed.PubmedResolver",
+        "pyrefman_wikipedia.WikipediaResolver",
     ],
     "pyrefman.core.resolution.IdentifierKind": [
         "pyrefman_arxiv.arxiv_kind",
