@@ -15,7 +15,7 @@ import urllib.request
 from collections.abc import Callable
 from typing import Any
 
-from .kind import canonical_isbn, isbn10_from_13
+from .kind import _canonical_isbn, _isbn10_from_13
 
 #: A contact address in the User-Agent is what Open Library asks for; nothing is cached
 #: because the caller decides how often a value is worth asking for (ADR-0011).
@@ -116,11 +116,11 @@ class IsbnResolver:
         Nothing raises. An unknown ISBN is a normal answer to a lookup, and a plugin
         must not take the caller down because a service changed its API.
         """
-        isbn13 = canonical_isbn(identifier)
+        isbn13 = _canonical_isbn(identifier)
         if isbn13 is None:
             return None, f"invalid ISBN {identifier!r}"
 
-        isbn10 = isbn10_from_13(isbn13)
+        isbn10 = _isbn10_from_13(isbn13)
         try:
             return self._lookup(self._fetch, isbn13, isbn10), None
         except LookupError as error:

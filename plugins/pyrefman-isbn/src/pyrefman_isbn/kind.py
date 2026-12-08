@@ -32,10 +32,10 @@ def isbn_kind() -> IdentifierKind:
         Scheme ``"isbn"``, the patterns that find an ISBN and a validator that returns
         the canonical thirteen-digit form or refuses the candidate.
     """
-    return IdentifierKind(scheme="isbn", patterns=(_ISBN,), validate=canonical_isbn)
+    return IdentifierKind(scheme="isbn", patterns=(_ISBN,), validate=_canonical_isbn)
 
 
-def canonical_isbn(candidate: str) -> str | None:
+def _canonical_isbn(candidate: str) -> str | None:
     """Return the thirteen-digit form of an ISBN, or ``None`` when it is not one.
 
     Parameters
@@ -86,7 +86,7 @@ def _isbn13_from_10(value: str) -> str | None:
     return payload + str(check)
 
 
-def isbn10_from_13(value: str) -> str | None:
+def _isbn10_from_13(value: str) -> str | None:
     """The ten-digit twin of a thirteen-digit ISBN, when the scheme has one.
 
     Parameters

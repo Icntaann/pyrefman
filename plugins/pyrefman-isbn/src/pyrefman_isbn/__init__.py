@@ -7,7 +7,7 @@ is registered by the entry point; Google Books and Wikipedia are chosen by const
 
 from __future__ import annotations
 
-from .kind import canonical_isbn, isbn10_from_13, isbn_kind
+from .kind import isbn_kind
 from .sources import IsbnResolver
 
-__all__ = ["IsbnResolver", "canonical_isbn", "isbn10_from_13", "isbn_kind"]
+__all__ = ["IsbnResolver", "isbn_kind"]
