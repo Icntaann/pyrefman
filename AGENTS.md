@@ -10,11 +10,18 @@ Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
 
 - First run `scripts/dev-setup.sh` in a checkout or worktree, then `scripts/check.sh`.
   The check runs ruff, mypy, the core suite, every plugin suite in one process and the
-  warning-free docs build; it fails when that build changes tracked generated files. The
-  pre-commit hook runs the four code checks only.
+  warning-free docs build; it fails when that build changes tracked generated files. A new
+  public object means a row in `docs/api.rst` plus the regenerated `docs/generated` stub in
+  the same commit. The pre-commit hook runs the four code checks only.
 - With a PR open, `gh pr checks --watch` is the direct CI signal; after a plain push,
   `gh run list --limit 1`. CI has failed twice while the local loop looked green.
 - Docs only: `scripts/check.sh --docs-only` after setup.
+- Search with `rg`: it honours `.gitignore`. Every plugin keeps its own `.venv`, so a
+  recursive `grep` over `plugins/` walks site-packages and buries the answer in dependency
+  source.
+- A plugin's whole source is one 200–400 line `__init__.py`. A ticket that touches several
+  packages is worked one package at a time, committing between them; the seven resolvers
+  together are 2,000 lines of code and do not fit in one read.
 - Long files: write a skeleton under 40 lines, then extend it with `edit` in blocks under
   150. A single `write` carrying a few hundred lines fails at the provider and costs a turn.
 - **Text with quotes or backticks goes into a file under `.tmp/`, not into `python3 -c`.** A
@@ -48,25 +55,7 @@ Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
 
 ## Publishing
 
-`$HOME/.pypirc` holds a PyPI token. Never print it; hand it to a tool instead. `twine` is installed
-as a tool (`uv tool install twine`, so it lives in `$HOME/.local/bin`) and reads the file directly:
-
-```sh
-twine upload dist/*                        # --skip-existing re-checks without uploading
-```
-
-`uv publish` does not read `.pypirc`, so it takes the token through the environment:
-
-```sh
-export UV_PUBLISH_TOKEN="$(python3 -c "import configparser,pathlib;c=configparser.ConfigParser();c.read(pathlib.Path.home()/'.pypirc');print(c['pypi']['password'])")"
-uv publish
-```
-
-To cut a release: bump `version` in each package's `pyproject.toml`, add a `CHANGELOG.md` entry,
-run `uv build` in each directory, then upload `dist/` and each `plugins/*/dist/`. A published
-version is immutable — fix forward with a new version. Build every package first, then upload
-the core before any plugin that requires it: a plugin pinned to an unpublished core cannot be
-installed.
+Cutting a release, the token and the upload order: see `docs/agents/publishing.md`.
 
 ## Agent skills
 
