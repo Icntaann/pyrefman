@@ -28,3 +28,19 @@ DblpResolver
 
 .. autoclass:: DblpResolver
    :members:
+
+.. currentmodule:: pyrefman_doi
+
+DoiResolver
+-----------
+
+.. autoclass:: DoiResolver
+   :members:
+
+.. currentmodule:: pyrefman_pubmed
+
+PubmedResolver
+--------------
+
+.. autoclass:: PubmedResolver
+   :members:

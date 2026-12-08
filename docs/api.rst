@@ -130,13 +130,14 @@ use it — see :doc:`plugins` for installation and for what each package writes 
 Each plugin is documented on the page of the port it implements —
 :doc:`generated/pyrefman.ports.Resolver` carries the resolvers,
 :doc:`generated/pyrefman.ports.Importer` the importers,
-:doc:`generated/pyrefman.ports.Exporter` the exporter — so the contract and its
-implementations are read together.
+:doc:`generated/pyrefman.ports.Exporter` the exporter and
+:doc:`generated/pyrefman.core.resolution.IdentifierKind` the identifier kinds — so the
+contract and its implementations are read together.
 
 .. list-table::
    :header-rows: 1
 
-   * - Class
+   * - Implementation
      - Package
      - Implements
    * - :class:`pyrefman_bibtex.BibTeXImporter`
@@ -160,18 +161,33 @@ implementations are read together.
    * - :class:`pyrefman_csv.CsvExporter`
      - ``pyrefman-csv``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``csv``
+   * - :class:`pyrefman_doi.DoiKind`
+     - ``pyrefman-doi``
+     - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``doi``
+   * - :class:`pyrefman_doi.DoiResolver`
+     - ``pyrefman-doi``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``doi``
    * - :class:`pyrefman_crossref.CrossrefResolver`
      - ``pyrefman-crossref``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``doi``
    * - :class:`pyrefman_arxiv.ArxivResolver`
      - ``pyrefman-arxiv``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``arxiv``
+   * - :func:`pyrefman_arxiv.arxiv_kind`
+     - ``pyrefman-arxiv``
+     - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``arxiv``
    * - :class:`pyrefman_dblp.DblpResolver`
      - ``pyrefman-dblp``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``dblp``
    * - :class:`pyrefman_dblp.DblpKind`
      - ``pyrefman-dblp``
      - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``dblp``
+   * - :class:`pyrefman_pubmed.PubmedResolver`
+     - ``pyrefman-pubmed``
+     - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``pmid``
+   * - :class:`pyrefman_pubmed.PubmedKind`
+     - ``pyrefman-pubmed``
+     - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``pmid``
    * - :class:`pyrefman_pdf.PdfImporter`
      - ``pyrefman-pdf``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.pdf``

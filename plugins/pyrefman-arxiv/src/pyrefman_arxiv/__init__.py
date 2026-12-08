@@ -13,6 +13,10 @@ from typing import Any
 
 import arxiv
 
+from .kind import arxiv_kind
+
+__all__ = ["ArxivResolver", "arxiv_kind", "to_csl"]
+
 #: arXiv titles arrive with hard-wrapped lines and stray runs of spaces.
 _SPACES = re.compile(r"\s+")
 

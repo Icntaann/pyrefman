@@ -35,6 +35,35 @@ class FakeResolver:
         return (self.fields, None) if self.error is None else (None, self.error)
 
 
+@dataclass
+class RankedResolver:
+    """Answers one scheme and remembers the value it was handed."""
+
+    name: str = "ranked"
+    schemes: tuple[str, ...] = ("doi",)
+    priority: int = 0
+    seen: list[str] | None = None
+
+    def resolve(self, identifier: str) -> tuple[dict[str, Any] | None, str | None]:
+        if self.seen is not None:
+            self.seen.append(identifier)
+        return {"title": self.name}, None
+
+
+@dataclass
+class UnrankedResolver:
+    """A resolver from before the port named a priority."""
+
+    name: str = "plain"
+    schemes: tuple[str, ...] = ("doi",)
+    seen: list[str] | None = None
+
+    def resolve(self, identifier: str) -> tuple[dict[str, Any] | None, str | None]:
+        if self.seen is not None:
+            self.seen.append(identifier)
+        return {"title": self.name}, None
+
+
 def manager_with(tmp_path: Path, resolver: FakeResolver) -> ReferenceManager:
     registry = Registry()
     registry.register("resolvers", resolver)
@@ -157,6 +186,53 @@ def test_the_fake_resolver_satisfies_the_protocol() -> None:
     assert isinstance(resolver, Resolver)
     fields, error = resolver.resolve("10.1234/widgets")
     assert isinstance(fields, dict) and error is None
+
+
+def test_the_lowest_priority_resolver_answers_first(tmp_path: Path) -> None:
+    rich = RankedResolver(name="rich", priority=10, seen=[])
+    generic = RankedResolver(name="generic", priority=1, seen=[])
+    registry = Registry()
+    registry.register("resolvers", rich)
+    registry.register("resolvers", generic)
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    reference = manager.add(identifier="10.1234/widgets")
+
+    assert reference is not None
+    assert generic.seen == ["10.1234/widgets"]
+    assert rich.seen == []
+    assert reference.provenance["title"]["source"] == "generic"
+
+
+def test_equal_priorities_keep_registration_order(tmp_path: Path) -> None:
+    first = RankedResolver(name="first", priority=5, seen=[])
+    second = RankedResolver(name="second", priority=5, seen=[])
+    registry = Registry()
+    registry.register("resolvers", first)
+    registry.register("resolvers", second)
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    reference = manager.add(identifier="10.1234/widgets")
+
+    assert reference is not None
+    assert first.seen == ["10.1234/widgets"]
+    assert second.seen == []
+    assert reference.provenance["title"]["source"] == "first"
+
+
+def test_a_resolver_without_priority_ranks_as_zero(tmp_path: Path) -> None:
+    ranked = RankedResolver(name="ranked", priority=1, seen=[])
+    plain = UnrankedResolver(seen=[])
+    registry = Registry()
+    registry.register("resolvers", ranked)
+    registry.register("resolvers", plain)
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    reference = manager.add(identifier="10.1234/widgets")
+
+    assert reference is not None
+    assert plain.seen == ["10.1234/widgets"]
+    assert ranked.seen == []
 
 
 def test_an_identifier_without_any_resolver_is_reported(tmp_path: Path) -> None:

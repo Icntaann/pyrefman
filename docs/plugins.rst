@@ -21,6 +21,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-csv``
      - writes a CSV table
      - :class:`pyrefman_csv.CsvExporter`
+   * - ``pyrefman-doi``
+     - owns the DOI kind and resolves any DOI through doi.org content negotiation
+     - :class:`pyrefman_doi.DoiKind`, :class:`pyrefman_doi.DoiResolver`
    * - ``pyrefman-crossref``
      - resolves a DOI through the Crossref API
      - :class:`pyrefman_crossref.CrossrefResolver`
@@ -48,6 +51,9 @@ to, so the contract and its implementations are read in one place: :doc:`api`.
    * - ``pyrefman-medline``
      - imports PubMed ``.nbib`` exports and PubMed XML
      - :class:`pyrefman_medline.MedlineImporter`
+   * - ``pyrefman-pubmed``
+     - resolves a PMID through PubMed and owns the PMID kind
+     - :class:`pyrefman_pubmed.PubmedResolver`, :class:`pyrefman_pubmed.PubmedKind`
    * - ``pyrefman-marc``
      - reads MARCXML from library catalogues
      - :class:`pyrefman_marc.MarcImporter`
@@ -78,6 +84,7 @@ The notes each package ships with
    plugin-bibtex
    plugin-csl
    plugin-csv
+   plugin-doi
    plugin-crossref
    plugin-dblp
    plugin-arxiv
@@ -87,6 +94,7 @@ The notes each package ships with
    plugin-cff
    plugin-endnote
    plugin-medline
+   plugin-pubmed
    plugin-marc
    plugin-bibframe
    plugin-mods

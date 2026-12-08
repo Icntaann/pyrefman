@@ -3,6 +3,28 @@
 All notable changes to `pyrefman` and its plugins. The core and the plugins version
 separately, so one entry per package.
 
+## pyrefman-doi 0.1.0a1 — unreleased
+
+**Added**
+
+- A DOI resolver under the `doi` entry point that asks `https://doi.org/<doi>` for
+  `application/vnd.citationstyles.csl+json`, so Crossref and DataCite DOIs resolve through
+  one call and one provenance source, `doi` (ADR-0010). The standard-library client follows
+  the cross-host redirect, sends a `User-Agent` naming the package, and checks the status
+  and media type before parsing: a 404 or 400 is an error string, never a JSON decode, and a
+  200 carrying a publisher's web page is not a success.
+- The `doi` identifier kind, under the `pyrefman.identifiers` entry point: a bare value, a
+  `doi:` prefix, `https://doi.org/…` and `http://dx.doi.org/…` parse to the bare DOI.
+  DataCite's upper-cased `DOI` echo and its `id` collide with the model, so the caller's
+  spelling wins and the model-owned key is dropped. Crossref's `journal-article` type is
+  mapped to CSL's `article-journal`, while a type DataCite already sends in CSL is left
+  alone.
+
+**Changed**
+
+- The resolver declares `priority = 10`, the fallback behind a resolver with richer
+  agency-specific fields.
+
 ## pyrefman-tei 0.1.0a1 — unreleased
 
 **Added**
@@ -13,10 +35,30 @@ separately, so one entry per package.
   imprint holds place, volume, issue, page, publisher and year, and a URL is a `ptr`.
 - A reference without authors or a year still exports as well-formed TEI.
 
+## pyrefman-arxiv 0.1.0a3 — unreleased
+
+**Added**
+
+- The package owns the arXiv identifier kind: its `pyrefman.identifiers` entry point
+  registers the scheme, so the package being installed is enough for `Identifier.parse` and
+  `find_identifiers` to recognise an arXiv id without the core's fallback.
+- Every accepted spelling parses to one canonical value: the `arxiv:` prefix in any case, an
+  `arxiv.org/abs/…` or `arxiv.org/pdf/…` URL, the bare new-style id and the pre-2007
+  `hep-th/9901001` form. The canonical value is the bare id with any `vN` suffix removed,
+  because a version is a rendition of one work and not a second identifier. A DOI or an ISBN
+  is not claimed.
+
+**Changed**
+
+- Needs `pyrefman` 0.1.0a9, the first release with the identifier-kind contract.
+
 ## pyrefman 0.1.0a9 — unreleased
 
 **Added**
 
+- A resolver can declare an optional `priority`; among the resolvers that claim one scheme,
+  the lowest number is asked first and ties keep registration order. A resolver without the
+  attribute counts as `0` and stays valid (`pyrefman-doi` declares `10` as a fallback).
 - Identifier kinds are a plugin contract: a `pyrefman.identifiers` entry point names the
   scheme it owns, the patterns that find a value in text and the validator that returns the
   canonical form (ADR-0012). `Identifier.parse` and `find_identifiers` consult only the
@@ -85,6 +127,23 @@ separately, so one entry per package.
   encoding guess, so BibTeX decodes UTF-8, a byte-order mark, UTF-16 and Windows-1252 the
   same way every other importer does. The behaviour is unchanged.
 - Needs `pyrefman` 0.1.0a9, the first release with that reader.
+
+## pyrefman-pubmed 0.1.0a1 — unreleased
+
+**Added**
+
+- The PMID identifier kind under `pyrefman.identifiers`: `pmid:` in any case and the two
+  PubMed URL spellings parse to the digits. A PMID is one to eight digits, and bare digits
+  are never claimed — any number could be a page or a year, and the PDF importer's text
+  scan would send all of them to the resolver (ADR-0012).
+- `PubmedResolver` under `pyrefman.resolvers`, answering scheme `pmid` with PubMed's own
+  `efetch.fcgi` XML. The fields are `pyrefman-medline`'s, so a resolved record agrees with
+  an import of the same response body; the PMID travels in
+  `custom.refman.identifiers.pmid`.
+- An unknown PMID, a refused id, a rate limit, a network failure and a malformed body are
+  report lines, never exceptions (ADR-0010). The request names the package and a contact
+  URL in its `User-Agent`.
+- Needs `pyrefman` 0.1.0a9 and `pyrefman-medline` 0.1.0a1.
 
 ## pyrefman-csl 0.1.0a2 — unreleased
 
