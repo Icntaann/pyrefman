@@ -134,8 +134,15 @@ directory wins during a test run and you would test something other than what sh
 Plugins (BibTeX, CSL-JSON, PDF, DOI, citeproc, further repositories) live in their own
 distribution packages and are found through ``entry_points``: groups ``pyrefman.importers``,
 ``pyrefman.exporters``, ``pyrefman.resolvers``, ``pyrefman.enrichers``, ``pyrefman.layouts``,
-``pyrefman.repositories``, ``pyrefman.renderers``. A ``Registry.register_*()`` remains for
-tests where nothing is installed.
+``pyrefman.repositories``, ``pyrefman.renderers``, ``pyrefman.identifiers``. A
+``Registry.register_*()`` remains for tests where nothing is installed.
+
+An identifier kind is a value, not an implementation: the scheme it owns, the patterns that
+find it in text and the validator that returns its canonical form. ``Identifier.parse`` and
+``find_identifiers`` consult only the installed kinds, the registry refuses a second owner of
+a scheme with a warning (ADR-0012), and an error for an unrecognised value names the schemes
+the installation provides. The core keeps its built-in DOI and arXiv shapes until the owning
+packages register their kinds.
 
 **Record format.** One file ``refman.csl.yaml`` per reference, a CSL-JSON object serialised as
 YAML. Required fields ``id`` (UUID) and ``type`` (CSL type). ``citation-key`` carries the BibTeX

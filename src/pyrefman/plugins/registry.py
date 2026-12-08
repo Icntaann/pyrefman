@@ -15,6 +15,7 @@ GROUPS = {
     "layouts": "pyrefman.layouts",
     "repositories": "pyrefman.repositories",
     "renderers": "pyrefman.renderers",
+    "identifiers": "pyrefman.identifiers",
 }
 
 
@@ -31,9 +32,11 @@ class Registry:
     ----------
     plugins : dict
         Kind to ``{name: instance}``, with an entry for every kind in :data:`GROUPS`
-        even when it is empty.
+        even when it is empty. An identifier kind answers to the scheme it owns, so
+        that mapping is keyed by scheme rather than by the entry point's name.
     warnings : list of str
-        Plugins that could not be loaded. Startup continues; the caller is told.
+        Plugins that could not be loaded, and identifier schemes that were already
+        owned. Startup continues; the caller is told.
     """
 
     plugins: dict[str, dict[str, Any]] = field(
@@ -55,7 +58,9 @@ class Registry:
             One of the keys of :data:`GROUPS`.
         plugin : Any
             The instance. Its ``name`` is the name it will answer to, so a second
-            registration under that name replaces the first.
+            registration under that name replaces the first. An identifier kind
+            answers to its ``scheme`` instead, and a second kind for that scheme is
+            refused with a warning: the first owner keeps the scheme (ADR-0012).
 
         Raises
         ------
@@ -65,7 +70,19 @@ class Registry:
         """
         if kind not in GROUPS:
             raise ValueError(f"unknown plugin kind {kind!r}: try one of {', '.join(GROUPS)}")
-        self.plugins[kind][plugin.name] = plugin
+        name = plugin.scheme if kind == "identifiers" else plugin.name
+        self._add(kind, name, plugin)
+
+    def _add(self, kind: str, name: str, plugin: Any) -> None:
+        """Store one plugin, refusing a second owner of an identifier scheme."""
+        if kind == "identifiers" and name in self.plugins[kind]:
+            taken = self.plugins[kind][name]
+            self.warnings.append(
+                f"{GROUPS[kind]}:{name} is already owned by {type(taken).__name__}; "
+                f"ignored the second registration from {type(plugin).__name__}"
+            )
+            return
+        self.plugins[kind][name] = plugin
 
     def of(self, kind: str) -> dict[str, Any]:
         """The plugins of one kind.
@@ -101,6 +118,17 @@ class Registry:
             The live mapping for the ``importers`` kind.
         """
         return self.plugins["importers"]
+
+    @property
+    def identifiers(self) -> dict[str, Any]:
+        """The identifier kinds, keyed by the scheme each one owns.
+
+        Returns
+        -------
+        dict
+            The live mapping for the ``identifiers`` kind.
+        """
+        return self.plugins["identifiers"]
 
     @property
     def renderers(self) -> dict[str, Any]:
@@ -141,8 +169,9 @@ class Registry:
             for entry in load(group):
                 try:
                     instance = entry.load()()
+                    name = instance.scheme if kind == "identifiers" else entry.name
                 except Exception as error:  # noqa: BLE001 - a plugin must not break startup
                     self.warnings.append(f"{group}:{entry.name} failed to load ({error})")
                     continue
-                self.plugins[kind][entry.name] = instance
+                self._add(kind, name, instance)
         return self

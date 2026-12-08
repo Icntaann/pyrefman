@@ -17,6 +17,12 @@ separately, so one entry per package.
 
 **Added**
 
+- Identifier kinds are a plugin contract: a `pyrefman.identifiers` entry point names the
+  scheme it owns, the patterns that find a value in text and the validator that returns the
+  canonical form (ADR-0012). `Identifier.parse` and `find_identifiers` consult only the
+  installed kinds, a second kind for one scheme is refused with a warning, and an
+  unrecognised value's error names the schemes the installation provides. The built-in DOI
+  and arXiv classification is unchanged while the fallback remains.
 - Signature detection: when several importers claim one suffix, an importer's optional
   `signatures` — a literal prefix, an anchored regex or an XML root element name — decide
   which one reads the file (ADR-0008). Ranking is XML root, then longer prefix, then regex,
