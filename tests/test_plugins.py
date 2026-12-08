@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
-from support import FakeEntryPoint
+from support import FakeEntryPoint, stub_kind
 
 from pyrefman import ReferenceManager
 from pyrefman.core.importing import ImportedEntry
@@ -163,6 +163,65 @@ def test_plugin_failures_reach_the_caller(tmp_path: Path) -> None:
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 
     assert any("broken" in warning for warning in manager.plugin_warnings)
+
+
+class FakeResolver:
+    """A resolver that claims one scheme."""
+
+    def __init__(self, name: str = "widgets", schemes: tuple[str, ...] = ("widget",)) -> None:
+        self.name = name
+        self.schemes = schemes
+
+    def resolve(self, identifier: str) -> tuple[dict[str, object] | None, str | None]:
+        return None, "not found"
+
+
+def test_a_resolver_without_an_installed_kind_is_reported(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register("resolvers", FakeResolver())
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    assert manager.plugin_warnings == [
+        "pyrefman.resolvers:widgets claims scheme 'widget' with no installed identifier kind"
+    ]
+
+
+def test_a_kind_without_an_installed_resolver_is_reported(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register("identifiers", stub_kind("arxiv"))
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    assert manager.plugin_warnings == [
+        (
+            "pyrefman.identifiers:arxiv has no installed resolver; "
+            "values of that scheme cannot be looked up"
+        )
+    ]
+
+
+def test_a_healthy_kind_and_resolver_pair_is_silent(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register("identifiers", stub_kind("doi"))
+    registry.register("resolvers", FakeResolver(name="doi", schemes=("doi",)))
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    assert manager.plugin_warnings == []
+
+
+def test_the_installed_plugins_pair_every_kind_with_a_resolver() -> None:
+    assert Registry().discover().problems() == []
+
+
+def test_reading_the_warnings_twice_reports_each_problem_once(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register("resolvers", FakeResolver())
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+    expected = [
+        "pyrefman.resolvers:widgets claims scheme 'widget' with no installed identifier kind"
+    ]
+
+    assert manager.plugin_warnings == expected
+    assert manager.plugin_warnings == expected
 
 
 def test_an_unknown_plugin_kind_is_refused() -> None:
