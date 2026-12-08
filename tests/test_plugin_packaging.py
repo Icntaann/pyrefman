@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from pyrefman.plugins import GROUPS
+
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 
@@ -88,7 +90,24 @@ _PORT_OF_GROUP = {
     "pyrefman.importers": "pyrefman.ports.Importer",
     "pyrefman.exporters": "pyrefman.ports.Exporter",
     "pyrefman.resolvers": "pyrefman.ports.Resolver",
+    "pyrefman.layouts": "pyrefman.ports.Layout",
+    "pyrefman.repositories": "pyrefman.ports.Repository",
 }
+
+
+def test_every_declared_group_maps_to_a_documented_port() -> None:
+    assert set(_PORT_OF_GROUP) == set(GROUPS.values())
+
+    api_rst = (DOCS / "api.rst").read_text(encoding="utf-8")
+    for port in _PORT_OF_GROUP.values():
+        assert port in api_rst, f"docs/api.rst does not document {port}"
+
+
+def test_every_declared_group_is_listed_in_the_plugin_documentation() -> None:
+    plugins_rst = (DOCS / "plugins.rst").read_text(encoding="utf-8")
+
+    for group in GROUPS.values():
+        assert f"``{group}``" in plugins_rst, f"docs/plugins.rst does not list {group}"
 
 
 def implementations() -> dict[str, list[str]]:

@@ -64,9 +64,18 @@ separately, so one entry per package.
   canonical form (ADR-0012). `Identifier.parse` and `find_identifiers` consult only the
   installed kinds, a second kind for one scheme is refused with a warning, and an
   unrecognised value's error names the schemes the installation provides.
+- Startup names the incomplete pairings it can see: `ReferenceManager.plugin_warnings`
+  reports a resolver whose scheme no installed kind owns and a kind no installed resolver
+  claims, alongside the plugins that failed to load. Constructing a manager also raises each
+  of them as a `UserWarning`, so an installation that cannot work says so when a library is
+  opened instead of waiting to be asked. A healthy installation produces none, and reading
+  the property twice repeats no message.
 
 **Changed**
 
+- The `enrichers` and `renderers` entry-point groups are gone: neither had a protocol or a
+  plugin, so the registry promised work the core cannot do (ADR-0015). Every remaining group
+  maps to a documented port, and the packaging contract keeps it that way.
 - The core recognises no identifier on its own. `classify`, its scheme table and its DOI and
   arXiv patterns are gone, and `add(identifier=...)` reads a value only through the kinds the
   installation provides — install an owning package (`pyrefman-doi` for a DOI,

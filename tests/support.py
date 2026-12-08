@@ -10,11 +10,14 @@ from pathlib import Path
 import yaml
 
 from pyrefman import ReferenceManager
-from pyrefman.adapters import RECORD_NAME
+from pyrefman.adapters import RECORD_NAME, DefaultLayout, DirectoryRepository
 from pyrefman.core.importing import ImportedEntry
+from pyrefman.core.keys import default_key
 from pyrefman.core.resolution import IdentifierKind
 from pyrefman.core.selection import Signature
 from pyrefman.plugins import Registry
+from pyrefman.ports import Layout
+from pyrefman.use_cases.context import LibraryContext
 
 WIDGETS = {
     "title": "On Widgets",
@@ -80,6 +83,45 @@ def manager_with(tmp_path: Path, *importers: object) -> ReferenceManager:
     for importer in importers:
         registry.register("importers", importer)
     return ReferenceManager(tmp_path / "library", registry=registry)
+
+
+def context_at(
+    root: Path, registry: Registry | None = None, layout: Layout | None = None
+) -> LibraryContext:
+    """The context a use-case collaborator reads, built without the façade.
+
+    A collaborator's own contract is the subject of its test module, so the test
+    constructs the collaborator with this context rather than through
+    ``ReferenceManager``. Everything a manager would set up is here: the default key
+    rule, a directory store over the same root and the lookups.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        The library root. Nothing is written until a test stores a record.
+    registry : Registry, optional
+        The plugins the collaborator may reach. An empty registry by default, so a test
+        names exactly what is installed.
+    layout : Layout, optional
+        The layout in force. :class:`DefaultLayout` over ``root`` by default; a second
+        context over the same root with another layout is how a test drifts a library.
+
+    Returns
+    -------
+    LibraryContext
+        The live state, with its duplication index built from the store.
+    """
+    chosen = layout if layout is not None else DefaultLayout(root)
+    context = LibraryContext(
+        layout=chosen,
+        key_fn=default_key,
+        unique_keys=True,
+        registry=registry if registry is not None else Registry(),
+        importers=None,
+        repository=DirectoryRepository(chosen),
+    )
+    context.rebuild_lookups()
+    return context
 
 
 @dataclass

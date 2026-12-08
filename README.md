@@ -3,8 +3,8 @@
 Reference management as a Python library.
 
 Records are CSL-JSON serialised as YAML, the index is derived and disposable, and everything
-that talks to the outside world — importers, exporters, resolvers, enrichers, layouts,
-repositories, renderers — is a plugin.
+that talks to the outside world — importers, exporters, resolvers, identifier kinds, layouts,
+repositories — is a plugin.
 
 **Status: alpha.** The v1 ticket set is implemented, but the API can still change between
 alpha releases and nothing is promised about data migration. Use it, expect to re-read the

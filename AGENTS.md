@@ -1,8 +1,8 @@
 # pyrefman — agent notes
 
 `pyrefman` is a Python library that exposes a reference library as an API. Records are
-CSL-JSON serialised as YAML; the index is derived; importers, resolvers, layouts,
-repositories and renderers are plugins.
+CSL-JSON serialised as YAML; the index is derived; importers, exporters, resolvers,
+identifier kinds, layouts and repositories are plugins.
 
 Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
 

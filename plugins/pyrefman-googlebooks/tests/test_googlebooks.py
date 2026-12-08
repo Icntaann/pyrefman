@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
+from email.message import Message
 from pathlib import Path
 from typing import Any, Self
 
@@ -164,6 +165,11 @@ def test_the_default_fetch_names_this_package_in_the_user_agent(
     captured: dict[str, str | None] = {}
 
     class Body:
+        headers = Message()
+        headers["Content-Type"] = "application/json; charset=utf-8"
+        status = 200
+        reason = "OK"
+
         def __enter__(self) -> Self:
             return self
 

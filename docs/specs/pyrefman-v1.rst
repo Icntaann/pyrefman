@@ -121,21 +121,25 @@ directory wins during a test run and you would test something other than what sh
    * - Layer
      - Content
    * - ``core``
-     - ``Reference``, ``Attachment``, ``merge``, ``keys``, ``types`` — pure domain, no I/O
+     - ``Reference``, ``Attachment``, ``merge``, ``keys``, ``types`` — pure domain; the one
+       HTTP call every resolver shares (``core.http``) is the exception
    * - ``ports``
-     - Protocols: ``Repository``, ``Importer``, ``Exporter``, ``Resolver``, ``Enricher``,
-       ``Layout``, ``Renderer``
+     - Protocols: ``Repository``, ``Importer``, ``Exporter``, ``Resolver``, ``Layout``
    * - ``adapters``
      - ``InMemoryRepository``, ``DirectoryRepository``, ``DefaultLayout``
    * - ``api``
      - ``ReferenceManager`` as the single public façade
 
 
-Plugins (BibTeX, CSL-JSON, PDF, DOI, citeproc, further repositories) live in their own
+Plugins (BibTeX, CSL-JSON, PDF, DOI, further repositories) live in their own
 distribution packages and are found through ``entry_points``: groups ``pyrefman.importers``,
-``pyrefman.exporters``, ``pyrefman.resolvers``, ``pyrefman.enrichers``, ``pyrefman.layouts``,
-``pyrefman.repositories``, ``pyrefman.renderers``, ``pyrefman.identifiers``. A
-``Registry.register_*()`` remains for tests where nothing is installed.
+``pyrefman.exporters``, ``pyrefman.resolvers``, ``pyrefman.layouts``,
+``pyrefman.repositories``, ``pyrefman.identifiers``. Every group maps to a port, and no group
+is declared without one (ADR-0015). A ``Registry.register_*()`` remains for tests where
+nothing is installed. Startup reports a resolver whose scheme no installed kind owns and an
+identifier kind no resolver claims: constructing a ``ReferenceManager`` raises one
+``UserWarning`` per problem and ``ReferenceManager.plugin_warnings`` lists the same
+sentences. A healthy installation is silent.
 
 An identifier kind is a value, not an implementation: the scheme it owns, the patterns that
 find it in text and the validator that returns its canonical form. ``Identifier.parse`` and
@@ -312,18 +316,12 @@ Everything that talks to the outside world is a plugin — the core defines only
    * - DOI, arXiv, DataCite, PubMed
      - ``Resolver``
      - identifier contract, duplicate detection
-   * - Citation counts, retraction watch, abstracts
-     - ``Enricher``
-     - merge rule and provenance
    * - SQLite, PostgreSQL, Zotero API, Papis directory
      - ``Repository``
      - port and reconcile semantics
    * - Filing schemes (directories, file names, attachment paths)
      - ``Layout``
      - the ``organize`` call
-   * - Full CSL rendering (citeproc)
-     - ``Renderer``
-     - default ``cite`` (author-year, numeric)
    * - Import from Zotero, Mendeley, Papis
      - ``Importer``
      - merge and identity
@@ -337,7 +335,8 @@ Out of Scope
 - **User interface.** No GUI, no web frontend.
 - **CLI.** A command-line tool is its own project built on the library.
 - **The plugin implementations themselves.** This spec describes the core and the contracts;
-  PDF importer, Crossref resolver and citeproc renderer are separate efforts.
+  PDF importer and Crossref resolver are separate efforts. An Enricher or a Renderer begins
+  with its port (ADR-0015).
 - **Migrating an existing library** — that is, moving a library already in use onto a new
   layout. The mechanism (``organize``) is in the core, the migration is not.
 

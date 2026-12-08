@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
-from support import FakeEntryPoint
+from support import FakeEntryPoint, stub_kind
 
 from pyrefman import ReferenceManager
 from pyrefman.core.importing import ImportedEntry
@@ -165,9 +166,116 @@ def test_plugin_failures_reach_the_caller(tmp_path: Path) -> None:
     assert any("broken" in warning for warning in manager.plugin_warnings)
 
 
+class FakeResolver:
+    """A resolver that claims one scheme."""
+
+    def __init__(self, name: str = "widgets", schemes: tuple[str, ...] = ("widget",)) -> None:
+        self.name = name
+        self.schemes = schemes
+
+    def resolve(self, identifier: str) -> tuple[dict[str, object] | None, str | None]:
+        return None, "not found"
+
+
+def test_a_resolver_without_an_installed_kind_is_reported(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register("resolvers", FakeResolver())
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    assert manager.plugin_warnings == [
+        "pyrefman.resolvers:widgets claims scheme 'widget' with no installed identifier kind"
+    ]
+
+
+def test_a_kind_without_an_installed_resolver_is_reported(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register("identifiers", stub_kind("arxiv"))
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    assert manager.plugin_warnings == [
+        (
+            "pyrefman.identifiers:arxiv has no installed resolver; "
+            "values of that scheme cannot be looked up"
+        )
+    ]
+
+
+def test_a_healthy_kind_and_resolver_pair_is_silent(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register("identifiers", stub_kind("doi"))
+    registry.register("resolvers", FakeResolver(name="doi", schemes=("doi",)))
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    assert manager.plugin_warnings == []
+
+
+def test_the_installed_plugins_pair_every_kind_with_a_resolver() -> None:
+    assert Registry().discover().problems() == []
+
+
+def test_reading_the_warnings_twice_reports_each_problem_once(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register("resolvers", FakeResolver())
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+    expected = [
+        "pyrefman.resolvers:widgets claims scheme 'widget' with no installed identifier kind"
+    ]
+
+    assert manager.plugin_warnings == expected
+    assert manager.plugin_warnings == expected
+
+
 def test_an_unknown_plugin_kind_is_refused() -> None:
     with pytest.raises(ValueError, match="unknown plugin kind"):
         Registry().register("wizards", FakeImporter())
+
+
+def test_a_resolver_without_a_kind_warns_when_the_library_opens(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register("resolvers", FakeResolver())
+
+    with pytest.warns(
+        UserWarning,
+        match="pyrefman.resolvers:widgets claims scheme 'widget' with no installed identifier kind",
+    ):
+        ReferenceManager(tmp_path / "library", registry=registry)
+
+
+def test_a_kind_without_a_resolver_warns_when_the_library_opens(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register("identifiers", stub_kind("arxiv"))
+
+    with pytest.warns(UserWarning, match="pyrefman.identifiers:arxiv has no installed resolver"):
+        ReferenceManager(tmp_path / "library", registry=registry)
+
+
+def test_a_healthy_stub_registry_opens_without_a_warning(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register("identifiers", stub_kind("doi"))
+    registry.register("resolvers", FakeResolver(name="doi", schemes=("doi",)))
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        ReferenceManager(tmp_path / "library", registry=registry)
+
+
+def test_the_installed_plugins_open_without_a_warning(tmp_path: Path) -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        ReferenceManager(tmp_path / "library")
+
+
+def test_a_problem_listed_twice_is_warned_about_once(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.warnings.extend(["pyrefman.importers:broken failed to load (missing)"] * 2)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        ReferenceManager(tmp_path / "library", registry=registry)
+
+    assert [str(warning.message) for warning in caught] == [
+        "pyrefman.importers:broken failed to load (missing)"
+    ]
 
 
 class FakeExporter:
