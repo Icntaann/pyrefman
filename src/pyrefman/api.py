@@ -39,6 +39,7 @@ from .core.resolution import Identifier, ResolutionReport, resolve
 from .core.selection import choose
 from .plugins import Registry, default_registry
 from .ports import AttachmentLayout, Exporter, Importer, Layout, Organizer, Repository
+from .use_cases.context import LibraryContext
 
 
 def _as_key_fn(spec: KeyFn | str) -> KeyFn:
@@ -157,27 +158,195 @@ class ReferenceManager:
         registry: Registry | None = None,
         repository: Repository | None = None,
     ) -> None:
-        self.layout: Layout = layout or DefaultLayout(root)
-        self.key_fn = _as_key_fn(key_fn)
-        self.unique_keys = unique_keys
-        self.registry = registry if registry is not None else default_registry()
-        #: An explicit list wins over discovery — the seam tests need that.
-        self._importers: list[Importer] | None = importers
-        self.repository: Repository = (
-            repository if repository is not None else DirectoryRepository(self.layout)
+        chosen_layout = layout or DefaultLayout(root)
+        self._context = LibraryContext(
+            layout=chosen_layout,
+            key_fn=_as_key_fn(key_fn),
+            unique_keys=unique_keys,
+            registry=registry if registry is not None else default_registry(),
+            #: An explicit list wins over discovery — the seam tests need that.
+            importers=importers,
+            repository=(
+                repository if repository is not None else DirectoryRepository(chosen_layout)
+            ),
         )
-        #: Identifier and normalised title -> reference id. Built once, kept in step,
-        #: because scanning the whole library on every ``add()`` made bulk imports
-        #: quadratic.
-        self._by_identifier: dict[tuple[str, str], str] = {}
-        self._by_title: dict[str, str] = {}
-        self._rebuild_lookups()
-        #: ``(requested, used)`` when the last ``add()`` had to change a key.
-        self.last_collision: tuple[str, str] | None = None
-        #: The account of the last merge, whether triggered by ``add()`` or ``merge()``.
-        self.last_merge: MergeReport | None = None
-        #: What happened the last time an identifier was resolved.
-        self.last_resolution: ResolutionReport | None = None
+        self._context.rebuild_lookups()
+
+    @property
+    def layout(self) -> Layout:
+        """The layout in force.
+
+        Returns
+        -------
+        Layout
+            Assigning a new one does not move files; ``organize()`` does that.
+        """
+        return self._context.layout
+
+    @layout.setter
+    def layout(self, value: Layout) -> None:
+        """Replace the layout without moving anything already stored.
+
+        Parameters
+        ----------
+        value : Layout
+            The layout every use case reads from now on.
+        """
+        self._context.layout = value
+
+    @property
+    def key_fn(self) -> KeyFn:
+        """The rule that derives a missing citation key.
+
+        Returns
+        -------
+        callable
+            Takes the reference and the keys already taken.
+        """
+        return self._context.key_fn
+
+    @key_fn.setter
+    def key_fn(self, value: KeyFn) -> None:
+        """Replace the rule that derives a missing citation key.
+
+        Parameters
+        ----------
+        value : callable
+            Takes the reference and the keys already taken.
+        """
+        self._context.key_fn = value
+
+    @property
+    def unique_keys(self) -> bool:
+        """Whether a colliding key is renamed automatically.
+
+        Returns
+        -------
+        bool
+            ``False`` lets two references keep the same key.
+        """
+        return self._context.unique_keys
+
+    @unique_keys.setter
+    def unique_keys(self, value: bool) -> None:
+        """Choose whether a colliding key is renamed automatically.
+
+        Parameters
+        ----------
+        value : bool
+            ``False`` lets two references keep the same key.
+        """
+        self._context.unique_keys = value
+
+    @property
+    def registry(self) -> Registry:
+        """The plugin registry this manager imports, exports and resolves through.
+
+        Returns
+        -------
+        Registry
+            The same registry every use case reads from.
+        """
+        return self._context.registry
+
+    @registry.setter
+    def registry(self, value: Registry) -> None:
+        """Replace the plugin registry every use case reads from.
+
+        Parameters
+        ----------
+        value : Registry
+            The registry to use from now on.
+        """
+        self._context.registry = value
+
+    @property
+    def repository(self) -> Repository:
+        """The store in use.
+
+        Returns
+        -------
+        Repository
+            Where every use case reads and writes records.
+        """
+        return self._context.repository
+
+    @repository.setter
+    def repository(self, value: Repository) -> None:
+        """Replace the store without copying anything out of the old one.
+
+        Parameters
+        ----------
+        value : Repository
+            The store to use from now on.
+        """
+        self._context.repository = value
+
+    @property
+    def last_collision(self) -> tuple[str, str] | None:
+        """``(requested, used)`` when the last ``add()`` had to change a key.
+
+        Returns
+        -------
+        tuple of (str, str) or None
+            ``None`` when the last call could keep the key it asked for.
+        """
+        return self._context.last_collision
+
+    @last_collision.setter
+    def last_collision(self, value: tuple[str, str] | None) -> None:
+        """Record what the last ``add()`` decided about the key.
+
+        Parameters
+        ----------
+        value : tuple of (str, str) or None
+            ``(requested, used)``, or ``None`` when no key had to change.
+        """
+        self._context.last_collision = value
+
+    @property
+    def last_merge(self) -> MergeReport | None:
+        """The account of the last merge.
+
+        Returns
+        -------
+        MergeReport or None
+            What the last fold into an existing record decided.
+        """
+        return self._context.last_merge
+
+    @last_merge.setter
+    def last_merge(self, value: MergeReport | None) -> None:
+        """Record the account of the last merge.
+
+        Parameters
+        ----------
+        value : MergeReport or None
+            What the fold decided, or ``None`` when nothing was folded.
+        """
+        self._context.last_merge = value
+
+    @property
+    def last_resolution(self) -> ResolutionReport | None:
+        """What the last identifier lookup produced.
+
+        Returns
+        -------
+        ResolutionReport or None
+            The fields found and any error that kept them from being stored.
+        """
+        return self._context.last_resolution
+
+    @last_resolution.setter
+    def last_resolution(self, value: ResolutionReport | None) -> None:
+        """Record what the last identifier lookup produced.
+
+        Parameters
+        ----------
+        value : ResolutionReport or None
+            The result, including its error when the lookup failed.
+        """
+        self._context.last_resolution = value
 
     @property
     def importers(self) -> list[Importer]:
@@ -188,9 +357,7 @@ class ReferenceManager:
         list of Importer
             Read live, so a plugin registered after construction still counts.
         """
-        if self._importers is not None:
-            return self._importers
-        return list(self.registry.importers.values())
+        return self._context.importers
 
     @property
     def plugin_warnings(self) -> list[str]:
@@ -289,7 +456,7 @@ class ReferenceManager:
         if duplicate is not None:
             merged, report = self._fold(duplicate, incoming)
             self.repository.save(merged)
-            self._index(merged)
+            self._context.index(merged)
             self.last_merge = report
             return merged
 
@@ -304,7 +471,7 @@ class ReferenceManager:
 
         incoming.citation_key = used
         self.repository.save(incoming)
-        self._index(incoming)
+        self._context.index(incoming)
         return incoming
 
     def _resolve(self, identifier: str) -> ResolutionReport:
@@ -317,30 +484,16 @@ class ReferenceManager:
 
     def _duplicate_of(self, incoming: Reference) -> Reference | None:
         for identifier in incoming.identifiers():
-            known = self._by_identifier.get(identifier)
+            known = self._context.by_identifier.get(identifier)
             if known is not None:
                 return self.repository.get(known)
 
         title = normalise_title(incoming.title)
         if title:
-            known = self._by_title.get(title)
+            known = self._context.by_title.get(title)
             if known is not None:
                 return self.repository.get(known)
         return None
-
-    def _rebuild_lookups(self) -> None:
-        """Index what decides duplication: identifiers and normalised titles."""
-        self._by_identifier = {}
-        self._by_title = {}
-        for reference in self.repository.all():
-            self._index(reference)
-
-    def _index(self, reference: Reference) -> None:
-        for identifier in reference.identifiers():
-            self._by_identifier[identifier] = reference.id
-        title = normalise_title(reference.title)
-        if title:
-            self._by_title[title] = reference.id
 
     def _adopt_files(self, merged: Reference, folded: Reference) -> Reference:
         """Move a folded reference's managed attachments into the survivor's directory."""
@@ -421,7 +574,7 @@ class ReferenceManager:
         # Record first, index second: a failed write must not leave the index ahead.
         renamed = reference.with_key(new_key)
         self.repository.save(renamed)
-        self._rebuild_lookups()
+        self._context.rebuild_lookups()
         # save() may have relocated the record and its files; return the stored object.
         return self.repository.get(renamed.id) or renamed
 
@@ -461,7 +614,7 @@ class ReferenceManager:
         # Record first, then forget the folded one: a crash leaves a duplicate, not a gap.
         self.repository.save(merged)
         self.repository.delete(other)
-        self._rebuild_lookups()
+        self._context.rebuild_lookups()
         self.last_merge = report
         return report
 
