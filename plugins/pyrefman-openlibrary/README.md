@@ -43,7 +43,7 @@ generic `isbn`.
 ## What the mapping reads
 
 The resolver asks `https://openlibrary.org/api/books?bibkeys=ISBN:{isbn}&format=json&jscmd=data`
-through a standard-library client with a `User-Agent` naming this package. From the
+through the core's shared fetch helper, which sends the one `pyrefman` `User-Agent`. From the
 recorded answer it maps title, authors as literal names, publisher and place, the date,
 the page count and the record URL; the canonical thirteen-digit ISBN and its ten-digit twin
 go to `ISBN` and `custom.identifiers`. Only the standard library is used. Tests answer from

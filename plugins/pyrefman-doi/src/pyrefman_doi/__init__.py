@@ -9,14 +9,12 @@ bare value) are the spellings this kind accepts.
 
 from __future__ import annotations
 
-import json
 import re
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections.abc import Callable
 from typing import Any
 
+from pyrefman.core.http import fetch_json
 from pyrefman.core.resolution import IdentifierKind
 
 #: Where doi.org content negotiation starts. The 302 target is the agency's transform.
@@ -211,7 +209,7 @@ class DoiResolver:
         self, fetch: Callable[[str], dict[str, Any]] | None = None, timeout: float = 15.0
     ) -> None:
         self._fetch: Callable[[str], dict[str, Any]] = fetch or (
-            lambda url: _get_json(url, timeout)
+            lambda url: _document(url, timeout)
         )
 
     def resolve(self, identifier: str) -> tuple[dict[str, Any] | None, str | None]:
@@ -241,11 +239,18 @@ class DoiResolver:
             document = self._fetch(API + urllib.parse.quote(identifier, safe="/"))
         except LookupError as error:
             return None, str(error)
-        except urllib.error.HTTPError as error:
-            return None, f"doi.org answered {error.code} for {identifier}"
-        except urllib.error.URLError as error:
-            return None, f"doi.org unreachable: {error.reason}"
-        except (TimeoutError, TypeError, ValueError, UnicodeDecodeError) as error:
+        except _Answered as answered:
+            return None, f"doi.org answered {answered.status} for {identifier}"
+        except _Unusable as unusable:
+            return None, f"doi.org sent an unusable answer: {unusable}"
+        except TimeoutError as error:  # an injected fetch that timed out
+            return None, f"doi.org sent an unusable answer: {error}"
+        except OSError as error:  # an injected fetch raising HTTPError or URLError
+            code = getattr(error, "code", None)
+            if code is not None:
+                return None, f"doi.org answered {code} for {identifier}"
+            return None, f"doi.org unreachable: {getattr(error, 'reason', error)}"
+        except (TypeError, ValueError) as error:
             return None, f"doi.org sent an unusable answer: {error}"
 
         if not isinstance(document, dict):
@@ -359,17 +364,34 @@ def _date(value: Any) -> dict[str, list[list[int]]] | None:
     return {"date-parts": [first]}
 
 
-def _get_json(url: str, timeout: float) -> dict[str, Any]:
-    """One doi.org answer, refused unless it is CSL JSON."""
-    request = urllib.request.Request(
-        url, headers={"Accept": CSL_MEDIA_TYPE, "User-Agent": USER_AGENT}
+class _Answered(Exception):
+    """A status a source answered with, kept for the resolver's own sentence."""
+
+    def __init__(self, status: int) -> None:
+        super().__init__(f"HTTP {status}")
+        self.status = status
+
+
+class _Unusable(Exception):
+    """An answer that arrived but cannot be read; the message is the helper's sentence."""
+
+
+def _document(url: str, timeout: float) -> dict[str, Any]:
+    """One doi.org answer, read through the shared fetch helper.
+
+    The helper reports a failure as a value, while an injected ``fetch`` raises for one.
+    The default fetch is turned back into that shape here so ``resolve`` keeps one wording
+    path, and the helper's ``kind`` decides which sentence it produces.
+    """
+    answer, document = fetch_json(
+        url, accept=CSL_MEDIA_TYPE, timeout=timeout, media_types=(CSL_MEDIA_TYPE,)
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        media_type = response.headers.get_content_type()
-        body = response.read()
-    if media_type != CSL_MEDIA_TYPE:
-        raise ValueError(f"doi.org answered {media_type}, not CSL JSON")
-    document = json.loads(body.decode("utf-8"))
-    if not isinstance(document, dict):
-        raise TypeError("not an object")
+    if answer.kind in ("status", "redirect"):
+        raise _Answered(answer.status)
+    if answer.kind == "media-type":
+        raise _Unusable(f"doi.org answered {answer.media_type}, not CSL JSON")
+    if answer.kind == "network":
+        raise OSError(answer.error or "")
+    if answer.error is not None:
+        raise _Unusable(answer.error)
     return document

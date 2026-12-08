@@ -14,11 +14,11 @@ one declares the better priority and answers first when both are installed.
 from __future__ import annotations
 
 import json
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections.abc import Callable
 from typing import Any
+
+from pyrefman.core.http import fetch_json
 
 API = "https://api.crossref.org/works/"
 USER_AGENT = "pyrefman-crossref/0.1 (+https://github.com/Icntaann/pyrefman)"
@@ -81,7 +81,7 @@ class CrossrefResolver:
     priority = 5
 
     def __init__(self, fetch: Callable[[str], dict[str, Any]] | None = None, timeout: float = 15.0):
-        self._fetch = fetch or (lambda url: _get_json(url, timeout))
+        self._fetch = fetch or (lambda url: _document(url, timeout))
 
     def resolve(self, identifier: str) -> tuple[dict[str, Any] | None, str | None]:
         """Look a DOI up and return CSL fields, or a reason why there are none.
@@ -108,11 +108,18 @@ class CrossrefResolver:
             message = self._fetch(API + urllib.parse.quote(identifier, safe="/"))
         except LookupError as error:
             return None, str(error)
-        except urllib.error.HTTPError as error:
-            return None, f"crossref answered {error.code} for {identifier}"
-        except urllib.error.URLError as error:
-            return None, f"crossref unreachable: {error.reason}"
-        except (TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as error:
+        except _Answered as answered:
+            return None, f"crossref answered {answered.status} for {identifier}"
+        except _Unusable as unusable:
+            return None, f"crossref sent an unusable answer: {unusable}"
+        except TimeoutError as error:  # an injected fetch that timed out
+            return None, f"crossref sent an unusable answer: {error}"
+        except OSError as error:  # an injected fetch raising HTTPError or URLError
+            code = getattr(error, "code", None)
+            if code is not None:
+                return None, f"crossref answered {code} for {identifier}"
+            return None, f"crossref unreachable: {getattr(error, 'reason', error)}"
+        except (json.JSONDecodeError, UnicodeDecodeError) as error:
             return None, f"crossref sent an unusable answer: {error}"
 
         if not isinstance(message, dict):
@@ -187,17 +194,32 @@ def _names(people: Any) -> list[dict[str, str]]:
     return names
 
 
-def _get_json(url: str, timeout: float) -> dict[str, Any]:
-    """The ``message`` object of a Crossref response."""
-    request = urllib.request.Request(
-        url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"}
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            document: dict[str, Any] = json.loads(response.read().decode("utf-8"))
-            message: dict[str, Any] = document["message"]
-            return message
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            raise LookupError(f"Crossref does not know the DOI in {url}") from error
-        raise
+class _Answered(Exception):
+    """A status a source answered with, kept for the resolver's own sentence."""
+
+    def __init__(self, status: int) -> None:
+        super().__init__(f"HTTP {status}")
+        self.status = status
+
+
+class _Unusable(Exception):
+    """An answer that arrived but cannot be read; the message is the helper's sentence."""
+
+
+def _document(url: str, timeout: float) -> dict[str, Any]:
+    """The ``message`` object of one Crossref answer, read through the shared helper.
+
+    A 404 keeps its own refusal; every other failure is raised in the shape an injected
+    ``fetch`` would use, with the helper's ``kind`` choosing the sentence.
+    """
+    answer, document = fetch_json(url, accept="application/json", timeout=timeout)
+    if answer.kind in ("status", "redirect"):
+        if answer.status == 404:
+            raise LookupError(f"Crossref does not know the DOI in {url}")
+        raise _Answered(answer.status)
+    if answer.kind == "network":
+        raise OSError(answer.error or "")
+    if answer.error is not None:
+        raise _Unusable(answer.error)
+    message: dict[str, Any] = document["message"]
+    return message

@@ -10,13 +10,13 @@ from __future__ import annotations
 
 import json
 import re
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections.abc import Callable
 from typing import Any
 
 from pyrefman_isbn import canonical_isbn, isbn10_from_13
+
+from pyrefman.core.http import fetch_json
 
 API = "https://openlibrary.org/api/books?bibkeys=ISBN:{isbn}&format=json&jscmd=data"
 USER_AGENT = "pyrefman-openlibrary/0.1 (+https://github.com/Icntaann/pyrefman)"
@@ -50,7 +50,7 @@ class OpenLibraryResolver:
     priority = 10
 
     def __init__(self, fetch: Callable[[str], Any] | None = None, timeout: float = 15.0) -> None:
-        self._fetch = fetch or (lambda url: _get_json(url, timeout))
+        self._fetch = fetch or (lambda url: _document(url, timeout))
 
     def resolve(self, identifier: str) -> tuple[dict[str, Any] | None, str | None]:
         """Look one ISBN up and return CSL fields, or a reason why there are none.
@@ -83,11 +83,18 @@ class OpenLibraryResolver:
             fields = _from_open_library(self._fetch, isbn13, isbn10_from_13(isbn13))
         except LookupError as error:
             return None, str(error)
-        except urllib.error.HTTPError as error:
-            return None, f"Open Library answered {error.code} for ISBN {isbn13}"
-        except urllib.error.URLError as error:
-            return None, f"Open Library unreachable: {error.reason}"
-        except (TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as error:
+        except _Answered as answered:
+            return None, f"Open Library answered {answered.status} for ISBN {isbn13}"
+        except _Unusable as unusable:
+            return None, f"Open Library sent an unusable answer: {unusable}"
+        except TimeoutError as error:  # an injected fetch that timed out
+            return None, f"Open Library sent an unusable answer: {error}"
+        except OSError as error:  # an injected fetch raising HTTPError or URLError
+            code = getattr(error, "code", None)
+            if code is not None:
+                return None, f"Open Library answered {code} for ISBN {isbn13}"
+            return None, f"Open Library unreachable: {getattr(error, 'reason', error)}"
+        except (json.JSONDecodeError, UnicodeDecodeError) as error:
             return None, f"Open Library sent an unusable answer: {error}"
         except (KeyError, TypeError, ValueError) as error:
             return None, f"Open Library sent an unexpected record: {error}"
@@ -96,26 +103,33 @@ class OpenLibraryResolver:
         return fields, None
 
 
-def _get_json(url: str, timeout: float) -> Any:
-    """The parsed JSON body of one request.
+class _Answered(Exception):
+    """A status a source answered with, kept for the resolver's own sentence."""
 
-    Parameters
-    ----------
-    url : str
-        The full request URL.
-    timeout : float
-        Seconds before the request is given up on.
+    def __init__(self, status: int) -> None:
+        super().__init__(f"HTTP {status}")
+        self.status = status
 
-    Returns
-    -------
-    Any
-        The decoded body, which the mapping then checks for the shape it expects.
+
+class _Unusable(Exception):
+    """An answer that arrived but cannot be read; the message is the helper's sentence."""
+
+
+def _document(url: str, timeout: float) -> Any:
+    """One Open Library answer, read through the shared fetch helper.
+
+    The helper reports a failure as a value, while an injected ``fetch`` raises for one.
+    The default fetch is turned back into that shape here so ``resolve`` keeps one wording
+    path, and the helper's ``kind`` decides which sentence it produces.
     """
-    request = urllib.request.Request(
-        url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"}
-    )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return json.loads(response.read().decode("utf-8"))
+    answer, document = fetch_json(url, accept="application/json", timeout=timeout)
+    if answer.kind in ("status", "redirect"):
+        raise _Answered(answer.status)
+    if answer.kind == "network":
+        raise OSError(answer.error or "")
+    if answer.error is not None:
+        raise _Unusable(answer.error)
+    return document
 
 
 def _from_open_library(
