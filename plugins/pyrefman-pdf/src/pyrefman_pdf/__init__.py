@@ -1,20 +1,25 @@
 """A PDF importer for pyrefman: what a PDF says about itself, nothing guessed.
 
-XMP first, the DocInfo dictionary second. No text extraction: a title guessed from the first
-page is a title nobody can tell from a real one, and it lands in a record. No network either
-— an identifier found here is resolved by the manager, which the caller can switch off.
+XMP first, the DocInfo dictionary second, then — only when neither carried an identifier —
+the visible text of the first pages. A title is never guessed from that text, and no network
+call is made: an identifier found here is resolved by the manager, which the caller can
+switch off.
 """
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
 from pyrefman.core.importing import ImportedEntry
+from pyrefman.core.resolution import find_identifiers
+
+if TYPE_CHECKING:
+    from pyrefman.plugins import Registry
 
 SPACES = re.compile(r"\s+")
 
@@ -23,15 +28,73 @@ DOI = re.compile(r"(10\.\d{4,9}/[^\s\"<>]+)", re.IGNORECASE)
 
 XMP = "pdf-xmp"
 DOCINFO = "pdf-docinfo"
+TEXT = "pdf-text"
+
+#: How many pages the text scan may read. Page 1 first; later pages only when it is empty.
+TEXT_PAGES = 3
+
+#: The schemes a text hit may land in the record. Other installed kinds are recognised but
+#: have no agreed slot in the record shape (ADR-0009).
+ADOPTED_SCHEMES = frozenset({"doi", "arxiv", "isbn"})
+
+#: A line that names a reference list. Body text never matches: the whole normalised line
+#: has to be one of these.
+REFERENCES_HEADINGS = frozenset(
+    {
+        # English
+        "references",
+        "reference",
+        "references cited",
+        "literature cited",
+        "works cited",
+        "bibliography",
+        "bibliographies",
+        "further reading",
+        "notes and references",
+        "references and notes",
+        # German
+        "literaturverzeichnis",
+        "literatur",
+        "literaturangaben",
+        "literaturliste",
+        "quellen",
+        "quellenverzeichnis",
+        "verwendete literatur",
+        # Romance and Dutch
+        "bibliographie",
+        "références",
+        "referencias",
+        "bibliografía",
+        "bibliografia",
+        "riferimenti",
+        "referenties",
+        "literatuurlijst",
+        "referências",
+    }
+)
+
+#: A numbered section prints ``7 References`` or ``IV. References``.
+SECTION_NUMBER = re.compile(r"^[\divxlc]+[.)]?\s+")
+
+#: A heading may end with a colon or a period, or carry trailing spaces.
+TRAILING_MARKS = re.compile(r"[:.\s]+$")
 
 
 class PdfImporter:
-    """Reads the metadata a PDF carries about itself.
+    """Reads what a PDF says about itself.
 
     XMP first, the DocInfo dictionary second, merged field by field, with each value
-    remembering which of the two it came from. Nothing is guessed from the text, and
-    an identifier found here is left for the manager to resolve — which the caller can
-    switch off.
+    remembering which of the two it came from. Only when neither carried an identifier
+    are the first pages read for one; a title, author or year is never taken from that
+    text. An identifier found here is left for the manager to resolve — which the caller
+    can switch off.
+
+    Parameters
+    ----------
+    registry : Registry, optional
+        Where identifier kinds come from. The manager hands its own registry to the
+        importer before reading, so the text scan recognises exactly what the installation
+        can resolve. ``None`` discovers the installed kinds when the scan runs.
 
     Attributes
     ----------
@@ -39,18 +102,23 @@ class PdfImporter:
         ``"pdf"``, the fallback provenance source.
     extensions : tuple of str
         ``(".pdf",)``.
+    registry : Registry or None
+        The identifier kinds the text scan consults.
     enrich_by_default : bool
-        Whether a record made from a PDF should have its DOI looked up. A PDF record is
-        thin, so the answer is yes; the manager decides whether the network is used.
+        Whether a record made from a PDF should have its identifier looked up. A PDF record
+        is thin, so the answer is yes; the manager decides whether the network is used.
     """
 
     name = "pdf"
     extensions: tuple[str, ...] = (".pdf",)
-    #: A PDF usually carries a DOI, and the record it produces is thin; enrich it.
+    #: A PDF usually carries an identifier, and the record it produces is thin; enrich it.
     enrich_by_default = True
 
+    def __init__(self, registry: Registry | None = None) -> None:
+        self.registry = registry
+
     def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]:
-        """Read one PDF's embedded metadata.
+        """Read one PDF's metadata, then its text when the metadata names no identifier.
 
         Parameters
         ----------
@@ -63,7 +131,8 @@ class PdfImporter:
             One entry, or none when the file is unreadable or names no title — a record
             without a title is not worth creating.
         warnings : list of str
-            Why nothing came out, when nothing did. Empty on success.
+            Why nothing came out, when nothing did; identifier conflicts in the text;
+            and a page that could not be read. Empty on an entirely successful import.
 
         Notes
         -----
@@ -93,6 +162,15 @@ class PdfImporter:
         if not fields.get("title"):
             return [], [f"{path.name}: no title in XMP or the document information dictionary"]
 
+        custom: dict[str, Any] = {}
+        if not any(name in fields for name in ("DOI", "ISBN")):
+            text_fields, custom, text_sources, text_warnings = _from_text(
+                reader, path.name, self.registry
+            )
+            fields.update(text_fields)
+            sources.update(text_sources)
+            warnings.extend(text_warnings)
+
         return [
             ImportedEntry(
                 key="",
@@ -100,7 +178,7 @@ class PdfImporter:
                 fields=fields,
                 source=source,
                 field_sources=sources,
-                warnings=tuple(warnings),
+                custom=custom,
             )
         ], warnings
 
@@ -150,6 +228,99 @@ def _from_docinfo(reader: PdfReader) -> tuple[dict[str, Any], str, list[str]]:
     if doi:
         fields["DOI"] = doi
     return fields, DOCINFO, []
+
+
+def _from_text(
+    reader: PdfReader, name: str, registry: Registry | None
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, str], list[str]]:
+    """Read identifiers from the visible text of the first pages.
+
+    Page 1 is read first; pages 2 and 3 only when it yields nothing, because a DOI on the
+    title page names this work while one further down is likely a citation. A references
+    heading cuts a page at that line and ends the scan: everything under it belongs to a
+    cited work. Identical hits are one hit; two different values of one scheme mean the
+    file does not say which work it is, so that scheme is left out and every candidate is
+    reported.
+
+    Parameters
+    ----------
+    reader : pypdf.PdfReader
+        The open document. Its pages are extracted, never modified.
+    name : str
+        File name for the warning lines.
+    registry : Registry or None
+        Where the identifier kinds come from; ``None`` uses the installed ones.
+
+    Returns
+    -------
+    fields : dict
+        CSL fields the text supplied: ``DOI`` or ``ISBN``.
+    custom : dict
+        Our own slots, with an arXiv id under ``identifiers.arxiv``.
+    sources : dict
+        The provenance source for each field in ``fields``.
+    warnings : list of str
+        Conflicts, unreadable pages and the absence of any identifier.
+    """
+    fields: dict[str, Any] = {}
+    custom: dict[str, Any] = {}
+    sources: dict[str, str] = {}
+    warnings: list[str] = []
+    collected: dict[str, list[str]] = {}
+
+    pages = min(TEXT_PAGES, len(reader.pages))
+    for index in range(pages):
+        try:
+            text = reader.pages[index].extract_text() or ""
+        except Exception as error:  # noqa: BLE001 - one bad page must not cost the file
+            warnings.append(
+                f"{name}: page {index + 1} has no readable text ({type(error).__name__}: {error})"
+            )
+            text = ""
+        text, heading = _cut_at_references(text)
+        for identifier in find_identifiers(text, registry=registry):
+            if identifier.scheme in ADOPTED_SCHEMES:
+                collected.setdefault(identifier.scheme, []).append(identifier.value)
+        if heading:
+            break
+        if index == 0 and collected:
+            break
+
+    for scheme, values in collected.items():
+        distinct = list(dict.fromkeys(values))
+        if len(distinct) > 1:
+            warnings.append(
+                f"{name}: {len(distinct)} different {scheme} values in the text, "
+                f"none adopted: {', '.join(distinct)}"
+            )
+            continue
+        value = distinct[0]
+        if scheme == "arxiv":
+            custom.setdefault("identifiers", {})["arxiv"] = value
+        else:
+            fields[scheme.upper()] = value
+            sources[scheme.upper()] = TEXT
+
+    if not collected:
+        warnings.append(f"{name}: no identifier in the text")
+    return fields, custom, sources, warnings
+
+
+def _cut_at_references(text: str) -> tuple[str, bool]:
+    """The part of a page before its references heading, and whether it had one."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if _is_references_heading(line):
+            return "\n".join(lines[:index]), True
+    return text, False
+
+
+def _is_references_heading(line: str) -> bool:
+    """Whether one line is a reference-list heading and nothing else."""
+    folded = SPACES.sub(" ", line.strip().casefold())
+    folded = SECTION_NUMBER.sub("", folded)
+    folded = TRAILING_MARKS.sub("", folded)
+    return folded in REFERENCES_HEADINGS
 
 
 def _first(value: Any) -> str:

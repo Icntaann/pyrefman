@@ -236,9 +236,13 @@ file at all, an empty file under a contested suffix is skipped with a note inste
 treated as a detection failure, and an importer that declares no signature keeps working as
 before.
 
-Enrichment is on by default: ``import_from(path, enrich=True)`` resolves an identifier found in
-the imported fields before the record settles; ``enrich=False`` turns it off. Importers
-themselves read local files — the network belongs to Resolvers.
+Enrichment follows the importer: ``import_from(path)`` asks it for ``enrich_by_default``
+(true for PDF, false otherwise) and resolves every identifier the importer supplied — a DOI,
+an ISBN and each ``custom.identifiers`` entry — before the record settles. ``enrich=True``
+and ``enrich=False`` decide explicitly. An importer that recognises identifiers may declare a
+writable ``registry`` attribute; the manager hands it its own registry before ``load``, so the
+scan sees exactly the installed kinds. Importers themselves read local files — the network
+belongs to Resolvers.
 
 **Reconcile semantics.** ``missing`` (index knows a reference, file is gone), ``changed`` (file
 modified outside the tool), ``adopted`` (file with valid metadata unknown to the index),

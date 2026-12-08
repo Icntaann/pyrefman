@@ -52,7 +52,7 @@ def test_that_identifier_survives_a_round_trip(tmp_path: Path) -> None:
     reopened = ReferenceManager(tmp_path).find("preprint")[0]
 
     assert record["custom"]["refman"]["identifiers"] == {"arXiv": "2101.00001"}
-    assert reopened.identifiers() == [("arXiv", "2101.00001")]
+    assert reopened.identifiers() == [("arxiv", "2101.00001")]
 
 
 def test_a_stored_identifier_makes_duplicates_recognisable(tmp_path: Path) -> None:
@@ -125,7 +125,7 @@ def test_a_folded_in_identifier_survives_a_merge(tmp_path: Path) -> None:
     manager.merge("widgets2021", newer.citation_key)
 
     folded = manager.find("widgets")[0]
-    assert ("arXiv", "2101.00001") in folded.identifiers()
+    assert ("arxiv", "2101.00001") in folded.identifiers()
 
 
 def test_top_level_model_keys_from_a_resolver_are_ignored(tmp_path: Path) -> None:

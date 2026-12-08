@@ -87,6 +87,13 @@ separately, so one entry per package.
   selection error, so a bulk import continues.
 - A plugin's malformed regex is a non-match, never an import failure, and `(?m)` anchors `^`
   at line starts as documented.
+- `import_from` asks the importer for `enrich_by_default` when the caller does not decide, so
+  a PDF import is enriched as its README always promised, and it resolves every identifier
+  the importer supplied — DOI, ISBN and a resolver's `custom.identifiers` value alike —
+  instead of only `entry.fields["DOI"]`.
+- `Reference.identifiers()` lowercases the scheme as its documentation promised, so an arXiv
+  id stored under `custom.refman.identifiers.arxiv` matches the arXiv resolver's own `arXiv`
+  and a resolved identifier folds into the imported record instead of creating a second one.
 
 ## pyrefman-dblp 0.1.0a1 — unreleased
 
@@ -663,6 +670,29 @@ separately, so one entry per package.
 
 **Note:** this needs `pyrefman` 0.1.0a4 (below) — a resolver may return a `custom`
 payload, and the library reports what it had to ignore instead of dropping it silently.
+
+## pyrefman-pdf 0.1.0a2 — unreleased
+
+**Added**
+
+- Text identifiers, read only when XMP and DocInfo carried none: page 1 first, pages 2 and 3
+  only when it names nothing. The scan consults `find_identifiers`, so the installed DOI,
+  arXiv and ISBN kinds decide what counts; no pattern or check digit lives in this package.
+  A hit lands in `DOI`, `ISBN` or `custom.identifiers.arxiv`; no title, author or year is
+  guessed from the text.
+- A references heading (`References`, `Literaturverzeichnis`, …) cuts the page there and ends
+  the scan, so a cited work's identifier is not adopted. Identical hits are one hit; two
+  different values of one scheme adopt neither and are both named in the report.
+- A PDF is enriched by default even when `import_from` is called without `enrich`, and
+  enrichment asks about every identifier the importer supplied: DOI, ISBN and arXiv id alike.
+
+**Changed**
+
+- The importer takes its identifier kinds from the registry the manager hands it (or the
+  installed kinds when it is used directly), so the scan finds exactly what the installation
+  can resolve. It needs `pyrefman` 0.1.0a9 for the identifier-kind contract.
+- A file whose metadata carries no identifier now says `no identifier in the text` in the
+  import report instead of leaving the miss unmentioned.
 
 ## pyrefman-pdf 0.1.0a1 — 2026-12-06
 
