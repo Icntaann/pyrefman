@@ -15,7 +15,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
-from dataclasses import dataclass
 from typing import Any
 
 from pyrefman.core.resolution import IdentifierKind
@@ -48,8 +47,8 @@ def canonical_doi(candidate: str) -> str | None:
     Returns
     -------
     str or None
-        The value with its prefix or URL removed, spelled as the caller wrote it.
-        ``None`` when what remains is not a DOI.
+        The value with its prefix or URL removed and sentence punctuation stripped,
+        spelled as the caller wrote it. ``None`` when what remains is not a DOI.
     """
     value = candidate.strip()
     for prefix in ("https://doi.org/", "http://dx.doi.org/"):
@@ -59,27 +58,21 @@ def canonical_doi(candidate: str) -> str | None:
     else:
         if value[:4].lower() == "doi:":
             value = value[4:].strip()
+    value = value.rstrip(".,;:!?)]}'\"")
     return value if _BARE_DOI.fullmatch(value) else None
 
 
-@dataclass(frozen=True, kw_only=True)
-class DoiKind(IdentifierKind):
+def doi_kind() -> IdentifierKind:
     """The ``doi`` kind, owned by this package (ADR-0012).
 
-    Attributes
-    ----------
-    scheme : str
-        ``"doi"``, the only scheme this package owns.
-    patterns : tuple of re.Pattern
-        Matches a whole spelling in ``Identifier.parse`` and a DOI inside prose in
-        ``find_identifiers``.
-    validate : callable
+    Returns
+    -------
+    IdentifierKind
+        Scheme ``"doi"``, the pattern that matches a whole spelling in
+        ``Identifier.parse`` and a DOI inside prose in ``find_identifiers``, and
         ``canonical_doi``, which returns the bare value or refuses the candidate.
     """
-
-    scheme: str = "doi"
-    patterns: tuple[re.Pattern[str], ...] = (DOI_PATTERN,)
-    validate: Callable[[str], str | None] = canonical_doi
+    return IdentifierKind(scheme="doi", patterns=(DOI_PATTERN,), validate=canonical_doi)
 
 
 #: Crossref's CSL transform leaves ``type`` in Crossref's vocabulary; DataCite already

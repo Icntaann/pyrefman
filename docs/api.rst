@@ -161,7 +161,7 @@ contract and its implementations are read together.
    * - :class:`pyrefman_csv.CsvExporter`
      - ``pyrefman-csv``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``csv``
-   * - :class:`pyrefman_doi.DoiKind`
+   * - :func:`pyrefman_doi.doi_kind`
      - ``pyrefman-doi``
      - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``doi``
    * - :class:`pyrefman_doi.DoiResolver`
@@ -179,7 +179,7 @@ contract and its implementations are read together.
    * - :class:`pyrefman_dblp.DblpResolver`
      - ``pyrefman-dblp``
      - :class:`Resolver <pyrefman.ports.Resolver>`, scheme ``dblp``
-   * - :class:`pyrefman_dblp.DblpKind`
+   * - :func:`pyrefman_dblp.dblp_kind`
      - ``pyrefman-dblp``
      - :class:`IdentifierKind <pyrefman.core.resolution.IdentifierKind>`, scheme ``dblp``
    * - :class:`pyrefman_isbn.IsbnResolver`

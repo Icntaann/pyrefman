@@ -27,11 +27,13 @@ USER_AGENT = "pyrefman-pubmed/0.1.0a1 (+https://github.com/Icntaann/pyrefman)"
 FetchResult = tuple[int, str]
 
 #: The spellings that claim a PMID: the prefix and the two URL shapes PubMed uses.
+#: A trailing digit boundary keeps a nine-digit value from being claimed as its first
+#: eight; a shorter value inside a longer number is never a PMID.
 PATTERNS = (
-    re.compile(rf"pmid:\s*({_PMID})", re.IGNORECASE),
-    re.compile(rf"(?:https?://)?pubmed\.ncbi\.nlm\.nih\.gov/({_PMID})/?", re.IGNORECASE),
+    re.compile(rf"pmid:\s*({_PMID})(?![0-9])", re.IGNORECASE),
+    re.compile(rf"(?:https?://)?pubmed\.ncbi\.nlm\.nih\.gov/({_PMID})(?![0-9])/?", re.IGNORECASE),
     re.compile(
-        rf"(?:https?://)?(?:www\.)?ncbi\.nlm\.nih\.gov/pubmed/({_PMID})/?",
+        rf"(?:https?://)?(?:www\.)?ncbi\.nlm\.nih\.gov/pubmed/({_PMID})(?![0-9])/?",
         re.IGNORECASE,
     ),
 )

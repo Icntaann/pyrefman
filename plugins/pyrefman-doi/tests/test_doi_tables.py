@@ -9,7 +9,16 @@ row needs.
 from __future__ import annotations
 
 import pytest
-from pyrefman_doi import CSL_TYPES, DATE_FIELDS, TEXT_FIELDS, TYPE_MAP, to_csl
+from pyrefman_doi import (
+    CSL_TYPES,
+    DATE_FIELDS,
+    LIST_FIELDS,
+    NAME_FIELDS,
+    NAME_KEYS,
+    TEXT_FIELDS,
+    TYPE_MAP,
+    to_csl,
+)
 
 KNOWN_TYPES = {
     "journal-article": "article-journal",
@@ -49,6 +58,25 @@ def test_every_text_field_passes_through(name: str) -> None:
 @pytest.mark.parametrize("name", TEXT_FIELDS)
 def test_an_empty_or_odd_text_value_is_left_out(name: str) -> None:
     assert name not in to_csl({"title": "X", name: 42})
+
+
+@pytest.mark.parametrize("name", LIST_FIELDS)
+def test_every_list_field_takes_its_first_entry(name: str) -> None:
+    fields = to_csl({"title": "X", name: ["1745-2473", "1745-2481"]})
+
+    assert fields[name] == "1745-2473"
+
+
+@pytest.mark.parametrize("name", NAME_FIELDS)
+def test_every_name_field_lands_on_its_own_field(name: str) -> None:
+    person = {"family": "Smith", "given": "Jane"}
+
+    assert to_csl({"title": "X", name: [person]})[name] == [person]
+
+
+@pytest.mark.parametrize("key", NAME_KEYS)
+def test_every_name_key_is_kept(key: str) -> None:
+    assert to_csl({"title": "X", "author": [{key: "value"}]})["author"] == [{key: "value"}]
 
 
 @pytest.mark.parametrize("name", DATE_FIELDS)

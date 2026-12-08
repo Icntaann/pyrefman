@@ -15,6 +15,10 @@ RESERVED = frozenset({"id", "type", "citation-key", "custom"})
 #: Keys inside ``custom.refman`` that belong to the model; a plugin may not set them.
 MODEL_OWNED = frozenset({"aliases", "attachments", "provenance"})
 
+#: Schemes whose values name the same work whatever their case. A dblp key is not one of
+#: them: dblp generates it with mixed case, and two spellings are two records.
+CASE_INSENSITIVE_SCHEMES = frozenset({"arxiv", "doi", "isbn", "pmid"})
+
 #: A citation key becomes a directory name, so it must not carry separators or
 #: traversal. Kept narrow on purpose: BibTeX keys are letters, digits and ``:.-_``.
 KEY_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
@@ -56,6 +60,13 @@ def now() -> str:
         Seconds precision, so two writes within one second compare equal.
     """
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _identifier_pair(scheme: str, value: str) -> tuple[str, str]:
+    """One identifier as the model compares it: scheme folded, value folded if safe."""
+    folded = scheme.lower()
+    stripped = value.strip()
+    return folded, stripped.lower() if folded in CASE_INSENSITIVE_SCHEMES else stripped
 
 
 @dataclass(frozen=True)
@@ -208,19 +219,21 @@ class Reference:
         Returns
         -------
         list of tuple of (str, str)
-            Scheme and value, lowercased. Empty values are left out, so every pair is
-            worth comparing.
+            Scheme and value, with the scheme lower-cased. The value is lower-cased too
+            for a scheme whose values are case-insensitive (DOI, arXiv, ISBN, PMID) and
+            kept as stored otherwise, because a dblp key is case-sensitive. Empty values
+            are left out, so every pair is worth comparing.
         """
         found: list[tuple[str, str]] = []
         for name in ("DOI", "ISBN", "arXiv"):
             value = self.fields.get(name)
             if isinstance(value, str) and value.strip():
-                found.append((name.lower(), value.strip().lower()))
+                found.append(_identifier_pair(name, value))
         extra = self.refman_extra.get("identifiers")
         if isinstance(extra, dict):
             for name, value in extra.items():
                 if isinstance(value, str) and value.strip():
-                    found.append((str(name).lower(), value.strip().lower()))
+                    found.append(_identifier_pair(str(name), value))
         return found
 
     # --- keys ----------------------------------------------------------------

@@ -21,7 +21,7 @@ classifiers = [
 dev = ["pytest>=8"]
 
 [project.entry-points."pyrefman.identifiers"]
-doi = "pyrefman_doi:DoiKind"
+doi = "pyrefman_doi:doi_kind"
 
 [project.entry-points."pyrefman.resolvers"]
 doi = "pyrefman_doi:DoiResolver"

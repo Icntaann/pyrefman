@@ -6,10 +6,10 @@ import urllib.error
 from pathlib import Path
 
 import pytest
-from pyrefman_dblp import DblpKind, DblpResolver, to_csl
+from pyrefman_dblp import DblpResolver, dblp_kind, to_csl
 
 from pyrefman import ReferenceManager
-from pyrefman.core.resolution import Identifier
+from pyrefman.core.resolution import Identifier, find_identifiers
 from pyrefman.plugins import Registry
 
 DATA = Path(__file__).parent / "data"
@@ -24,7 +24,7 @@ def recorded(name: str) -> str:
 def registry() -> Registry:
     """A registry with only the DBLP kind, so nothing else claims the value."""
     built = Registry()
-    built.register("identifiers", DblpKind())
+    built.register("identifiers", dblp_kind())
     return built
 
 
@@ -43,7 +43,6 @@ def test_the_prefixed_and_url_spellings_parse_to_one_canonical_key() -> None:
     [
         f"dblp:{KEY}",
         f"DBLP:{KEY}",
-        KEY,
         f"dblp.org/rec/{KEY}",
         f"https://dblp.org/rec/{KEY}",
         f"http://dblp.org/rec/{KEY}",
@@ -67,6 +66,7 @@ def test_the_key_is_never_lower_cased() -> None:
 @pytest.mark.parametrize(
     "not_a_key",
     [
+        KEY,
         "https://example.org/rec/conf/nips/X17",
         "dblp:not-a-key",
         "doi:10.1234/Widgets",
@@ -75,6 +75,17 @@ def test_the_key_is_never_lower_cased() -> None:
 )
 def test_a_value_that_is_not_a_dblp_key_is_not_claimed(not_a_key: str) -> None:
     assert Identifier.parse(not_a_key, registry=registry()) is None
+
+
+@pytest.mark.parametrize(
+    "prose",
+    [
+        "The read/write/execute bits",
+        "src/pyrefman/ports.py",
+    ],
+)
+def test_a_slash_string_in_prose_is_not_a_dblp_key(prose: str) -> None:
+    assert find_identifiers(prose, registry=registry()) == []
 
 
 # --- the record document -----------------------------------------------------
@@ -177,7 +188,7 @@ def test_a_document_that_is_not_a_record_is_a_reason() -> None:
 
 def test_the_plugin_creates_a_reference_through_the_api(tmp_path: Path) -> None:
     registry = Registry()
-    registry.register("identifiers", DblpKind())
+    registry.register("identifiers", dblp_kind())
     registry.register("resolvers", DblpResolver(fetch=lambda key: recorded("knuth.xml")))
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 
@@ -191,7 +202,7 @@ def test_the_plugin_creates_a_reference_through_the_api(tmp_path: Path) -> None:
 
 def test_two_spellings_fold_into_one_reference(tmp_path: Path) -> None:
     registry = Registry()
-    registry.register("identifiers", DblpKind())
+    registry.register("identifiers", dblp_kind())
     registry.register("resolvers", DblpResolver(fetch=lambda key: recorded("vaswani.xml")))
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 

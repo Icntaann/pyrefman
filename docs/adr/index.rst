@@ -19,4 +19,5 @@ rejected alternative.
    0010-doi-resolution-is-our-own-client
    0011-isbn-resolution-asks-one-source
    0012-an-identifier-kind-is-a-plugin
+   0013-the-wikipedia-isbn-source-asks-wikidata
 

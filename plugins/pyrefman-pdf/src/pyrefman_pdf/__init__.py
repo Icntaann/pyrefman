@@ -23,9 +23,6 @@ if TYPE_CHECKING:
 
 SPACES = re.compile(r"\s+")
 
-#: How a DOI may be spelled in a metadata field.
-DOI = re.compile(r"(10\.\d{4,9}/[^\s\"<>]+)", re.IGNORECASE)
-
 XMP = "pdf-xmp"
 DOCINFO = "pdf-docinfo"
 TEXT = "pdf-text"
@@ -33,9 +30,16 @@ TEXT = "pdf-text"
 #: How many pages the text scan may read. Page 1 first; later pages only when it is empty.
 TEXT_PAGES = 3
 
-#: The schemes a text hit may land in the record. Other installed kinds are recognised but
-#: have no agreed slot in the record shape (ADR-0009).
-ADOPTED_SCHEMES = frozenset({"doi", "arxiv", "isbn"})
+#: Where an adopted scheme lands in the record: a CSL field, or a slot of our own.
+#: A scheme not in this table is recognised but has no agreed slot (ADR-0009).
+SCHEME_SLOTS = {
+    "arxiv": "custom.identifiers.arxiv",
+    "doi": "DOI",
+    "isbn": "ISBN",
+}
+
+#: The schemes a metadata or text hit may land in the record.
+ADOPTED_SCHEMES = frozenset(SCHEME_SLOTS)
 
 #: A line that names a reference list. Body text never matches: the whole normalised line
 #: has to be one of these.
@@ -103,7 +107,7 @@ class PdfImporter:
     extensions : tuple of str
         ``(".pdf",)``.
     registry : Registry or None
-        The identifier kinds the text scan consults.
+        The identifier kinds the metadata and text scan consult.
     enrich_by_default : bool
         Whether a record made from a PDF should have its identifier looked up. A PDF record
         is thin, so the answer is yes; the manager decides whether the network is used.
@@ -131,8 +135,9 @@ class PdfImporter:
             One entry, or none when the file is unreadable or names no title — a record
             without a title is not worth creating.
         warnings : list of str
-            Why nothing came out, when nothing did; identifier conflicts in the text;
-            and a page that could not be read. Empty on an entirely successful import.
+            Why nothing came out, when nothing did. Warnings about a record that *was*
+            produced — a conflict in the text, a page that could not be read — ride on
+            the entry's ``warnings`` instead, so the report lists each once.
 
         Notes
         -----
@@ -141,8 +146,8 @@ class PdfImporter:
         """
         try:
             reader = PdfReader(str(path))
-            xmp_fields, _, _ = _from_xmp(reader)
-            info_fields, _, _ = _from_docinfo(reader)
+            xmp_fields, xmp_custom, _, _ = _from_xmp(reader, self.registry)
+            info_fields, info_custom, _, _ = _from_docinfo(reader, self.registry)
             # XMP wins per field; DocInfo fills what it left empty. Each value keeps the
             # source it came from, because the two are not equally trustworthy.
             fields = dict(info_fields)
@@ -151,6 +156,7 @@ class PdfImporter:
                 fields[name] = value
                 sources[name] = XMP
             source = XMP if sources.get("title") == XMP else DOCINFO
+            custom = _merge_custom(info_custom, xmp_custom)
             warnings: list[str] = []
         except (PdfReadError, OSError, ValueError, RecursionError) as error:
             return [], [f"{path.name}: unreadable PDF ({error})"]
@@ -162,13 +168,13 @@ class PdfImporter:
         if not fields.get("title"):
             return [], [f"{path.name}: no title in XMP or the document information dictionary"]
 
-        custom: dict[str, Any] = {}
         if not any(name in fields for name in ("DOI", "ISBN")):
-            text_fields, custom, text_sources, text_warnings = _from_text(
+            text_fields, text_custom, text_sources, text_warnings = _from_text(
                 reader, path.name, self.registry
             )
             fields.update(text_fields)
             sources.update(text_sources)
+            custom = _merge_custom(text_custom, custom)
             warnings.extend(text_warnings)
 
         return [
@@ -179,15 +185,19 @@ class PdfImporter:
                 source=source,
                 field_sources=sources,
                 custom=custom,
+                warnings=tuple(warnings),
             )
-        ], warnings
+        ], []
 
 
-def _from_xmp(reader: PdfReader) -> tuple[dict[str, Any], str, list[str]]:
+def _from_xmp(
+    reader: PdfReader, registry: Registry | None
+) -> tuple[dict[str, Any], dict[str, Any], str, list[str]]:
     fields: dict[str, Any] = {}
+    custom: dict[str, Any] = {}
     xmp = getattr(reader, "xmp_metadata", None)
     if xmp is None:
-        return fields, XMP, []
+        return fields, custom, XMP, []
 
     title = _first(xmp.dc_title)
     if title:
@@ -202,17 +212,20 @@ def _from_xmp(reader: PdfReader) -> tuple[dict[str, Any], str, list[str]]:
     if issued:
         fields["issued"] = {"date-parts": [issued]}
 
-    doi = _doi_from(xmp.dc_identifier or [])
-    if doi:
-        fields["DOI"] = doi
-    return fields, XMP, []
+    identifier_fields, identifier_custom = _from_metadata(xmp.dc_identifier or [], registry)
+    fields.update(identifier_fields)
+    custom.update(identifier_custom)
+    return fields, custom, XMP, []
 
 
-def _from_docinfo(reader: PdfReader) -> tuple[dict[str, Any], str, list[str]]:
+def _from_docinfo(
+    reader: PdfReader, registry: Registry | None
+) -> tuple[dict[str, Any], dict[str, Any], str, list[str]]:
     fields: dict[str, Any] = {}
+    custom: dict[str, Any] = {}
     info = reader.metadata
     if info is None:
-        return fields, DOCINFO, []
+        return fields, custom, DOCINFO, []
 
     title = _clean(info.get("/Title", ""))
     if title:
@@ -224,10 +237,48 @@ def _from_docinfo(reader: PdfReader) -> tuple[dict[str, Any], str, list[str]]:
 
     # /CreationDate is when the file was written — a re-export would claim this year.
 
-    doi = _doi_from([str(info.get("/Subject", "")), str(info.get("/Keywords", ""))])
-    if doi:
-        fields["DOI"] = doi
-    return fields, DOCINFO, []
+    values = [str(info.get("/Subject", "")), str(info.get("/Keywords", ""))]
+    identifier_fields, identifier_custom = _from_metadata(values, registry)
+    fields.update(identifier_fields)
+    custom.update(identifier_custom)
+    return fields, custom, DOCINFO, []
+
+
+def _from_metadata(
+    values: str | list[Any], registry: Registry | None
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The identifiers a metadata field spells, one value per adopted scheme."""
+    fields: dict[str, Any] = {}
+    custom: dict[str, Any] = {}
+    seen: set[str] = set()
+    texts = [values] if isinstance(values, str) else values
+    for value in texts:
+        for identifier in find_identifiers(str(value), registry=registry):
+            if identifier.scheme not in SCHEME_SLOTS or identifier.scheme in seen:
+                continue
+            seen.add(identifier.scheme)
+            _store(identifier.scheme, identifier.value, fields, custom)
+    return fields, custom
+
+
+def _store(scheme: str, value: str, fields: dict[str, Any], custom: dict[str, Any]) -> None:
+    """Put one adopted value in the CSL field or our own slot the table names."""
+    slot = SCHEME_SLOTS[scheme]
+    if slot.startswith("custom."):
+        custom.setdefault("identifiers", {})[slot.rpartition(".")[2]] = value
+    else:
+        fields[slot] = value
+
+
+def _merge_custom(low: dict[str, Any], high: dict[str, Any]) -> dict[str, Any]:
+    """Our own slots, with ``high`` winning per key and the identifiers block merged."""
+    merged: dict[str, Any] = dict(low)
+    for name, value in high.items():
+        if isinstance(value, dict) and isinstance(merged.get(name), dict):
+            merged[name] = {**merged[name], **value}
+        else:
+            merged[name] = value
+    return merged
 
 
 def _from_text(
@@ -294,12 +345,9 @@ def _from_text(
                 f"none adopted: {', '.join(distinct)}"
             )
             continue
-        value = distinct[0]
-        if scheme == "arxiv":
-            custom.setdefault("identifiers", {})["arxiv"] = value
-        else:
-            fields[scheme.upper()] = value
-            sources[scheme.upper()] = TEXT
+        _store(scheme, distinct[0], fields, custom)
+        if not SCHEME_SLOTS[scheme].startswith("custom."):
+            sources[SCHEME_SLOTS[scheme]] = TEXT
 
     if not collected:
         warnings.append(f"{name}: no identifier in the text")
@@ -349,11 +397,3 @@ def _date(value: Any) -> list[int] | None:
     if len(digits) >= 8:
         parts.append(int(digits[6:8]))
     return parts
-
-
-def _doi_from(values: str | list[str]) -> str:
-    for value in [values] if isinstance(values, str) else values:
-        match = DOI.search(str(value))
-        if match:
-            return match.group(1).rstrip(".,;")
-    return ""

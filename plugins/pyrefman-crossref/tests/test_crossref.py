@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from pyrefman_crossref import CrossrefResolver, to_csl
-from pyrefman_doi import DoiKind, DoiResolver
+from pyrefman_doi import DoiResolver, doi_kind
 
 from pyrefman import ReferenceManager
 from pyrefman.core.resolution import Identifier
@@ -183,7 +183,7 @@ def test_the_requested_identifier_is_always_in_the_result() -> None:
 
 def test_the_plugin_creates_a_reference_through_the_api(tmp_path: Path) -> None:
     registry = Registry()
-    registry.register("identifiers", DoiKind())
+    registry.register("identifiers", doi_kind())
     registry.register("resolvers", CrossrefResolver(fetch=fake_fetch()))
     manager = ReferenceManager(tmp_path / "library", registry=registry)
 
@@ -197,7 +197,7 @@ def test_the_plugin_creates_a_reference_through_the_api(tmp_path: Path) -> None:
 
 def test_a_failed_lookup_creates_nothing(tmp_path: Path) -> None:
     registry = Registry()
-    registry.register("identifiers", DoiKind())
+    registry.register("identifiers", doi_kind())
     registry.register(
         "resolvers", CrossrefResolver(fetch=fake_fetch(error=LookupError("unknown DOI")))
     )
@@ -252,7 +252,7 @@ def test_a_crossref_doi_is_answered_by_crossref_when_both_resolvers_are_installe
 ) -> None:
     registry = Registry()
     # The generic resolver first, so priority and not registration order decides.
-    registry.register("identifiers", DoiKind())
+    registry.register("identifiers", doi_kind())
     registry.register("resolvers", DoiResolver(fetch=fake_doi_fetch()))
     registry.register("resolvers", CrossrefResolver(fetch=fake_fetch()))
     manager = ReferenceManager(tmp_path / "library", registry=registry)
@@ -269,7 +269,7 @@ def test_a_doi_crossref_does_not_know_falls_through_to_the_generic_resolver(
     tmp_path: Path,
 ) -> None:
     registry = Registry()
-    registry.register("identifiers", DoiKind())
+    registry.register("identifiers", doi_kind())
     registry.register(
         "resolvers", CrossrefResolver(fetch=fake_fetch(error=LookupError("unknown DOI")))
     )

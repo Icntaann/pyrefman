@@ -21,7 +21,7 @@ classifiers = [
 dev = ["pytest>=8"]
 
 [project.entry-points."pyrefman.identifiers"]
-dblp = "pyrefman_dblp:DblpKind"
+dblp = "pyrefman_dblp:dblp_kind"
 
 [project.entry-points."pyrefman.resolvers"]
 dblp = "pyrefman_dblp:DblpResolver"

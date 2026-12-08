@@ -48,6 +48,21 @@ def test_a_search_url_is_not_an_identifier() -> None:
     assert parse("https://pubmed.ncbi.nlm.nih.gov/?term=12345") is None
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "pmid:123456789",
+        "https://pubmed.ncbi.nlm.nih.gov/123456789/",
+        "https://www.ncbi.nlm.nih.gov/pubmed/123456789",
+    ],
+)
+def test_a_nine_digit_value_is_refused_not_truncated(text: str) -> None:
+    registry = Registry()
+    registry.register("identifiers", PubmedKind())
+
+    assert find_identifiers(text, registry=registry) == []
+
+
 def test_a_text_scan_finds_a_prefixed_pmid_but_not_a_bare_number() -> None:
     registry = Registry()
     registry.register("identifiers", PubmedKind())

@@ -74,8 +74,8 @@ IMPLEMENTATIONS = {
     ],
     "pyrefman.core.resolution.IdentifierKind": [
         "pyrefman_arxiv.arxiv_kind",
-        "pyrefman_dblp.DblpKind",
-        "pyrefman_doi.DoiKind",
+        "pyrefman_dblp.dblp_kind",
+        "pyrefman_doi.doi_kind",
         "pyrefman_isbn.isbn_kind",
         "pyrefman_pubmed.PubmedKind",
     ],

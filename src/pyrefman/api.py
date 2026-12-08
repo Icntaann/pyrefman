@@ -60,34 +60,45 @@ def _file_digest(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
-def _supplied_identifiers(entry: ImportedEntry) -> list[str]:
-    """Every identifier one imported entry carries, spelled with its scheme.
+def _supplied_identifiers(entry: ImportedEntry, registry: Registry) -> list[str]:
+    """Every identifier one imported entry carries, spelled as a kind accepts it.
 
-    The scheme prefix makes the value unambiguous even when the installed kind's pattern
-    is narrower than the import format. A DOI or ISBN is a CSL field; anything else the
-    importer put in ``custom.identifiers`` is read under its own scheme. Equal values are
-    asked about once.
+    A value is handed over as the importer wrote it when an installed kind parses it
+    that way, and with its scheme prefix otherwise. The raw spelling keeps a DOI stored
+    as a URL a DOI; the prefix is what a scheme whose canonical form is not itself an
+    accepted spelling needs, such as a bare dblp key. A DOI or ISBN is a CSL field;
+    anything else the importer put in ``custom.identifiers`` is read under its own
+    scheme. Equal values are asked about once.
 
     Parameters
     ----------
     entry : ImportedEntry
         What one importer returned.
+    registry : Registry
+        The kinds the installation resolves with, so the spelling is one they accept.
 
     Returns
     -------
     list of str
-        Values such as ``"doi:10.1234/x"``, in DOI, ISBN, then custom order.
+        Values such as ``"10.1234/x"`` or ``"dblp:conf/nips/X"``, in DOI, ISBN, then
+        custom order.
     """
     found: list[str] = []
+
+    def spelling(scheme: str, value: str) -> str:
+        return (
+            value if Identifier.parse(value, registry=registry) is not None else f"{scheme}:{value}"
+        )
+
     for name in ("DOI", "ISBN"):
         value = entry.fields.get(name)
         if isinstance(value, str) and value.strip():
-            found.append(f"{name.lower()}:{value.strip()}")
+            found.append(spelling(name.lower(), value.strip()))
     custom = entry.custom.get("identifiers")
     if isinstance(custom, dict):
         for scheme, value in custom.items():
             if isinstance(value, str) and value.strip():
-                found.append(f"{scheme}:{value.strip()}")
+                found.append(spelling(scheme, value.strip()))
     return list(dict.fromkeys(found))
 
 
@@ -882,7 +893,7 @@ class ReferenceManager:
                 report.added.append(reference.id)
 
             if enrich:
-                for identifier in _supplied_identifiers(entry):
+                for identifier in _supplied_identifiers(entry, self.registry):
                     resolved = self.add(identifier=identifier, type=reference.type)
                     resolution = self.last_resolution
                     if resolution is not None and resolution.error is not None:
