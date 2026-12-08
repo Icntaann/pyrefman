@@ -81,12 +81,13 @@ def test_a_plugin_ships_its_code_tests_and_documentation(
     )
 
 
-#: The entry-point group of a plugin, and the port page its implementations are listed on.
+#: The entry-point group of a plugin, and the port or kind page its implementations are
+#: listed on.
 _PORT_OF_GROUP = {
+    "pyrefman.identifiers": "pyrefman.core.resolution.IdentifierKind",
     "pyrefman.importers": "pyrefman.ports.Importer",
     "pyrefman.exporters": "pyrefman.ports.Exporter",
     "pyrefman.resolvers": "pyrefman.ports.Resolver",
-    "pyrefman.identifiers": "pyrefman.core.resolution.IdentifierKind",
 }
 
 

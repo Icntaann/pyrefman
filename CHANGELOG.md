@@ -13,6 +13,23 @@ separately, so one entry per package.
   imprint holds place, volume, issue, page, publisher and year, and a URL is a `ptr`.
 - A reference without authors or a year still exports as well-formed TEI.
 
+## pyrefman-arxiv 0.1.0a3 — unreleased
+
+**Added**
+
+- The package owns the arXiv identifier kind: its `pyrefman.identifiers` entry point
+  registers the scheme, so the package being installed is enough for `Identifier.parse` and
+  `find_identifiers` to recognise an arXiv id without the core's fallback.
+- Every accepted spelling parses to one canonical value: the `arxiv:` prefix in any case, an
+  `arxiv.org/abs/…` or `arxiv.org/pdf/…` URL, the bare new-style id and the pre-2007
+  `hep-th/9901001` form. The canonical value is the bare id with any `vN` suffix removed,
+  because a version is a rendition of one work and not a second identifier. A DOI or an ISBN
+  is not claimed.
+
+**Changed**
+
+- Needs `pyrefman` 0.1.0a9, the first release with the identifier-kind contract.
+
 ## pyrefman 0.1.0a9 — unreleased
 
 **Added**
