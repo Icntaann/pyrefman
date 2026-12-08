@@ -326,6 +326,17 @@ separately, so one entry per package.
   through `pyrefman.core.encoding.read_text`. Needs `pyrefman` 0.1.0a9.
 - `entries_from_text(text)` parses a document already in memory and returns what
   `load(path)` returns without the file name in its warnings (ADR-0007).
+- `BibframeExporter` under `pyrefman.exporters` as the format name `bibframe`, writing
+  one BIBFRAME RDF/XML document: a `bf:Work` with its `bf:title`, its contributions and
+  their `aut`/`edt` relators, and the `bf:Instance` that realises it, linked both ways by
+  `bf:hasInstance` and `bf:instanceOf`. The Instance carries the `bf:provisionActivity`
+  date as EDTF, `bflc:simpleAgent` and `bflc:simplePlace` for publisher and place, and an
+  `bf:identifiedBy/bf:Isbn`, `bf:Issn` or `bf:Doi` around an `rdf:value` per identifier.
+- The exporter writes only the elements the importer maps, so the round trip returns the
+  same title, names, date, publisher, place and identifiers with no report line; a
+  `bf:Serial` brings a journal article back as `article-journal`. A container is not
+  written, because the importer reads none. Each Work is named by a `urn:uuid:` URI
+  derived from the record's identity, so repeated exports agree.
 
 ## pyrefman-mods 0.1.0a1 — unreleased
 

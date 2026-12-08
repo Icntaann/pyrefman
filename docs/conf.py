@@ -86,6 +86,7 @@ IMPLEMENTATIONS = {
         "pyrefman_tagged.RefworksImporter",
     ],
     "pyrefman.ports.Exporter": [
+        "pyrefman_bibframe.BibframeExporter",
         "pyrefman_bibtex.BibTeXExporter",
         "pyrefman_cff.CffExporter",
         "pyrefman_csl.CslJsonExporter",
