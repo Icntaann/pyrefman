@@ -52,7 +52,7 @@ separately, so one entry per package.
 
 - Needs `pyrefman` 0.1.0a9, the first release with the identifier-kind contract.
 
-## pyrefman 0.1.0a9 — unreleased
+## pyrefman 0.1.0a10 — unreleased
 
 **Added**
 
@@ -64,6 +64,20 @@ separately, so one entry per package.
   canonical form (ADR-0012). `Identifier.parse` and `find_identifiers` consult only the
   installed kinds, a second kind for one scheme is refused with a warning, and an
   unrecognised value's error names the schemes the installation provides.
+
+**Changed**
+
+- The core recognises no identifier on its own. `classify`, its scheme table and its DOI and
+  arXiv patterns are gone, and `add(identifier=...)` reads a value only through the kinds the
+  installation provides — install an owning package (`pyrefman-doi` for a DOI,
+  `pyrefman-arxiv` for an arXiv id, `pyrefman-isbn` for an ISBN) or the value is unknown. A
+  prefix naming an installed kind whose validator turns the value down still reports
+  `invalid <scheme>`, and the PDF text scan finds exactly what the façade can resolve.
+
+## pyrefman 0.1.0a9 — unreleased
+
+**Added**
+
 - Signature detection: when several importers claim one suffix, an importer's optional
   `signatures` — a literal prefix, an anchored regex or an XML root element name — decide
   which one reads the file (ADR-0008). Ranking is XML root, then longer prefix, then regex,
@@ -82,12 +96,6 @@ separately, so one entry per package.
 
 **Changed**
 
-- The core recognises no identifier on its own. `classify`, its scheme table and its DOI and
-  arXiv patterns are gone, and `add(identifier=...)` reads a value only through the kinds the
-  installation provides — install an owning package (`pyrefman-doi` for a DOI,
-  `pyrefman-arxiv` for an arXiv id, `pyrefman-isbn` for an ISBN) or the value is unknown. A
-  prefix naming an installed kind whose validator turns the value down still reports
-  `invalid <scheme>`, and the PDF text scan finds exactly what the façade can resolve.
 - An empty file under a contested suffix is skipped with a note instead of raising a
   selection error, so a bulk import continues.
 - A plugin's malformed regex is a non-match, never an import failure, and `(?m)` anchors `^`
