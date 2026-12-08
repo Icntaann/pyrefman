@@ -432,8 +432,14 @@ separately, so one entry per package.
   never turned into attachments of a record: a foreign library's files stay where they are.
 - Claims `.rdf` and `.xml` with a namespace-specific regex signature plus a `sniff`
   fallback, so a Zotero document is selected by its declaration rather than the install
-  order even when BIBFRAME also claims `.rdf`. A document that is RDF but not Zotero RDF is
-  refused by name instead of importing nothing or raising.
+  order even when BIBFRAME also claims `.rdf`. A document that is RDF but declares none of
+  these vocabularies is refused by name instead of importing nothing or raising.
+- Reads unqualified Dublin Core and Bibliontology RDF with the same entry point: the
+  document's declared vocabulary chooses the mapping. Dublin Core's `dc:title`,
+  `dc:creator`, `dc:date` and `dc:identifier` become the same CSL fields, and a
+  Bibliontology item is typed by its BIBO class, with its author list and container read
+  through the subjects it references. A document that mixes vocabularies imports what it
+  can and reports the properties it could not map.
 - Reads through `pyrefman.core.encoding.read_text`, so a UTF-16 or Windows-1252 export
   imports like any other. Needs `pyrefman` 0.1.0a9.
 - `ZoteroRdfExporter` under `pyrefman.exporters`, answering `zotero-rdf`: one `rdf:RDF`

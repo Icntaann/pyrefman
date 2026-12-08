@@ -8,12 +8,20 @@ Attachments and notes are subjects too, but they are deliberately not records.
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.model import Reference
 
+from .common import (
+    FOAF_NAME,
+    GIVEN_NAME,
+    SURNAME,
+    date_parts,
+    identifier_text,
+    name_from_literal,
+    person_from,
+)
 from .graph import Graph, Literal, Ref, Resource
 from .namespaces import (
     BIBLIO,
@@ -49,10 +57,6 @@ IS_PART_OF = qname(DCTERMS, "isPartOf")
 VALUE = qname(RDF, "value")
 #: One item of an RDF sequence, which is how Zotero writes a creator list.
 LI = qname(RDF, "li")
-
-SURNAME = qname(FOAF, "surname")
-GIVEN_NAME = qname(FOAF, "givenName")
-FOAF_NAME = qname(FOAF, "name")
 
 PAGES = qname(BIBLIO, "pages")
 #: A section inside a book, which the export inserts between the item and the book.
@@ -217,6 +221,23 @@ def uses_zotero_namespace(graph: Graph) -> bool:
     return False
 
 
+def is_item(resource: Resource) -> bool:
+    """Say whether a subject carries a Zotero item type.
+
+    Parameters
+    ----------
+    resource : Resource
+        One subject of the parsed document.
+
+    Returns
+    -------
+    bool
+        ``True`` for an item, including an attachment or a note, which the reader names
+        but does not import.
+    """
+    return bool(_literal(resource, ITEM_TYPE))
+
+
 def entries_from_graph(graph: Graph) -> tuple[list[ImportedEntry], list[str]]:
     """Turn the items of a Zotero RDF graph into entries the core can take.
 
@@ -238,29 +259,71 @@ def entries_from_graph(graph: Graph) -> tuple[list[ImportedEntry], list[str]]:
     warnings: list[str] = []
     position = 0
     for resource in graph.all():
-        item_type = _literal(resource, ITEM_TYPE)
-        if not item_type or item_type in _NON_RECORDS:
+        if not is_item(resource):
             continue
         position += 1
-        title = _title(resource)
-        if not title:
-            warnings.append(f"item {position}: no title; skipped")
-            continue
-        fields: dict[str, object] = {"title": title}
-        fields.update(_creators(resource, graph))
-        issued = _issued(resource)
-        if issued is not None:
-            fields["issued"] = issued
-        container = _container(resource, graph)
-        fields.update(_container_fields(resource, container))
-        fields.update(_identifier_fields(resource, container, graph))
-        entries.append(ImportedEntry(key="", type=_csl_type(item_type, resource), fields=fields))
-    warnings.extend(_attachment_warnings(graph))
+        entry, notes = entry_from_resource(resource, graph, position)
+        if entry is not None:
+            entries.append(entry)
+        warnings.extend(notes)
+    warnings.extend(attachment_warnings(graph))
     return entries, warnings
 
 
-def _attachment_warnings(graph: Graph) -> list[str]:
-    """Name every attachment the document references, without importing its file."""
+def entry_from_resource(
+    resource: Resource, graph: Graph, position: int
+) -> tuple[ImportedEntry | None, list[str]]:
+    """Map one Zotero item subject onto an entry.
+
+    Parameters
+    ----------
+    resource : Resource
+        A subject that carries a Zotero item type.
+    graph : Graph
+        The document, so a creator list or container can be followed.
+    position : int
+        The item's place among the document's items, used in a report line.
+
+    Returns
+    -------
+    entry : ImportedEntry or None
+        The record, or ``None`` for an attachment, a note or an item without a title.
+    warnings : list of str
+        Why the item was skipped, or what it left out, without a file name.
+    """
+    item_type = _literal(resource, ITEM_TYPE)
+    if not item_type or item_type in _NON_RECORDS:
+        return None, []
+    title = _title(resource)
+    if not title:
+        return None, [f"item {position}: no title; skipped"]
+    fields: dict[str, object] = {"title": title}
+    fields.update(_creators(resource, graph))
+    issued = _issued(resource)
+    if issued is not None:
+        fields["issued"] = issued
+    container = _container(resource, graph)
+    fields.update(_container_fields(resource, container))
+    fields.update(_identifier_fields(resource, container, graph))
+    return (
+        ImportedEntry(key="", type=_csl_type(item_type, resource), fields=fields),
+        [],
+    )
+
+
+def attachment_warnings(graph: Graph) -> list[str]:
+    """Name every attachment the document references, without importing its file.
+
+    Parameters
+    ----------
+    graph : Graph
+        The parsed document.
+
+    Returns
+    -------
+    list of str
+        One report line per attachment, with its title and path when it has one.
+    """
     candidates: list[Resource] = []
     for resource in graph.all():
         if _is_attachment(resource):
@@ -333,7 +396,7 @@ def _creators(resource: Resource, graph: Graph) -> dict[str, object]:
 def _names_of(value: object, graph: Graph) -> list[dict[str, str]]:
     """The people one creator value names: a literal, a person or a creator list."""
     if isinstance(value, Literal):
-        name = _name_literal(value.text)
+        name = name_from_literal(value.text)
         return [name] if name is not None else []
     if not isinstance(value, Ref):
         return []
@@ -346,39 +409,8 @@ def _names_of(value: object, graph: Graph) -> list[dict[str, str]]:
         for item in sequence:
             names.extend(_names_of(item, graph))
         return names
-    name = _person(target)
+    name = person_from(target)
     return [name] if name is not None else []
-
-
-def _person(resource: Resource) -> dict[str, str] | None:
-    """A person subject as a CSL name, or ``None`` when it names nobody."""
-    family = _literal(resource, SURNAME)
-    given = _literal(resource, GIVEN_NAME)
-    if family or given:
-        parts: dict[str, str] = {}
-        if family:
-            parts["family"] = family
-        if given:
-            parts["given"] = given
-        return parts
-    name = _literal(resource, FOAF_NAME)
-    if name:
-        return {"literal": name}
-    return None
-
-
-def _name_literal(text: str) -> dict[str, str] | None:
-    """A ``Family, Given`` literal as a CSL name; other text becomes a literal name."""
-    value = text.strip()
-    if not value:
-        return None
-    if "," in value:
-        family, given = value.split(",", 1)
-        parts = {"family": family.strip()}
-        if given.strip():
-            parts["given"] = given.strip()
-        return parts
-    return {"literal": value}
 
 
 def _issued(resource: Resource) -> dict[str, list[list[int]]] | None:
@@ -386,16 +418,10 @@ def _issued(resource: Resource) -> dict[str, list[list[int]]] | None:
     for predicate in (DATE, ISSUED):
         text = _literal(resource, predicate)
         if text:
-            parts = _date_parts(text)
+            parts = date_parts(text)
             if parts:
                 return {"date-parts": [parts]}
     return None
-
-
-def _date_parts(text: str) -> list[int]:
-    """The year, month and day of a Zotero date, whatever punctuation it uses."""
-    parts = [int(piece) for piece in re.findall(r"\d+", text)][:3]
-    return [part for part in parts if part]
 
 
 def _container(resource: Resource, graph: Graph) -> Resource | None:
@@ -446,7 +472,7 @@ def _identifier_fields(
 def _identifier_into(value: object, graph: Graph, fields: dict[str, str]) -> None:
     """Read one ``dc:identifier`` value into the field it names, if any."""
     if isinstance(value, Literal):
-        _identifier_text(value.text, fields)
+        identifier_text(value.text, fields)
         return
     if not isinstance(value, Ref):
         return
@@ -457,20 +483,7 @@ def _identifier_into(value: object, graph: Graph, fields: dict[str, str]) -> Non
         return
     text = _literal(target, VALUE)
     if text:
-        _identifier_text(text, fields)
-
-
-def _identifier_text(text: str, fields: dict[str, str]) -> None:
-    """A prefixed identifier literal, or a bare URL, onto its CSL field."""
-    value = text.strip()
-    for prefix, name in (("DOI ", "DOI"), ("ISSN ", "ISSN"), ("ISBN ", "ISBN")):
-        if value.upper().startswith(prefix):
-            identifier = value[len(prefix) :].strip()
-            if identifier:
-                fields.setdefault(name, identifier)
-            return
-    if value.startswith(("http://", "https://")):
-        fields.setdefault("URL", value)
+        identifier_text(text, fields)
 
 
 def _ref_resource(resource: Resource, predicate: str, graph: Graph) -> Resource | None:
