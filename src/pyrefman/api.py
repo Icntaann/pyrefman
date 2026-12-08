@@ -2,20 +2,11 @@
 
 from __future__ import annotations
 
-import hashlib
-import os
-import shutil
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from .adapters import (
-    RECORD_NAME,
-    RESERVED_NAMES,
-    DefaultLayout,
-    DirectoryRepository,
-    free_path,
-)
+from .adapters import RECORD_NAME, DefaultLayout, DirectoryRepository
 from .core.citation import STYLES
 from .core.citation import render as render_citation
 from .core.conformance import ConformanceReport, Misplaced
@@ -28,7 +19,6 @@ from .core.model import (
     KEY_PATTERN,
     Attachment,
     Reference,
-    now,
     validate_key,
 )
 from .core.organize import Move, OrganizeReport
@@ -39,6 +29,7 @@ from .core.resolution import Identifier, ResolutionReport, resolve
 from .core.selection import choose
 from .plugins import Registry, default_registry
 from .ports import AttachmentLayout, Exporter, Importer, Layout, Organizer, Repository
+from .use_cases.attachments import Attachments, _file_digest
 from .use_cases.context import LibraryContext
 
 
@@ -51,12 +42,6 @@ def _as_key_fn(spec: KeyFn | str) -> KeyFn:
         return render(spec, family=family_name(reference), year=reference.year)
 
     return from_template
-
-
-def _file_digest(path: Path) -> str:
-    """sha256 of a file, read in chunks so a large PDF never lands in memory."""
-    with path.open("rb") as handle:
-        return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
 def _supplied_identifiers(entry: ImportedEntry, registry: Registry) -> list[str]:
@@ -171,6 +156,7 @@ class ReferenceManager:
             ),
         )
         self._context.rebuild_lookups()
+        self._attachments = Attachments(self._context)
 
     @property
     def layout(self) -> Layout:
@@ -655,58 +641,7 @@ class ReferenceManager:
         >>> manager.attach("smith2020", "/tmp/widgets.pdf").path
         '2020-smith2020/widgets.pdf'
         """
-        reference = self.repository.find_by_key(key)
-        if reference is None:
-            raise KeyError(key)
-        if not isinstance(self.layout, AttachmentLayout):
-            raise NotImplementedError("this layout does not place attachments")
-
-        location = Path(path)
-        digest = _file_digest(location)
-        for existing in reference.attachments:
-            if existing.sha256 == digest:
-                return existing
-
-        destination = self._attachment_target(reference, location, digest)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        partial = destination.with_name(destination.name + ".part")
-        try:
-            with location.open("rb") as source_file, partial.open("wb") as target:
-                shutil.copyfileobj(source_file, target, length=1 << 20)
-            os.replace(partial, destination)
-        finally:
-            partial.unlink(missing_ok=True)
-
-        attachment = Attachment(
-            path=self._relative_to_library(destination),
-            sha256=digest,
-            added=now(),
-            source=source,
-            managed=True,
-        )
-        updated = replace(reference, attachments=[*reference.attachments, attachment])
-        self.repository.save(updated)
-        return attachment
-
-    def _attachment_target(self, reference: Reference, location: Path, digest: str) -> Path:
-        """Where the copy goes, with the library's own names refused and collisions broken."""
-        assert isinstance(self.layout, AttachmentLayout)
-        target = self.layout.attachment_for(reference, location)
-        if target.name in RESERVED_NAMES:
-            raise ValueError(
-                f"{target.name!r} is the library's own file and cannot be used for an attachment"
-            )
-        root = self.layout.root.resolve()
-        if not target.resolve().is_relative_to(root):
-            raise ValueError(f"attachment target {target} escapes the library at {root}")
-        return free_path(target, digest)
-
-    def _relative_to_library(self, path: Path) -> str:
-        root = self.layout.root.resolve()
-        try:
-            return path.resolve().relative_to(root).as_posix()
-        except ValueError:
-            return str(path)
+        return self._attachments.attach(key, path, source)
 
     def organize(self, dry_run: bool = False) -> OrganizeReport:
         """
