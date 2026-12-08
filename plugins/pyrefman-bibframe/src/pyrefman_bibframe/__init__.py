@@ -1,10 +1,12 @@
-"""Reading BIBFRAME 2.0 RDF/XML, one record per Work.
+"""Reading and writing BIBFRAME 2.0 RDF/XML, one record per Work.
 
 A BIBFRAME document is a graph: a top-level ``bf:Work`` is linked to the ``bf:Instance``
 that realises it by ``bf:hasInstance``, and the Instance carries the publication date and
 the identifiers. The importer maps the small core of that graph onto CSL — title, creator,
 date, publisher and identifier — imports one record per Work, and counts every element
 outside that core once per file so the report names the ontology the record left behind.
+The exporter writes that same core back as a Work and the Instance that realises it, so
+the file the package writes is a file the package reads.
 """
 
 from __future__ import annotations
@@ -17,9 +19,10 @@ from xml.etree import ElementTree
 
 from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
+from pyrefman.core.model import Reference
 from pyrefman.core.selection import Signature
 
-__all__ = ["BibframeImporter", "entries_from_text"]
+__all__ = ["BibframeExporter", "BibframeImporter", "entries_from_text"]
 
 #: The RDF namespace, which every BIBFRAME document binds to ``rdf``.
 RDF_NAMESPACE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
@@ -64,6 +67,14 @@ _ROLES = {"aut": "author", "cre": "author", "edt": "editor"}
 #: A ``bf:identifiedBy`` child onto its CSL identifier field.
 _IDENTIFIERS = {"Isbn": "ISBN", "Issn": "ISSN", "Doi": "DOI"}
 
+#: The reverse of :data:`_IDENTIFIERS`: a CSL field onto the element that carries it, so
+#: the exporter writes exactly what the importer reads back.
+_IDENTIFIER_ELEMENTS = {field: name for name, field in _IDENTIFIERS.items()}
+
+#: A CSL name field onto the relator code the exporter writes. ``aut`` is RDA's
+#: author, the one the importer maps to ``author``.
+_ROLE_CODES = {"author": "aut", "editor": "edt"}
+
 #: Elements the importer reads, either as a value or as a container it descends into.
 #: Everything else is counted and named in the report, never guessed at.
 _MAPPED = frozenset(
@@ -102,6 +113,189 @@ _MAPPED = frozenset(
         f"{{{BFLC_NAMESPACE}}}simpleDate",
     }
 )
+
+
+class BibframeExporter:
+    """Writes references as one BIBFRAME RDF/XML document.
+
+    Every reference becomes one ``bf:Work`` and the one ``bf:Instance`` that realises it,
+    carrying exactly the elements this package's importer maps back: the title, the
+    contributions and their roles, the publication date, publisher and place, and the
+    ISBN/ISSN/DOI identifiers. Nothing outside that core is written, so the document the
+    exporter writes imports back without a report line about unsupported content.
+
+    Attributes
+    ----------
+    name : str
+        ``"bibframe"``, the format name ``export_to`` asks for.
+    extensions : tuple of str
+        ``(".rdf",)``.
+    """
+
+    name = "bibframe"
+    extensions: tuple[str, ...] = (".rdf",)
+
+    def write(self, references: list[Reference], path: Path) -> Path:
+        """Write references to one RDF/XML document.
+
+        Parameters
+        ----------
+        references : list of Reference
+            The records to write, in the order given.
+        path : pathlib.Path
+            The file to write. Overwritten if it exists; UTF-8.
+
+        Returns
+        -------
+        pathlib.Path
+            The file that was written, so a caller can chain or assert on it.
+        """
+        root = ElementTree.Element(_RDF_ROOT)
+        for reference in references:
+            _work_element(root, reference)
+        ElementTree.indent(root, space="  ")
+        for namespace, prefix in _PREFIXES.items():
+            ElementTree.register_namespace(prefix, namespace)
+        body = ElementTree.tostring(root, encoding="unicode")
+        path.write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n{body}\n', encoding="utf-8")
+        return path
+
+
+def _work_element(root: ElementTree.Element, reference: Reference) -> None:
+    """Append one Work and the Instance that realises it for a reference."""
+    work_id = f"urn:uuid:{reference.id}#Work"
+    instance_id = f"urn:uuid:{reference.id}#Instance"
+    work = ElementTree.SubElement(root, _bf("Work"), {_RDF_ABOUT: work_id})
+    ElementTree.SubElement(work, _RDF_TYPE, {_RDF_RESOURCE: _work_type(reference.type)})
+    _title_element(work, reference.title)
+    _contribution_elements(work, reference.fields.get("author"), "author")
+    _contribution_elements(work, reference.fields.get("editor"), "editor")
+    ElementTree.SubElement(work, _bf("hasInstance"), {_RDF_RESOURCE: instance_id})
+    instance = ElementTree.SubElement(root, _bf("Instance"), {_RDF_ABOUT: instance_id})
+    ElementTree.SubElement(instance, _bf("instanceOf"), {_RDF_RESOURCE: work_id})
+    _provision_element(instance, reference)
+    _identifier_elements(instance, reference)
+
+
+def _work_type(item_type: str) -> str:
+    """The BIBFRAME type resource a CSL type is one of; a book is the Monograph."""
+    name = "Serial" if item_type == "article-journal" else "Monograph"
+    return f"{BIBFRAME_NAMESPACE}{name}"
+
+
+def _title_element(work: ElementTree.Element, title: str) -> None:
+    """Write the title as the primary ``bf:Title`` the importer reads."""
+    if not title:
+        return
+    title_element = ElementTree.SubElement(work, _bf("title"))
+    title_element = ElementTree.SubElement(title_element, _bf("Title"))
+    ElementTree.SubElement(title_element, _bf("mainTitle")).text = title
+
+
+def _contribution_elements(work: ElementTree.Element, value: object, role: str) -> None:
+    """Write a CSL name list as ``bf:Contribution`` elements carrying their relator."""
+    if not isinstance(value, list):
+        return
+    code = _ROLE_CODES[role]
+    for name in value:
+        if not isinstance(name, dict):
+            continue
+        label = _name_label(name)
+        if not label:
+            continue
+        contribution = ElementTree.SubElement(work, _bf("contribution"))
+        contribution = ElementTree.SubElement(contribution, _bf("Contribution"))
+        agent = ElementTree.SubElement(contribution, _bf("agent"))
+        agent = ElementTree.SubElement(agent, _bf("Agent"))
+        agent_type = "Person" if str(name.get("family") or "").strip() else "Organization"
+        ElementTree.SubElement(
+            agent, _RDF_TYPE, {_RDF_RESOURCE: f"{BIBFRAME_NAMESPACE}{agent_type}"}
+        )
+        ElementTree.SubElement(agent, _RDFS_LABEL).text = label
+        role_element = ElementTree.SubElement(contribution, _bf("role"))
+        ElementTree.SubElement(
+            role_element,
+            _bf("Role"),
+            {_RDF_ABOUT: f"http://id.loc.gov/vocabulary/relators/{code}"},
+        )
+
+
+def _name_label(name: dict[str, Any]) -> str:
+    """A CSL name as the ``Family, Given`` label the importer splits back."""
+    family = str(name.get("family") or "").strip()
+    given = str(name.get("given") or "").strip()
+    literal = str(name.get("literal") or "").strip()
+    if family and given:
+        return f"{family}, {given}"
+    return family or literal or given
+
+
+def _provision_element(instance: ElementTree.Element, reference: Reference) -> None:
+    """Write the issued date, publisher and place as ``bf:ProvisionActivity``."""
+    date = _date_text(reference)
+    publisher = _field_text(reference, "publisher")
+    place = _field_text(reference, "publisher-place")
+    if not date and not publisher and not place:
+        return
+    activity = ElementTree.SubElement(instance, _bf("provisionActivity"))
+    provision = ElementTree.SubElement(activity, _bf("ProvisionActivity"))
+    ElementTree.SubElement(
+        provision,
+        _RDF_TYPE,
+        {_RDF_RESOURCE: f"{BIBFRAME_NAMESPACE}Publication"},
+    )
+    if date:
+        ElementTree.SubElement(
+            provision,
+            _bf("date"),
+            {f"{{{RDF_NAMESPACE}}}datatype": "http://id.loc.gov/datatypes/edtf"},
+        ).text = date
+    if place:
+        ElementTree.SubElement(provision, f"{{{BFLC_NAMESPACE}}}simplePlace").text = place
+    if publisher:
+        ElementTree.SubElement(provision, f"{{{BFLC_NAMESPACE}}}simpleAgent").text = publisher
+
+
+def _date_text(reference: Reference) -> str:
+    """``issued`` as ``YYYY``, ``YYYY-MM`` or ``YYYY-MM-DD``, the precision it has."""
+    issued = reference.fields.get("issued")
+    if not isinstance(issued, dict):
+        return ""
+    parts = issued.get("date-parts")
+    if not isinstance(parts, list) or not parts or not isinstance(parts[0], list):
+        return ""
+    values = [
+        part
+        for part in parts[0][:3]
+        if isinstance(part, int) and not isinstance(part, bool) and part
+    ]
+    if not values:
+        return ""
+    text = f"{values[0]:04d}"
+    for value in values[1:]:
+        text += f"-{value:02d}"
+    return text
+
+
+def _identifier_elements(instance: ElementTree.Element, reference: Reference) -> None:
+    """Write each mapped identifier a record carries as its own ``bf:identifiedBy``."""
+    for field, element in _IDENTIFIER_ELEMENTS.items():
+        value = _field_text(reference, field)
+        if not value:
+            continue
+        block = ElementTree.SubElement(instance, _bf("identifiedBy"))
+        identifier = ElementTree.SubElement(block, _bf(element))
+        ElementTree.SubElement(identifier, _RDF_VALUE).text = value
+
+
+def _field_text(reference: Reference, name: str) -> str:
+    """A scalar field as stripped text, empty when the record does not carry one."""
+    value = reference.fields.get(name)
+    if value is None or isinstance(value, bool):
+        return ""
+    if isinstance(value, str | int | float):
+        return str(value).strip()
+    return ""
 
 
 class BibframeImporter:

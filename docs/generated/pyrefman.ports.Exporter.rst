@@ -5,6 +5,14 @@
 
 .. autoclass:: Exporter
    :members:
+.. currentmodule:: pyrefman_bibframe
+
+BibframeExporter
+----------------
+
+.. autoclass:: BibframeExporter
+   :members:
+
 .. currentmodule:: pyrefman_bibtex
 
 BibTeXExporter
