@@ -92,7 +92,7 @@ def test_a_successful_fetch_returns_the_body_status_and_media_type(
     )
 
 
-def test_the_request_carries_the_user_agent_and_the_callers_accept_header(
+def test_the_request_goes_to_the_url_with_the_user_agent_and_the_callers_accept_header(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls = install(monkeypatch, FakeResponse(b"{}"))
@@ -100,9 +100,18 @@ def test_the_request_carries_the_user_agent_and_the_callers_accept_header(
     fetch(URL, accept=CSL_JSON, timeout=2.5, media_types=(CSL_JSON,))
 
     request = calls[0]["request"]
-    assert request.full_url == URL
-    assert request.get_header("User-agent") == USER_AGENT
-    assert request.get_header("Accept") == CSL_JSON
+    assert (request.full_url, request.get_header("User-agent"), request.get_header("Accept")) == (
+        URL,
+        USER_AGENT,
+        CSL_JSON,
+    )
+
+
+def test_the_callers_timeout_reaches_urlopen(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = install(monkeypatch, FakeResponse(b"{}"))
+
+    fetch(URL, accept=CSL_JSON, timeout=2.5, media_types=(CSL_JSON,))
+
     assert calls[0]["timeout"] == 2.5
 
 
@@ -145,7 +154,7 @@ def test_the_body_of_a_failing_status_stays_with_the_answer(
     assert answer.body == b"<eFetchResult><ERROR>Invalid uid</ERROR></eFetchResult>"
 
 
-def test_a_non_success_status_returned_instead_of_raised_becomes_an_error_string(
+def test_a_non_success_status_urlopen_returns_instead_of_raising_becomes_an_error_string(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     install(
@@ -248,7 +257,6 @@ def test_fetch_json_reports_a_body_that_is_not_json(monkeypatch: pytest.MonkeyPa
     answer, document = fetch_json(URL, timeout=5.0)
 
     assert (answer.kind, document) == ("decode", {})
-    assert answer.error is not None
     assert answer.error.startswith("not valid JSON: ")
 
 
