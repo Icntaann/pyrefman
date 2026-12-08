@@ -86,7 +86,7 @@ def test_a_real_record_maps_its_author_list_date_and_page_range(tmp_path: Path) 
     assert reference.fields["issue"] == "5"
     assert reference.fields["page"] == "467-72", "PS is already a range and wins over BP/EP"
     assert reference.type == "article-journal"
-    assert ("wos", "inspec:8863438") in reference.identifiers()
+    assert ("wos", "INSPEC:8863438") in reference.identifiers()
 
 
 def test_the_document_type_confirms_a_conference_record(tmp_path: Path) -> None:

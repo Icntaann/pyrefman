@@ -69,4 +69,4 @@ def test_a_wos_record_maps_its_citation_fields(tmp_path: Path) -> None:
     assert reference.fields["volume"] == "18"
     assert reference.fields["issue"] == "23"
     assert reference.fields["page"] == "5323-5331", "BP and EP form the range"
-    assert ("wos", "isi:000238592600006") in reference.identifiers()
+    assert ("wos", "ISI:000238592600006") in reference.identifiers()
