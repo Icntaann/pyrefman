@@ -16,7 +16,7 @@ from typing import Any, Self
 
 import pytest
 
-from pyrefman.core.http import JSON_TYPES, USER_AGENT, Fetched, fetch, fetch_json, fetch_xml
+from pyrefman.core.http import JSON_TYPES, USER_AGENT, Fetched, fetch, fetch_json
 
 URL = "https://example.test/record"
 CSL_JSON = "application/vnd.citationstyles.csl+json"
@@ -275,23 +275,3 @@ def test_fetch_json_carries_a_status_failure_without_parsing(
     answer, document = fetch_json(URL, timeout=5.0)
 
     assert (answer.status, answer.kind, document) == (404, "status", {})
-
-
-def test_fetch_xml_returns_the_body_as_text(monkeypatch: pytest.MonkeyPatch) -> None:
-    install(
-        monkeypatch, FakeResponse(b'<?xml version="1.0"?><dblp></dblp>', content_type="text/xml")
-    )
-
-    answer, text = fetch_xml(URL, timeout=5.0)
-
-    assert (answer.error, text) == (None, '<?xml version="1.0"?><dblp></dblp>')
-
-
-def test_fetch_xml_reports_a_body_that_is_not_utf8(monkeypatch: pytest.MonkeyPatch) -> None:
-    install(monkeypatch, FakeResponse(b"<\xff\xfe>", content_type="application/xml"))
-
-    answer, text = fetch_xml(URL, timeout=5.0)
-
-    assert (answer.kind, text) == ("decode", "")
-    assert answer.error is not None
-    assert answer.error.startswith("not valid UTF-8: ")

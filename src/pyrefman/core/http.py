@@ -28,9 +28,6 @@ USER_AGENT = "pyrefman (+https://github.com/Icntaann/pyrefman)"
 #: which is what doi.org answers with for CSL.
 JSON_TYPES = ("application/json", "*+json")
 
-#: The media types :func:`fetch_xml` accepts.
-XML_TYPES = ("application/xml", "text/xml")
-
 
 @dataclass(frozen=True)
 class Fetched:
@@ -160,53 +157,6 @@ def fetch_json(
     if not isinstance(document, dict):
         return replace(answer, error="not a JSON object", kind="decode"), {}
     return answer, document
-
-
-def fetch_xml(
-    url: str,
-    *,
-    accept: str = "application/xml",
-    timeout: float,
-    media_types: tuple[str, ...] = XML_TYPES,
-    user_agent: str = USER_AGENT,
-) -> tuple[Fetched, str]:
-    """Request a URL and read the XML answer as text.
-
-    The body is decoded as UTF-8, which is what the sources that answer XML send. A caller
-    whose document declares another encoding requests it with :func:`fetch` and parses the
-    bytes, so no guess is made here.
-
-    Parameters
-    ----------
-    url : str
-        The absolute URL to request.
-    accept : str
-        The value of the ``Accept`` header; XML and ``text/xml`` are both accepted by
-        default.
-    timeout : float
-        How many seconds to wait for the response.
-    media_types : tuple[str, ...]
-        The media types the caller can parse. :data:`XML_TYPES` is the default.
-    user_agent : str
-        The value of the ``User-Agent`` header, passed to :func:`fetch`.
-
-    Returns
-    -------
-    answer : Fetched
-        The request as :func:`fetch` reports it, with ``kind="decode"`` when the body is not
-        valid UTF-8.
-    text : str
-        The decoded body, or ``""`` when ``answer.error`` is set.
-    """
-    answer = fetch(
-        url, accept=accept, timeout=timeout, media_types=media_types, user_agent=user_agent
-    )
-    if answer.error is not None:
-        return answer, ""
-    try:
-        return answer, answer.body.decode("utf-8")
-    except UnicodeDecodeError as failure:
-        return replace(answer, error=f"not valid UTF-8: {failure}", kind="decode"), ""
 
 
 def _checked(
