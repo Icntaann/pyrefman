@@ -24,6 +24,19 @@ PRISM = "http://prismstandard.org/namespaces/1.2/basic/"
 #: The RSS link module, used for the link from an item to its attachment.
 LINK = "http://purl.org/rss/1.0/modules/link/"
 
+#: The prefixes Zotero's own RDF export binds, so a document written here carries the same
+#: names an export from Zotero does. ElementTree declares the ones the document uses.
+PREFIXES = {
+    "rdf": RDF,
+    "z": ZOTERO,
+    "bib": BIBLIO,
+    "dc": DC,
+    "dcterms": DCTERMS,
+    "foaf": FOAF,
+    "prism": PRISM,
+    "link": LINK,
+}
+
 
 def qname(namespace: str, local: str) -> str:
     """Expand a namespace and local name into Clark notation.

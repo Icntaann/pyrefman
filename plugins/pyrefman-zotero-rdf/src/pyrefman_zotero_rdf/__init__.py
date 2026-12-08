@@ -1,9 +1,10 @@
-"""Reading Zotero RDF/XML exports, leaving their attachments where they are.
+"""Reading and writing Zotero RDF/XML exports, leaving their attachments where they are.
 
 A Zotero export is one RDF/XML document: every item is a subject typed in Zotero's export
 vocabulary, with its citation data in the Bibliontology, Dublin Core, FOAF and PRISM
 namespaces. The reader maps the citation slice onto CSL and reports attachments by name
-instead of copying a foreign library's files into this one.
+instead of copying a foreign library's files into this one. The writer produces the same
+vocabulary, so an export opens in Zotero and imports back here.
 
 The vocabulary-neutral graph parser in :mod:`pyrefman_zotero_rdf.graph` is separate from the
 Zotero mapping in :mod:`pyrefman_zotero_rdf.zotero`, so another RDF vocabulary can share the
@@ -17,12 +18,14 @@ from xml.etree import ElementTree
 
 from pyrefman.core.encoding import read_text
 from pyrefman.core.importing import ImportedEntry
+from pyrefman.core.model import Reference
 from pyrefman.core.selection import Signature
 
-from .graph import parse_graph
-from .zotero import entries_from_graph, uses_zotero_namespace
+from .graph import parse_graph, to_rdf_xml
+from .namespaces import PREFIXES
+from .zotero import document_from_references, entries_from_graph, uses_zotero_namespace
 
-__all__ = ["ZoteroRdfImporter", "entries_from_text"]
+__all__ = ["ZoteroRdfExporter", "ZoteroRdfImporter", "entries_from_text"]
 
 #: A Zotero export binds its own namespace in the root element, whenever the root's
 #: attributes are wrapped. Seeking it from the start of the head keeps detection on the
@@ -102,6 +105,47 @@ class ZoteroRdfImporter:
             return [], [f"{path.name}: unreadable file ({error})"]
         entries, warnings = entries_from_text(text)
         return entries, [f"{path.name}: {warning}" for warning in warnings]
+
+
+class ZoteroRdfExporter:
+    """Writes references as one Zotero RDF/XML document.
+
+    Every reference becomes one item subject typed in Zotero's own export vocabulary:
+    ``z:itemType`` names the Zotero type, the Bibliontology class is the item's RDF type,
+    and the citation data sits in Dublin Core, ``dcterms`` and FOAF as Zotero writes it.
+    The document is what a colleague can open in Zotero, and what this package's importer
+    reads back into the same record.
+
+    Attributes
+    ----------
+    name : str
+        ``"zotero-rdf"``, the format name ``export_to`` asks for.
+    extensions : tuple of str
+        ``(".rdf", ".xml")``. Zotero writes RDF/XML under either suffix.
+    """
+
+    name = "zotero-rdf"
+    extensions: tuple[str, ...] = (".rdf", ".xml")
+
+    def write(self, references: list[Reference], path: Path) -> Path:
+        """Write references to one RDF/XML file.
+
+        Parameters
+        ----------
+        references : list of Reference
+            The records to write, in the order the library listed them.
+        path : pathlib.Path
+            The file to write. Overwritten if it exists.
+
+        Returns
+        -------
+        pathlib.Path
+            The file that was written, so a caller can chain or assert on it.
+        """
+        graph = document_from_references(references)
+        destination = Path(path)
+        destination.write_text(to_rdf_xml(graph, PREFIXES), encoding="utf-8")
+        return destination
 
 
 def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:

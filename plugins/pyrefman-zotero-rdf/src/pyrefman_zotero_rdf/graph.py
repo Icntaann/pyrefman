@@ -6,7 +6,8 @@ creator list is an ``rdf:Seq`` of references. Parsing that into subjects and the
 once lets each vocabulary in this package map the same graph differently.
 
 Only the syntax is handled here. Which item is a record, which property is a title and
-which namespace means Zotero belongs to the vocabulary module.
+which namespace means Zotero belongs to the vocabulary module. The same split holds for
+writing: a vocabulary builds a :class:`Graph` and :func:`to_rdf_xml` turns it into text.
 """
 
 from __future__ import annotations
@@ -220,3 +221,67 @@ def _add(subject: Resource, predicate: str, value: Value) -> None:
     subject.properties.setdefault(predicate, []).append(value)
     if predicate == _TYPE and isinstance(value, Ref):
         subject.types.add(value.id)
+
+
+def to_rdf_xml(graph: Graph, prefixes: dict[str, str]) -> str:
+    """Write a graph as one RDF/XML document.
+
+    Every subject that has an identity of its own becomes a node element with its
+    ``rdf:about``, and a value that points at one is written as ``rdf:resource``. A
+    subject with a blank-node id, such as an ``rdf:Seq`` of creators, is written where it
+    is referenced instead: RDF/XML cannot point at a blank node, so it is nested.
+
+    Parameters
+    ----------
+    graph : Graph
+        The subjects to write, in the order they should appear.
+    prefixes : dict
+        Prefix onto the namespace URI it binds, such as ``"dc"`` onto Dublin Core's URI.
+        ElementTree declares the namespaces the graph actually uses, so a prefix whose
+        vocabulary appears in no value is mapped but not declared.
+
+    Returns
+    -------
+    str
+        An XML declaration and the document, ending in a newline.
+    """
+    for prefix, namespace in prefixes.items():
+        ElementTree.register_namespace(prefix, namespace)
+    root = ElementTree.Element(qname(RDF, "RDF"))
+    for resource in graph.all():
+        if _is_anonymous(resource):
+            continue
+        root.append(_element_for(resource, graph))
+    body = ElementTree.tostring(root, encoding="unicode")
+    return f'<?xml version="1.0" encoding="UTF-8"?>\n{body}\n'
+
+
+def _element_for(resource: Resource, graph: Graph) -> ElementTree.Element:
+    """One subject as a node element, its properties as child elements."""
+    element = ElementTree.Element(_node_name(resource))
+    if not _is_anonymous(resource):
+        element.set(_ABOUT, resource.id)
+    for predicate, values in resource.properties.items():
+        for value in values:
+            child = ElementTree.SubElement(element, predicate)
+            if not isinstance(value, Ref):
+                child.text = value.text
+                continue
+            target = graph.get(value.id)
+            if target is not None and _is_anonymous(target):
+                child.append(_element_for(target, graph))
+            else:
+                child.set(_RESOURCE, value.id)
+    return element
+
+
+def _is_anonymous(resource: Resource) -> bool:
+    """Whether a subject has no identity to point at, so it must be nested."""
+    return resource.id.startswith("_:")
+
+
+def _node_name(resource: Resource) -> str:
+    """The element name of a subject: its type, or ``rdf:Description`` without one."""
+    if not resource.types:
+        return qname(RDF, "Description")
+    return min(resource.types)
