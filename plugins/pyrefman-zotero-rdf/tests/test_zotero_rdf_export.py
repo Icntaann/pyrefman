@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import importlib.metadata
 from pathlib import Path
 from xml.etree import ElementTree
 
+from pyrefman_zotero_rdf import ZoteroRdfExporter
 from zotero_rdf_support import manager_at
 
 RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
@@ -32,6 +34,15 @@ def _text(element: ElementTree.Element, namespace: str, name: str) -> str:
     found = element.find(_tag(namespace, name))
     assert found is not None, f"{element.tag} has no {name}"
     return "".join(found.itertext())
+
+
+def test_the_exporter_is_registered_under_the_zotero_format_name() -> None:
+    assert ZoteroRdfExporter.name == "zotero-rdf"
+    assert ZoteroRdfExporter.extensions == (".rdf", ".xml")
+
+    registered = importlib.metadata.entry_points(group="pyrefman.exporters", name="zotero-rdf")
+
+    assert [entry.value for entry in registered] == ["pyrefman_zotero_rdf:ZoteroRdfExporter"]
 
 
 def test_export_to_reaches_the_exporter_by_its_format_name(tmp_path: Path) -> None:
