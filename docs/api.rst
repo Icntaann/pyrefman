@@ -207,3 +207,6 @@ implementations are read together.
    * - :class:`pyrefman_tagged.OvidImporter`
      - ``pyrefman-tagged``
      - :class:`Importer <pyrefman.ports.Importer>`, extension ``.txt``
+   * - :class:`pyrefman_tei.TeiExporter`
+     - ``pyrefman-tei``
+     - :class:`Exporter <pyrefman.ports.Exporter>`, format ``tei`` (writes TEI P5)

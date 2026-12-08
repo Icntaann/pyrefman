@@ -95,6 +95,7 @@ IMPLEMENTATIONS = {
         "pyrefman_hayagriva.HayagrivaExporter",
         "pyrefman_mods.ModsExporter",
         "pyrefman_ris.RisExporter",
+        "pyrefman_tei.TeiExporter",
     ],
 }
 

@@ -3,6 +3,16 @@
 All notable changes to `pyrefman` and its plugins. The core and the plugins version
 separately, so one entry per package.
 
+## pyrefman-tei 0.1.0a1 — unreleased
+
+**Added**
+
+- A TEI P5 exporter under the `tei` entry point: one XML document with a `teiHeader` and one
+  `biblStruct` per reference. An analytic type carries its title, authors and DOI in
+  `analytic` and its container in `monogr`; a monograph carries them in `monogr` alone. The
+  imprint holds place, volume, issue, page, publisher and year, and a URL is a `ptr`.
+- A reference without authors or a year still exports as well-formed TEI.
+
 ## pyrefman 0.1.0a9 — unreleased
 
 **Added**
