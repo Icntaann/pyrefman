@@ -12,7 +12,6 @@ and everything external --- importers, resolvers, layouts, repositories --- is a
    guide
    api
    plugins
-   specs/layout-conformance-design
    adr/index
    glossary
 
