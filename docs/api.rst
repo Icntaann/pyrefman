@@ -110,6 +110,7 @@ created apart from the items it imported: ``added`` holds every record created, 
 
    pyrefman.core.importing.ImportReport
    pyrefman.core.importing.ImportedEntry
+   pyrefman.core.importing.SourceReading
    pyrefman.core.importing.SourceRecord
    pyrefman.core.importing.SourceFile
    pyrefman.core.merge.MergeReport

@@ -9,6 +9,7 @@ unmanaged files, collections and the report.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Generator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -16,7 +17,7 @@ import pytest
 from support import FakeEntryPoint
 
 from pyrefman import ReferenceManager
-from pyrefman.core.importing import SourceFile, SourceRecord
+from pyrefman.core.importing import SourceFile, SourceReading, SourceRecord
 from pyrefman.plugins import GROUPS, Registry
 from pyrefman.ports import Source
 
@@ -29,14 +30,14 @@ WIDGETS = {
 
 @dataclass
 class FakeSource:
-    """A Source that hands over exactly the records a test prepared."""
+    """A Source that returns exactly the reading a test prepared."""
 
     name: str = "fake"
     records: list[SourceRecord] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
-    def read(self) -> tuple[list[SourceRecord], list[str]]:
-        return list(self.records), list(self.warnings)
+    def read(self) -> SourceReading:
+        return SourceReading(records=tuple(self.records), warnings=tuple(self.warnings))
 
 
 def manager_for_source(tmp_path: Path, source: FakeSource) -> ReferenceManager:
@@ -78,6 +79,95 @@ def test_a_source_record_and_its_file_are_imported_and_named(tmp_path: Path) -> 
 
 def test_the_fake_source_satisfies_the_protocol() -> None:
     assert isinstance(FakeSource(), Source)
+
+
+def test_a_source_returns_its_reading_instead_of_yielding_records() -> None:
+    record = SourceRecord(fields=WIDGETS, source="fake", key="smith2020")
+
+    reading = FakeSource(records=[record], warnings=["3 items skipped"]).read()
+
+    assert reading.records == (record,)
+    assert reading.warnings == ("3 items skipped",)
+
+
+def test_a_warning_about_one_record_is_prefixed_with_its_key_and_indexed(
+    tmp_path: Path,
+) -> None:
+    manager = manager_for_source(
+        tmp_path,
+        FakeSource(
+            records=[
+                SourceRecord(
+                    fields=WIDGETS,
+                    source="fake",
+                    key="smith2020",
+                    warnings=("attachment STOR0001: file missing (paper.pdf)",),
+                )
+            ]
+        ),
+    )
+
+    report = manager.import_source("fake")
+
+    assert report.warnings == ["smith2020: attachment STOR0001: file missing (paper.pdf)"]
+    assert report.record_warnings == {
+        "smith2020": ["smith2020: attachment STOR0001: file missing (paper.pdf)"]
+    }
+
+
+def test_a_warning_that_belongs_to_no_record_names_no_key(tmp_path: Path) -> None:
+    manager = manager_for_source(tmp_path, FakeSource(warnings=["3 items skipped: 1 in the trash"]))
+
+    report = manager.import_source("fake")
+
+    assert report.warnings == ["3 items skipped: 1 in the trash"]
+    assert report.record_warnings == {}
+
+
+def test_a_source_that_reads_nothing_reports_empty_tuples_and_an_empty_index(
+    tmp_path: Path,
+) -> None:
+    report = manager_for_source(tmp_path, FakeSource()).import_source("fake")
+
+    assert (report.added, report.warnings, report.record_warnings) == ([], [], {})
+
+
+def test_a_renamed_key_is_the_one_the_warning_is_prefixed_with(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register(
+        "sources",
+        FakeSource(
+            name="first",
+            records=[SourceRecord(fields=WIDGETS, source="fake", key="smith2020")],
+        ),
+    )
+    registry.register(
+        "sources",
+        FakeSource(
+            name="second",
+            records=[
+                SourceRecord(
+                    fields={
+                        "title": "On Gears",
+                        "author": [{"family": "Smith", "given": "Jane"}],
+                        "issued": {"date-parts": [[2021]]},
+                    },
+                    source="fake",
+                    key="smith2020",
+                    warnings=("attachment GEAR0001: file missing (gears.pdf)",),
+                )
+            ],
+        ),
+    )
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+    manager.import_source("first")
+
+    report = manager.import_source("second")
+
+    assert report.added, "the second work is a record of its own, not a merge"
+    assert report.record_warnings == {
+        "smith2020a": ["smith2020a: attachment GEAR0001: file missing (gears.pdf)"]
+    }
 
 
 def test_a_second_run_adds_nothing_and_says_so(tmp_path: Path) -> None:
@@ -151,6 +241,7 @@ def test_ignore_drops_every_collection_before_the_record_is_accepted(tmp_path: P
     (reference,) = manager.find("")
     assert reference.collections == []
     assert report.warnings == ["smith2020: 1 collection dropped"]
+    assert report.record_warnings == {"smith2020": ["smith2020: 1 collection dropped"]}
 
 
 def test_an_unknown_source_name_lists_the_known_ones(tmp_path: Path) -> None:
@@ -183,6 +274,31 @@ def test_a_source_that_raises_while_reading_leaves_nothing_behind(tmp_path: Path
 
         def read(self) -> tuple[list[SourceRecord], list[str]]:
             raise RuntimeError("database is locked")
+
+    registry = Registry()
+    registry.register("sources", ExplodingSource())
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    with pytest.raises(RuntimeError, match="database is locked"):
+        manager.import_source("exploding")
+
+    assert manager.find("") == []
+    written = list((tmp_path / "library").rglob("*")) if (tmp_path / "library").exists() else []
+    assert written == []
+
+
+def test_a_reading_that_raises_mid_iteration_leaves_nothing_behind(tmp_path: Path) -> None:
+    def records() -> Generator[SourceRecord]:
+        yield SourceRecord(fields=WIDGETS, source="exploding", key="smith2020")
+        raise RuntimeError("database is locked")
+
+    class ExplodingSource:
+        name = "exploding"
+
+        def read(self) -> SourceReading:
+            # A plugin that ignores the annotation and hands back a generator: the core
+            # must materialise it before it accepts anything.
+            return SourceReading(records=records(), warnings=())  # type: ignore[arg-type]
 
     registry = Registry()
     registry.register("sources", ExplodingSource())
@@ -271,6 +387,9 @@ def test_a_missing_file_is_reported_and_the_record_still_imports(tmp_path: Path)
     assert reference.attachments == []
     assert report.added == [reference.id]
     assert any("gone.pdf" in warning for warning in report.warnings), report.warnings
+    assert report.record_warnings["smith2020"] == report.warnings, (
+        "a file that cannot be placed is indexed under its record"
+    )
 
 
 def test_a_linked_file_stays_where_it_lies_and_is_recorded_unmanaged(tmp_path: Path) -> None:

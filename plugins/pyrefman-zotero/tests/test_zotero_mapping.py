@@ -60,7 +60,7 @@ def data_directory(tmp_path: Path, fixture_template: Path) -> Path:
 
 def record_titled(data_directory: Path, title: str):
     """The one record whose title is exactly ``title``."""
-    records, _ = ZoteroSource(data_directory).read()
+    records = ZoteroSource(data_directory).read().records
     matches = [record for record in records if record.fields.get("title") == title]
     assert len(matches) == 1, [record.fields.get("title") for record in records]
     return matches[0]
@@ -165,14 +165,15 @@ def test_every_item_type_reads_as_its_csl_type(
         title="A Work",
     )
 
-    records, warnings = ZoteroSource(data_directory).read()
+    reading = ZoteroSource(data_directory).read()
+    records, warnings = reading.records, reading.warnings
 
     assert [
         (record.type, record.fields["title"])
         for record in records
         if record.fields["title"] == "A Work"
     ] == [(csl_type, "A Work")]
-    assert warnings == FIXTURE_WARNINGS
+    assert list(warnings) == FIXTURE_WARNINGS
 
 
 @pytest.mark.parametrize("item_type", sorted(NON_RECORDS))
@@ -188,7 +189,8 @@ def test_a_non_record_item_type_never_becomes_a_record(
         title="A Non-Record",
     )
 
-    records, warnings = ZoteroSource(data_directory).read()
+    reading = ZoteroSource(data_directory).read()
+    records, warnings = reading.records, reading.warnings
 
     assert [record.fields["title"] for record in records] == [
         "On the Origin of Species",
@@ -196,7 +198,7 @@ def test_a_non_record_item_type_never_becomes_a_record(
         "A Conference Paper",
         "A Datasheet",
     ]
-    assert warnings == [
+    assert list(warnings) == [
         "BBBB2222: in the trash; skipped",
         "CCCC3333: under an item in the trash; skipped",
         "FFFF6666: no title; skipped",
@@ -222,14 +224,15 @@ def test_an_unmapped_item_type_becomes_an_article_and_is_reported_once_per_libra
             library_id=library_id,
         )
 
-    records, warnings = ZoteroSource(data_directory).read()
+    reading = ZoteroSource(data_directory).read()
+    records, warnings = reading.records, reading.warnings
 
     assert [record.type for record in records if record.type == "article"] == [
         "article",
         "article",
         "article",
     ]
-    assert warnings == [
+    assert list(warnings) == [
         *FIXTURE_WARNINGS[:-1],
         "library 1: item type 'preprint' has no CSL type; imported as article",
         "library 3: item type 'preprint' has no CSL type; imported as article",
@@ -245,10 +248,11 @@ def test_every_unmapped_field_is_named_once_per_library(
         add_titled_item(data_directory, f"A Work {item_id}", item_id=item_id)
         support.add_fields(data_directory, item_id, {zotero_field: f"value {item_id}"})
 
-    records, warnings = ZoteroSource(data_directory).read()
+    reading = ZoteroSource(data_directory).read()
+    records, warnings = reading.records, reading.warnings
 
     assert len(records) == 6
-    assert warnings == [
+    assert list(warnings) == [
         *FIXTURE_WARNINGS[:-1],
         f"library 1: field {zotero_field!r} has no CSL field; not imported",
         FIXTURE_WARNINGS[-1],
@@ -287,11 +291,12 @@ def test_an_unmapped_creator_type_becomes_a_contributor_and_is_reported_once_per
             first_name="Jane",
         )
 
-    records, warnings = ZoteroSource(data_directory).read()
+    reading = ZoteroSource(data_directory).read()
+    records, warnings = reading.records, reading.warnings
 
     contributors = [record.fields.get("contributor") for record in records]
     assert contributors.count([{"family": "Smith", "given": "Jane"}]) == 2
-    assert warnings == [
+    assert list(warnings) == [
         *FIXTURE_WARNINGS[:-1],
         "library 1: creator type 'programmer' has no CSL name variable; imported as contributor",
         FIXTURE_WARNINGS[-1],

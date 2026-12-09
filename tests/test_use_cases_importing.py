@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from support import StubImporter, context_at, paper, write
 
+from pyrefman.core.importing import ImportedEntry
 from pyrefman.plugins import Registry
 from pyrefman.use_cases.importing import Importing
 from pyrefman.use_cases.records import Records
@@ -51,6 +52,51 @@ def test_a_file_no_importer_can_claim_is_skipped_with_its_reason(tmp_path: Path)
 
     assert (report.added, report.skipped) == ([], [str(contested)])
     assert report.warnings == ["in.txt: empty file under a contested suffix; skipped"]
+
+
+def test_a_warning_about_one_entry_is_prefixed_with_its_key_and_indexed(tmp_path: Path) -> None:
+    registry = Registry()
+    registry.register(
+        "importers",
+        StubImporter(
+            name="fake",
+            entries=[
+                ImportedEntry(
+                    key="smith2020",
+                    type="article",
+                    fields={"title": "record"},
+                    warnings=("no year; left blank",),
+                )
+            ],
+        ),
+    )
+    context = context_at(tmp_path / "library", registry)
+
+    report = Importing(context, Records(context)).import_from(paper(tmp_path))
+
+    assert report.warnings == ["smith2020: no year; left blank"]
+    assert report.record_warnings == {"smith2020": ["smith2020: no year; left blank"]}
+
+
+def test_a_key_the_store_cannot_use_is_generated_and_reported_under_the_new_key(
+    tmp_path: Path,
+) -> None:
+    registry = Registry()
+    registry.register(
+        "importers",
+        StubImporter(
+            name="fake",
+            entries=[ImportedEntry(key="a/b", type="article", fields={"title": "record"})],
+        ),
+    )
+    context = context_at(tmp_path / "library", registry)
+
+    report = Importing(context, Records(context)).import_from(paper(tmp_path))
+
+    (stored,) = context.repository.all()
+    assert stored.citation_key != "a/b"
+    assert report.record_warnings[stored.citation_key] == report.warnings
+    assert "a/b" in report.warnings[0], "the key that was refused is still named"
 
 
 def test_an_entry_the_store_already_holds_is_merged_not_added(tmp_path: Path) -> None:
