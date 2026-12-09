@@ -639,6 +639,20 @@ separately, so one entry per package.
   import. A closing line counts the items skipped for each reason, such as `3 items
   skipped: 1 in the trash, 1 under an item in the trash, 1 without a title`; a library
   with nothing to skip reports nothing.
+- An item's attachments arrive with its record, and Zotero's link mode decides what each
+  becomes. A stored file (`linkMode` 0) and a stored URL snapshot (1) are copied into the
+  record's directory as managed attachments, digest and all, so `organize()` moves them
+  with the record; a snapshot is a directory, so the entry file named in `path` is copied
+  and the report says its other assets were not. A linked file (2) is recorded where it
+  lies, unmanaged, at its absolute path with its sha256, so `organize()` never touches it;
+  an `attachments:<relative>` path resolves through the `extensions.zotero.baseAttachmentPath`
+  pref in the data directory's `prefs.js` and is reported when that pref is absent or the
+  path leaves it, never guessed. A URL-only attachment (3) creates no file and names its
+  URL in the report, and an embedded image (4) is skipped and reported once per attachment
+  key. A missing stored file, an empty path, a separator in the leaf and an unknown link
+  mode are one report line each, so every other item still imports, and Zotero's own
+  `.zotero*` files are not attachments. The same bytes reach a record once: `attach()`
+  compares the digest, so two rows pointing at one file, or a second import, add no copy.
 - The database is opened read-only through a `mode=ro` URI with `query_only` set, in one
   transaction, so the read sees a single snapshot and completes while Zotero holds the
   database open in WAL mode: an item Zotero commits is read, an open write transaction is

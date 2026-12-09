@@ -69,6 +69,32 @@ directory; the only file a read may create is SQLite's own `-shm` companion.
 - **A snapshot.** Running the import again adds nothing, because the library deduplicates
 by identifier and title; the second report shows the merges.
 
+### Attachments
+
+The files arrive with their records, and Zotero's link mode decides what happens to each
+one:
+
+| `linkMode` | Zotero's name | What the import does |
+|---|---|---|
+| 0 | `imported_file` | Copies `storage/<key>/<leaf>` into the record's directory and marks it managed; `organize()` moves it with the record. |
+| 1 | `imported_url` | Copies the snapshot's entry file the same way. A snapshot is a directory, so the report names the file it copied and says its other assets were not. |
+| 2 | `linked_file` | Records the file where it lies, unmanaged, at its absolute path and with its sha256; `organize()` never moves it. |
+| 3 | `linked_url` | Creates no file and names the URL in the report. |
+| 4 | `embedded_image` | Skips the bytes and reports the attachment once. |
+
+An `attachments:<relative>` linked path resolves through the
+`extensions.zotero.baseAttachmentPath` pref in the data directory's `prefs.js`; without
+that pref, or when the path leaves it, the attachment is reported and no path is invented.
+A stored file that is gone, an empty stored path, a leaf containing a separator and an
+unknown link mode are one report line each, so every other item still imports. Zotero's
+own `.zotero*` files inside a storage directory are not attachments and are skipped. A
+trashed attachment, and one under a trashed item, stays skipped with the rest of the
+trash.
+
+The same bytes reach a record once: `attach()` compares the digest, so two attachment rows
+that point at one file, or a second import of the same library, add no second copy. Two
+different records each own their own copy — that is not a duplicate.
+
 ## What it reads from RDF
 
 The reader maps the citation slice and leaves the rest of Zotero's RDF in the file:
