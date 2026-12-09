@@ -34,3 +34,24 @@ def test_a_reference_filed_in_two_paths_reads_back_with_both(tmp_path: Path) -> 
     reopened = library(tmp_path).find("widgets")[0]
 
     assert reopened.collections == ["Konferenzen/2024", "Leseliste"]
+
+
+def test_merging_two_records_unites_their_collections(tmp_path: Path) -> None:
+    manager = library(tmp_path)
+    manager.add(
+        WIDGETS,
+        type="article-journal",
+        key="smith2020",
+        collections=["Konferenzen/2024", "Leseliste"],
+    )
+    manager.add(
+        {"title": "On Widgets, revisited"},
+        type="article-journal",
+        key="smith2020b",
+        collections=["Leseliste", "Projekte"],
+    )
+
+    manager.merge("smith2020", "smith2020b")
+
+    merged = manager.find("widgets")[0]
+    assert merged.collections == ["Konferenzen/2024", "Leseliste", "Projekte"]
