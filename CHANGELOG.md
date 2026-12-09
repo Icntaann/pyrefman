@@ -611,6 +611,24 @@ separately, so one entry per package.
 
 **Added**
 
+- `ZoteroSource` under `pyrefman.sources`, answering `zotero`: a Zotero data directory is a
+  Source, so `import_source("zotero")` reads the library without an export step. It reads
+  every item of every non-feed library — personal, publications and group alike — and
+  carries each item's CSL type and title onto its record. Built without an argument it
+  reads `~/Zotero`; built with a path it reads that data directory, and a `storage/`
+  directory is accepted as the data directory around it. Needs `pyrefman` 0.1.0a10, the
+  first release with the Source contract.
+- Zotero's trash is skipped, and a child of a trashed item with it, because Zotero marks
+  the parent only; the two are named separately in the import report. An item without a
+  title, and an item whose type has no CSL counterpart, are named there instead of
+  becoming a blank or mistyped record, so one bad item never costs the import.
+- The database is opened read-only through a `mode=ro` URI with `query_only` set, in one
+  transaction, so the read sees a single snapshot and completes while Zotero holds the
+  database open in WAL mode: an item Zotero commits is read, an open write transaction is
+  neither waited for nor seen. Nothing is written to the data directory.
+- Zotero's own `document` item type maps to CSL's `document`, which is the type a File
+  record carries: the RDF item-type table gains the row rather than reporting every
+  Zotero document as unrepresentable.
 - Zotero RDF/XML in the Zotero package: `ZoteroRdfImporter` under `pyrefman.importers`,
   answering `zotero-rdf`, so a Zotero export imports without a converter. One item in the
   document becomes one reference, and the item's `<z:itemType>` decides its CSL type.
