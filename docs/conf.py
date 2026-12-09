@@ -56,6 +56,10 @@ html_theme_options = {
     "use_edit_page_button": False,
     "show_toc_level": 2,
     "navigation_with_keys": True,
+    # The navigation lists pages, not every object: an autosummary page per class would
+    # otherwise put dozens of entries beside every section. The object lists stay in the
+    # page itself, where the reader is looking anyway.
+    "navigation_depth": 1,
 }
 
 # --- navigation: an implementation is documented on the port it implements ------------
