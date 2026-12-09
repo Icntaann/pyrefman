@@ -194,6 +194,19 @@ STORED_BYTES = b"PDF-1.4 test\n"
 #: SHA-256 of :data:`STORED_BYTES`, as ``sha256sum`` prints it.
 STORED_SHA256 = "3eb8ca03510c2b556a47be87336e792c0a0cc8b13a64dfcd01b4786034cf8420"
 
+#: Bytes of an absolute linked file, deliberately unlike the stored ones so it stays a
+#: second attachment of the same record rather than a digest duplicate of the first.
+LINKED_BYTES = b"PDF-1.4 linked elsewhere\n"
+
+#: SHA-256 of :data:`LINKED_BYTES`.
+LINKED_SHA256 = "68e434c58a3bf89c6098555f8b571e5d25887f331386385d12f87d1dcd319c8e"
+
+#: Bytes of a linked file reached through the base attachment path pref.
+RELATIVE_BYTES = b"PDF-1.4 linked relative\n"
+
+#: SHA-256 of :data:`RELATIVE_BYTES`.
+RELATIVE_SHA256 = "a36882104b78d959909aa59819adbe79596ccc70635deed3778cfde6add96fcc"
+
 #: A one-pixel PNG, the bytes of an embedded image a note carries.
 IMAGE_BYTES = bytes.fromhex(
     "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
@@ -343,10 +356,10 @@ def build_attachment_data_directory(root: Path) -> Path:
     data_directory = build_data_directory(root)
     papers = Path(data_directory) / "papers"
     papers.mkdir()
-    (papers / "elsewhere.pdf").write_bytes(STORED_BYTES)
+    (papers / "elsewhere.pdf").write_bytes(LINKED_BYTES)
     base = Path(data_directory) / "base"
     (base / "papers").mkdir(parents=True)
-    (base / "papers" / "relative.pdf").write_bytes(STORED_BYTES)
+    (base / "papers" / "relative.pdf").write_bytes(RELATIVE_BYTES)
 
     connection = sqlite3.connect(database(data_directory))
     try:
@@ -360,7 +373,8 @@ def build_attachment_data_directory(root: Path) -> Path:
             " (45, 14, 1, 'URL00001'),"
             " (46, 14, 1, 'GONE0001'),"
             " (47, 1, 1, 'NOTE0001'),"
-            " (48, 14, 1, 'IMG00001')"
+            " (48, 14, 1, 'IMG00001'),"
+            " (49, 14, 1, 'IMG00002')"
         )
         connection.execute(
             "INSERT INTO itemAttachments"
@@ -372,7 +386,8 @@ def build_attachment_data_directory(root: Path) -> Path:
             " (44, 1, 2, 'application/pdf', 'attachments:papers/relative.pdf'),"
             " (45, 1, 3, 'text/html', NULL),"
             " (46, 1, 0, 'application/pdf', 'storage:gone.pdf'),"
-            " (48, 47, 4, 'image/png', 'storage:image.png')",
+            " (48, 47, 4, 'image/png', 'storage:image.png'),"
+            " (49, 47, 4, 'image/png', 'storage:image.png')",
             (str((papers / "elsewhere.pdf").resolve()),),
         )
         connection.executescript(
@@ -392,6 +407,7 @@ def build_attachment_data_directory(root: Path) -> Path:
     storage_attachment(data_directory, "SNAP0001", "index.html").write_bytes(b"<html></html>")
     storage_attachment(data_directory, "SNAP0001", "snapshot.css").write_bytes(b"body{}")
     storage_attachment(data_directory, "IMG00001", "image.png").write_bytes(IMAGE_BYTES)
+    storage_attachment(data_directory, "IMG00002", "image.png").write_bytes(IMAGE_BYTES)
     (Path(data_directory) / "prefs.js").write_text(
         "// Mozilla User Preferences\n"
         'user_pref("extensions.zotero.baseAttachmentPath", '

@@ -403,3 +403,165 @@ def test_a_stored_attachment_is_copied_managed_and_moves_with_its_record(
     assert Path(paper_after.path).parent.name == moved.citation_key
     assert (library / paper_after.path).read_bytes() == support.STORED_BYTES
     assert not (library / before).exists()
+
+
+def test_a_linked_attachment_keeps_its_absolute_path_and_is_never_moved(
+    tmp_path: Path,
+) -> None:
+    data_directory = support.build_attachment_data_directory(tmp_path / "data")
+    linked = Path(data_directory) / "papers" / "elsewhere.pdf"
+    before = (linked.read_bytes(), linked.stat().st_mtime_ns)
+    manager = support.manager_at(tmp_path / "library", ZoteroSource(data_directory))
+
+    manager.import_source("zotero")
+    manager.organize()
+
+    reference = reference_titled(manager, "On the Origin of Species")
+    attachment = attachment_named(reference, "elsewhere.pdf")
+    assert attachment.managed is False
+    assert Path(attachment.path) == linked.resolve()
+    assert attachment.sha256 == support.LINKED_SHA256
+    assert (linked.read_bytes(), linked.stat().st_mtime_ns) == before
+
+
+def test_a_linked_path_relative_to_the_base_pref_is_resolved(tmp_path: Path) -> None:
+    data_directory = support.build_attachment_data_directory(tmp_path / "data")
+    manager = support.manager_at(tmp_path / "library", ZoteroSource(data_directory))
+
+    manager.import_source("zotero")
+
+    reference = reference_titled(manager, "On the Origin of Species")
+    attachment = attachment_named(reference, "relative.pdf")
+    expected = (Path(data_directory) / "base" / "papers" / "relative.pdf").resolve()
+    assert Path(attachment.path) == expected
+    assert attachment.managed is False
+    assert attachment.sha256 == support.RELATIVE_SHA256
+
+
+def test_a_relative_linked_path_without_the_pref_is_reported_not_invented(
+    tmp_path: Path,
+) -> None:
+    data_directory = support.build_attachment_data_directory(tmp_path / "data")
+    (Path(data_directory) / "prefs.js").unlink()
+
+    records, warnings = ZoteroSource(data_directory).read()
+
+    assert (
+        "attachment RELA0001: linked file not found (attachments:papers/relative.pdf)" in warnings
+    )
+    record = next(record for record in records if record.fields["title"] == EXPECTED_TITLES[0])
+    assert all(Path(source_file.path or "").name != "relative.pdf" for source_file in record.files)
+
+
+def test_a_url_only_attachment_creates_no_file_and_is_named_in_the_report(
+    tmp_path: Path,
+) -> None:
+    data_directory = support.build_attachment_data_directory(tmp_path / "data")
+    manager = support.manager_at(tmp_path / "library", ZoteroSource(data_directory))
+
+    report = manager.import_source("zotero")
+
+    assert "attachment URL00001: URL only (https://example.org/article)" in report.warnings
+    reference = reference_titled(manager, "On the Origin of Species")
+    assert all("example.org" not in attachment.path for attachment in reference.attachments)
+
+
+def test_an_embedded_image_is_skipped_and_reported_once_per_attachment_key(
+    tmp_path: Path,
+) -> None:
+    data_directory = support.build_attachment_data_directory(tmp_path / "data")
+
+    records, warnings = ZoteroSource(data_directory).read()
+
+    assert [line for line in warnings if "embedded image" in line] == [
+        "attachment IMG00001: embedded image skipped",
+        "attachment IMG00002: embedded image skipped",
+    ]
+    record = next(record for record in records if record.fields["title"] == EXPECTED_TITLES[0])
+    assert all(Path(source_file.path or "").name != "image.png" for source_file in record.files)
+
+
+def test_the_same_bytes_are_attached_once_to_a_record_and_stay_once_across_runs(
+    tmp_path: Path,
+) -> None:
+    """Pins the sharing case ``attach`` deduplicates: two attachment rows of *one* record
+    that hold the same bytes, and a second import of the same library. Two different
+    records each owning a copy would be two records' files, not a duplicate."""
+    data_directory = support.build_attachment_data_directory(tmp_path / "data")
+    manager = support.manager_at(tmp_path / "library", ZoteroSource(data_directory))
+
+    manager.import_source("zotero")
+
+    reference = reference_titled(manager, "On the Origin of Species")
+    same_bytes = [
+        attachment
+        for attachment in reference.attachments
+        if attachment.sha256 == support.STORED_SHA256
+    ]
+    assert len(same_bytes) == 1
+    assert Path(same_bytes[0].path).name == "paper.pdf"
+    snapshot = (Path(same_bytes[0].path).parent / "index.html").as_posix()
+    assert sorted(attachment.path for attachment in reference.attachments) == sorted(
+        [
+            same_bytes[0].path,
+            snapshot,
+            (Path(data_directory) / "papers" / "elsewhere.pdf").resolve().as_posix(),
+            (Path(data_directory) / "base" / "papers" / "relative.pdf").resolve().as_posix(),
+        ]
+    )
+    before = sorted((attachment.path, attachment.sha256) for attachment in reference.attachments)
+
+    second = manager.import_source("zotero")
+
+    after = reference_titled(manager, "On the Origin of Species")
+    assert second.added == []
+    assert (
+        sorted((attachment.path, attachment.sha256) for attachment in after.attachments) == before
+    )
+
+
+def test_a_stored_file_missing_from_disk_is_one_warning_and_every_item_still_imports(
+    tmp_path: Path,
+) -> None:
+    data_directory = support.build_attachment_data_directory(tmp_path / "data")
+    manager = support.manager_at(tmp_path / "library", ZoteroSource(data_directory))
+
+    report = manager.import_source("zotero")
+
+    assert [line for line in report.warnings if "GONE0001" in line] == [
+        "attachment GONE0001: file missing (gone.pdf)"
+    ]
+    assert sorted(reference.title for reference in manager.find("")) == sorted(EXPECTED_TITLES)
+    reference = reference_titled(manager, "On the Origin of Species")
+    assert all(Path(attachment.path).name != "gone.pdf" for attachment in reference.attachments)
+    assert len(reference.attachments) == 4
+
+
+def test_an_unknown_link_mode_is_one_warning_and_the_rest_of_the_item_still_imports(
+    tmp_path: Path,
+) -> None:
+    data_directory = support.build_attachment_data_directory(tmp_path / "data")
+    support.add_attachment(data_directory, 45, link_mode=9, path="storage:unknown.bin")
+
+    report = support.manager_at(tmp_path / "library", ZoteroSource(data_directory)).import_source(
+        "zotero"
+    )
+
+    assert "attachment URL00001: unknown link mode 9" in report.warnings
+    assert not any("URL only" in line for line in report.warnings)
+    assert len(report.added) == 4
+
+
+def test_a_stored_url_snapshot_copies_only_the_named_file_and_says_so(tmp_path: Path) -> None:
+    data_directory = support.build_attachment_data_directory(tmp_path / "data")
+
+    records, warnings = ZoteroSource(data_directory).read()
+
+    assert (
+        "attachment SNAP0001: snapshot: only index.html copied; the snapshot's other "
+        "assets were not copied" in warnings
+    )
+    record = next(record for record in records if record.fields["title"] == EXPECTED_TITLES[0])
+    names = {Path(source_file.path or "").name for source_file in record.files}
+    assert "index.html" in names
+    assert "snapshot.css" not in names
