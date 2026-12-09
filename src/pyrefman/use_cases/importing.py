@@ -80,6 +80,25 @@ def _report_record_warnings(report: ImportReport, key: str, warnings: Iterable[s
         report.record_warnings.setdefault(key, []).append(line)
 
 
+def _unusable_key_note(key: str, error: ValueError) -> str:
+    """What to report when the key a record asked for cannot be a directory name.
+
+    Parameters
+    ----------
+    key : str
+        The key the Source or the importer asked for.
+    error : ValueError
+        What the store raised when it tried the key.
+
+    Returns
+    -------
+    str
+        The line, without the prefix the report puts in front: it names the key that was
+        refused, because the prefix already carries the key the record ended up with.
+    """
+    return f"key {key!r} unusable ({error}); a key was generated instead"
+
+
 def _with_memberships(
     reference: Reference, record: SourceRecord, collections: Literal["store", "ignore"]
 ) -> Reference:
@@ -195,7 +214,7 @@ class Importing:
                 )
             except ValueError as error:
                 # A key that cannot be a directory name costs the key, not the entry.
-                note = f"key {entry.key!r} unusable ({error}); a key was generated instead"
+                note = _unusable_key_note(entry.key, error)
                 reference = self._records.accept(
                     reference_from(payload, key="", type=entry.type), requested_key=None
                 )
@@ -301,7 +320,7 @@ class Importing:
             reference = self._records.accept(incoming, requested_key=record.key)
         except ValueError as error:
             # A key that cannot be a directory name costs the key, not the record.
-            note = f"key {record.key!r} unusable ({error}); a key was generated instead"
+            note = _unusable_key_note(record.key, error)
             incoming = _with_memberships(
                 reference_from(payload, key="", type=record.type), record, collections
             )

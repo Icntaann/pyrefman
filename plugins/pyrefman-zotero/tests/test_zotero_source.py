@@ -41,6 +41,20 @@ def listing(data_directory: Path) -> list[str]:
     return sorted(path.name for path in Path(data_directory).iterdir())
 
 
+def record_line(report, needle: str, expected: str) -> None:
+    """Prove the report carries one line naming this key, prefixed and indexed.
+
+    ``expected`` is the sentence the Source itself wrote. The import puts the citation key
+    the record was accepted under in front of it and files the same line under that key in
+    ``record_warnings``, so a caller can answer for one record without the flat list.
+    """
+    matches = [line for line in report.warnings if needle in line]
+    assert len(matches) == 1, matches
+    key, separator, rest = matches[0].partition(": ")
+    assert separator and rest == expected, matches[0]
+    assert matches[0] in report.record_warnings[key], "the line is indexed under its record"
+
+
 def test_a_personal_group_and_publications_library_are_read_and_a_feed_is_not(
     tmp_path: Path,
 ) -> None:
@@ -488,10 +502,7 @@ def test_a_url_only_attachment_creates_no_file_and_is_named_in_the_report(
 
     report = manager.import_source("zotero")
 
-    assert any(
-        line.endswith("attachment URL00001: URL only (https://example.org/article)")
-        for line in report.warnings
-    )
+    record_line(report, "URL00001", "attachment URL00001: URL only (https://example.org/article)")
     reference = reference_titled(manager, "On the Origin of Species")
     assert all("example.org" not in attachment.path for attachment in reference.attachments)
 
@@ -560,9 +571,7 @@ def test_a_stored_file_missing_from_disk_is_one_warning_and_every_item_still_imp
 
     report = manager.import_source("zotero")
 
-    matches = [line for line in report.warnings if "GONE0001" in line]
-    assert len(matches) == 1
-    assert matches[0].endswith("attachment GONE0001: file missing (gone.pdf)")
+    record_line(report, "GONE0001", "attachment GONE0001: file missing (gone.pdf)")
     assert sorted(reference.title for reference in manager.find("")) == sorted(EXPECTED_TITLES)
     reference = reference_titled(manager, "On the Origin of Species")
     assert all(Path(attachment.path).name != "gone.pdf" for attachment in reference.attachments)
@@ -579,9 +588,7 @@ def test_an_unknown_link_mode_is_one_warning_and_the_rest_of_the_item_still_impo
         "zotero"
     )
 
-    assert any(
-        line.endswith("attachment URL00001: unknown link mode 9") for line in report.warnings
-    )
+    record_line(report, "URL00001", "attachment URL00001: unknown link mode 9")
     assert not any("URL only" in line for line in report.warnings)
     assert len(report.added) == 4
 
@@ -618,7 +625,7 @@ def test_an_attachment_key_outside_the_storage_pattern_is_refused(tmp_path: Path
         "zotero"
     )
 
-    assert any(line.endswith("attachment badkey01: invalid key") for line in report.warnings)
+    record_line(report, "badkey01", "attachment badkey01: invalid key")
     assert all("paper.pdf" not in path for path in report.files)
     assert len(report.added) == 4
 
@@ -633,9 +640,7 @@ def test_a_separator_in_a_stored_leaf_is_one_warning_and_never_escapes(
         "zotero"
     )
 
-    matches = [line for line in report.warnings if "STOR0001" in line]
-    assert len(matches) == 1
-    assert matches[0].endswith("attachment STOR0001: invalid stored path (../escaped.pdf)")
+    record_line(report, "STOR0001", "attachment STOR0001: invalid stored path (../escaped.pdf)")
     assert all("escaped.pdf" not in path for path in report.files)
     assert len(report.added) == 4
 
@@ -648,9 +653,7 @@ def test_an_empty_stored_path_is_one_warning_and_attaches_nothing(tmp_path: Path
         "zotero"
     )
 
-    matches = [line for line in report.warnings if "STOR0002" in line]
-    assert len(matches) == 1
-    assert matches[0].endswith("attachment STOR0002: no stored path")
+    record_line(report, "STOR0002", "attachment STOR0002: no stored path")
     assert len(report.added) == 4
 
 

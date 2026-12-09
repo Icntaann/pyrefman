@@ -142,6 +142,15 @@ A library outside pyrefman from which records are imported, such as a Zotero lib
 Source is read once into a Library; it is not a Service and it is not an Importer, because
 it brings records and their files rather than one document.
 
+## Reading
+
+The value a Source returns: the records it found, and the warnings that belong to no single
+record — an item it skipped, a name it could not map, the count of what it left behind. It
+is a value rather than an iterator, so the whole library is read before the import writes
+anything and a Source that raises costs no record. A warning that is about one record is
+not here: it travels on that record, and the import prefixes it with the key the record was
+accepted under.
+
 ## Collection
 
 A named place a Reference is filed in, such as `Konferenzen/2024`. A Reference may belong to

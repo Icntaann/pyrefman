@@ -124,12 +124,38 @@ def test_a_warning_that_belongs_to_no_record_names_no_key(tmp_path: Path) -> Non
     assert report.record_warnings == {}
 
 
-def test_a_source_that_reads_nothing_reports_empty_tuples_and_an_empty_index(
-    tmp_path: Path,
-) -> None:
+def test_a_source_that_reads_nothing_reports_an_empty_report(tmp_path: Path) -> None:
     report = manager_for_source(tmp_path, FakeSource()).import_source("fake")
 
     assert (report.added, report.warnings, report.record_warnings) == ([], [], {})
+
+
+def test_a_source_record_whose_key_cannot_be_used_is_reported_under_the_new_key(
+    tmp_path: Path,
+) -> None:
+    manager = manager_for_source(
+        tmp_path,
+        FakeSource(
+            records=[
+                SourceRecord(
+                    fields=WIDGETS,
+                    source="fake",
+                    key="a/b",
+                    warnings=("attachment STOR0003: file missing (paper.pdf)",),
+                )
+            ]
+        ),
+    )
+
+    report = manager.import_source("fake")
+
+    (reference,) = manager.find("")
+    assert reference.citation_key != "a/b"
+    assert report.record_warnings[reference.citation_key] == report.warnings
+    assert "a/b" in report.warnings[0], "the key that was refused is still named"
+    assert report.warnings[1] == (
+        f"{reference.citation_key}: attachment STOR0003: file missing (paper.pdf)"
+    )
 
 
 def test_a_renamed_key_is_the_one_the_warning_is_prefixed_with(tmp_path: Path) -> None:
@@ -272,7 +298,7 @@ def test_a_source_that_raises_while_reading_leaves_nothing_behind(tmp_path: Path
     class ExplodingSource:
         name = "exploding"
 
-        def read(self) -> tuple[list[SourceRecord], list[str]]:
+        def read(self) -> SourceReading:
             raise RuntimeError("database is locked")
 
     registry = Registry()
