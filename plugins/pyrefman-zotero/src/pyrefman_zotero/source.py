@@ -141,8 +141,9 @@ class ZoteroSource:
         FileNotFoundError
             If the data directory holds no ``zotero.sqlite``.
         ValueError
-            If the file is not a Zotero database: not SQLite, or missing the tables one
-            read needs.
+            If the file cannot be read as a Zotero database: it is not SQLite, it lacks the
+            tables one read needs, or another connection held its lock past the busy
+            timeout.
         """
         path = self.database
         if not path.is_file():
@@ -153,7 +154,7 @@ class ZoteroSource:
         try:
             rows = self._rows(path)
         except sqlite3.DatabaseError as error:
-            raise ValueError(f"{path} is not a Zotero database ({error})") from error
+            raise ValueError(f"{path} could not be read as a Zotero database ({error})") from error
 
         records: list[SourceRecord] = []
         warnings: list[str] = []

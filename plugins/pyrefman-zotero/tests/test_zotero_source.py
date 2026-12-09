@@ -219,7 +219,7 @@ def test_a_file_that_is_not_a_database_raises(tmp_path: Path) -> None:
     data_directory.mkdir()
     support.database(data_directory).write_bytes(b"not a database")
 
-    with pytest.raises(ValueError, match="not a Zotero database"):
+    with pytest.raises(ValueError, match="could not be read as a Zotero database"):
         ZoteroSource(data_directory).read()
 
 
