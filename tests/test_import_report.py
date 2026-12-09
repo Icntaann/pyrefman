@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from pyrefman import ReferenceManager
-from pyrefman.core.importing import ImportedEntry
+from pyrefman.core.importing import ImportedEntry, ImportReport
 from pyrefman.plugins import Registry
 
 ENTRIES = [
@@ -56,3 +56,8 @@ def test_a_lone_entry_is_added(tmp_path: Path) -> None:
     report = manager.import_from(source)
 
     assert report.total == 3, "every entry is accounted for, exactly once"
+
+
+def test_an_import_report_is_keyword_only() -> None:
+    """A new field must not shift an argument a positional caller already passed."""
+    assert ImportReport.__dataclass_params__.kw_only

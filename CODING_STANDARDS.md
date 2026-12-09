@@ -19,6 +19,10 @@ tickets kept finding.
   breaking the code, it is not testing that code.
 - **A detection test proves which importer ran.** Assert the record's provenance source or a
   stub's `loads`; a value both candidates would produce passes for the wrong reader.
+- **A round trip asserts the value that could have changed.** A test that exports and
+  re-imports asserts the type, title or key that a lossy path would drop, not that
+  `import_from` added something; `assert report.added` passes for a record that came back
+  wrong.
 - **A refactor may not weaken an existing assertion.** An assertion that pins a behaviour
   stays exactly as it is while the code moves around it. If the behaviour genuinely
   changed, say so in the commit message and change that test there, on its own.
@@ -36,6 +40,9 @@ who asked for something impossible: an unknown key, a bad argument, a refused re
   that describes last week's signature is worse than none.
 - **A deviation from an ADR gets an ADR.** If the code contradicts a recorded decision, the
   decision is amended or superseded explicitly, never quietly outgrown.
+- **A public dataclass a caller constructs is `kw_only`.** A positional field added later
+  silently rebinds every earlier argument; `ImportReport`, `ImportedEntry`,
+  `SourceRecord` and `SourceFile` are keyword-only for that reason, and a new one follows.
 
 ## Language
 
