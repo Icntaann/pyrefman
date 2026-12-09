@@ -353,7 +353,7 @@ def test_a_collection_never_reaches_the_fields(data_directory: Path) -> None:
     record = record_titled(data_directory, "A Work")
 
     assert record.fields == {"title": "A Work"}
-    assert record.collections == ()
+    assert record.collections == ("Konferenzen", "Konferenzen/2024")
 
 
 def test_a_field_holding_only_whitespace_is_omitted(data_directory: Path) -> None:

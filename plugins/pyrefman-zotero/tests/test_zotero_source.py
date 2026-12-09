@@ -364,7 +364,7 @@ def test_a_record_carries_the_bibliographic_substance_of_its_item(tmp_path: Path
         "translator": [{"literal": "Zotero Foundation"}],
         "keyword": "metadata, Zotero",
     }
-    assert record.collections == ()
+    assert record.collections == ("Konferenzen",)
 
 
 def reference_titled(manager: ReferenceManager, title: str):
