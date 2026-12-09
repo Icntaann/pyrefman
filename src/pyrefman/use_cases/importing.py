@@ -4,14 +4,15 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from typing import Literal
 
-from ..core.importing import ImportedEntry, ImportReport
-from ..core.model import Reference
+from ..core.importing import ImportedEntry, ImportReport, SourceFile, SourceRecord
+from ..core.model import Attachment, Reference
 from ..core.payload import reference_from
 from ..core.resolution import Identifier
 from ..core.selection import choose
 from ..plugins import Registry
-from .attachments import _file_digest
+from .attachments import Attachments, _file_digest
 from .context import LibraryContext
 from .records import Records
 
@@ -74,6 +75,7 @@ class Importing:
     def __init__(self, context: LibraryContext, records: Records) -> None:
         self._context = context
         self._records = records
+        self._attachments = Attachments(context)
 
     def import_from(
         self, path: str | Path, *, fmt: str | None = None, enrich: bool | None = None
@@ -169,6 +171,103 @@ class Importing:
                         report.merged.append(resolved.id)
 
         return report
+
+    def import_source(
+        self, name: str, *, collections: Literal["store", "ignore"] = "store"
+    ) -> ImportReport:
+        """Import every record a registered Source hands over.
+
+        Parameters
+        ----------
+        name : str
+            The name the Source registered under. An unknown name raises and lists the
+            names the installation provides.
+        collections : {"store", "ignore"}, optional
+            ``"store"`` (the default) files each record in the Collections the Source
+            supplied; ``"ignore"`` drops every membership before the record is accepted.
+
+        Returns
+        -------
+        ImportReport
+            ``added``, ``merged``, ``files``, ``skipped`` and ``warnings``. A Source
+            that read nothing returns an empty report rather than raising.
+
+        Raises
+        ------
+        ValueError
+            If no Source is registered under ``name``, or ``collections`` is neither
+            ``"store"`` nor ``"ignore"``.
+        """
+        if collections not in ("store", "ignore"):
+            raise ValueError(f"collections must be 'store' or 'ignore', not {collections!r}")
+        sources = self._context.registry.of("sources")
+        source = next((candidate for candidate in sources.values() if candidate.name == name), None)
+        if source is None:
+            known = ", ".join(sorted(candidate.name for candidate in sources.values()))
+            raise ValueError(
+                f"no source named {name!r}: known sources are {known or 'none installed'}"
+            )
+
+        # Read the whole library before anything is written: a Source that raises costs
+        # the import, never a half-written record. Materialising the records means a
+        # Source that hands back a generator raises here, before any record is accepted.
+        records, warnings = source.read()
+        report = ImportReport(source_name=name, warnings=list(warnings))
+
+        for record in list(records):
+            reference = self._accept_source_record(record, source.name, collections, report)
+            dropped = collections == "ignore" and record.collections
+            if dropped:
+                report.warnings.append(f"{reference.citation_key}: collections dropped")
+            for source_file in record.files:
+                try:
+                    attachment = self._place(source_file, reference, source.name)
+                except (OSError, ValueError) as error:
+                    report.warnings.append(f"{record.key or reference.citation_key}: {error}")
+                    continue
+                if attachment.path not in report.files:
+                    report.files.append(attachment.path)
+        return report
+
+    def _accept_source_record(
+        self,
+        record: SourceRecord,
+        source_name: str,
+        collections: Literal["store", "ignore"],
+        report: ImportReport,
+    ) -> Reference:
+        """Take one Source record through the ordinary accept path."""
+        payload = record if record.source else replace(record, source=source_name)
+        incoming = reference_from(payload, key=record.key, type=record.type)
+        incoming.collections = list(record.collections) if collections == "store" else []
+        try:
+            reference = self._records.accept(incoming, requested_key=record.key)
+        except ValueError as error:
+            # A key that cannot be a directory name costs the key, not the record.
+            report.warnings.append(f"{record.key}: {error}; key generated instead")
+            incoming = reference_from(payload, key="", type=record.type)
+            incoming.collections = list(record.collections) if collections == "store" else []
+            reference = self._records.accept(incoming, requested_key=None)
+        if self._context.last_merge is not None:
+            report.merged.append(reference.id)
+        else:
+            report.added.append(reference.id)
+        return reference
+
+    def _place(self, source_file: SourceFile, reference: Reference, source_name: str) -> Attachment:
+        """Put one Source file where its rule says: copied in, produced, or linked."""
+        if source_file.content is not None:
+            return self._attachments.attach_bytes(
+                reference.citation_key, source_file.name, source_file.content, source_name
+            )
+        assert source_file.path is not None
+        if not source_file.managed:
+            return self._attachments.link(
+                reference.citation_key, source_file.path, source_name, sha256=source_file.sha256
+            )
+        return self._attachments.attach(
+            reference.citation_key, source_file.path, source_name, name=source_file.name or None
+        )
 
     def _attached_reference(self, path: Path) -> Reference | None:
         """The reference whose attachment already holds these bytes, if any."""

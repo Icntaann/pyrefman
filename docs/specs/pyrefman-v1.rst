@@ -257,6 +257,18 @@ writable ``registry`` attribute; the manager hands it its own registry before ``
 scan sees exactly the installed kinds. Importers themselves read local files — the network
 belongs to Resolvers.
 
+**Sources.** A Source is a whole library read at once: it registers under
+``pyrefman.sources`` and is reached with ``import_source(name, collections="store")``. Each
+record it yields carries CSL fields, an optional key, a CSL type, the files that belong to
+it and the Collections it is filed in; the files are placed by the same rules as
+``attach()``, so a managed file is copied in and an unmanaged one is recorded where it lies
+with its digest. The records go through the ordinary accept path, so a second run adds
+nothing because identity and title decide. ``collections="ignore"`` drops every membership
+before the record is accepted; ``collections="store"`` keeps what the Source supplied. A
+Source that raises while reading leaves no record behind, because the whole library is read
+before anything is written. The Source contract is separate from ``Importer``: one file in
+and entries out cannot carry files or an item without a bibliography (ADR-0016).
+
 **Reconcile semantics.** ``missing`` (index knows a reference, file is gone), ``changed`` (file
 modified outside the tool), ``adopted`` (file with valid metadata unknown to the index),
 ``orphaned`` (file without readable metadata). Nothing is deleted; the call returns a report.
@@ -267,10 +279,10 @@ too — ``missing`` or ``changed``, reported on the next run. The cache is a mem
 truth: deleting it costs one round of ``adopted`` reports and nothing else, and a library
 copied without it reports its records once rather than losing them.
 
-**API contract.** Eleven methods on ``ReferenceManager``, all returning domain objects or
+**API contract.** Twelve methods on ``ReferenceManager``, all returning domain objects or
 reports, never raw data:
 
-``add(fields=None, *, type, key, source, identifier, collections)`` · ``import_from(path, fmt=None)`` · ``export_to(path, fmt)`` ·
+``add(fields=None, *, type, key, source, identifier, collections)`` · ``import_from(path, fmt=None)`` · ``import_source(source, collections="store")`` · ``export_to(path, fmt)`` ·
 ``find(query="", *, collection=None)`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path)`` ·
 ``rename(current_key, new_key)`` · ``organize(dry_run=False)`` · ``reconcile()`` · ``check()``
 

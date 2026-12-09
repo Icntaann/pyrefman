@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import warnings
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from .adapters import DefaultLayout, DirectoryRepository
 from .core.citation import STYLES
@@ -566,6 +566,44 @@ class ReferenceManager:
             ``warnings``; no importer is called for it.
         """
         return self._importing.import_from(path, fmt=fmt, enrich=enrich)
+
+    def import_source(
+        self, source: str, *, collections: Literal["store", "ignore"] = "store"
+    ) -> ImportReport:
+        """
+        Import every record a registered Source hands over.
+
+        A Source is a whole library — Zotero's, for instance — read once into this one.
+        Its records go through the ordinary accept path, so duplicate detection, merge,
+        keys and the report behave as for :meth:`import_from`, and its files go through
+        the attachment path, so the Layout decides where they live. A file the Source
+        manages is copied into the library; one it only links is recorded where it lies
+        and never moved.
+
+        Parameters
+        ----------
+        source : str
+            The name the Source registered under, such as ``"zotero"``. An unknown name
+            raises and lists the names the installation provides.
+        collections : {"store", "ignore"}, optional
+            ``"store"`` (the default) files each record in the Collections the Source
+            supplied. ``"ignore"`` drops every membership before the record is accepted,
+            for a one-off migration that does not want the old filing.
+
+        Returns
+        -------
+        ImportReport
+            ``added``, ``merged``, ``files``, ``skipped`` and ``warnings``. A second run
+            of the same Source adds nothing: identity and title decide, and the records
+            it recognises are counted in ``merged``.
+
+        Raises
+        ------
+        ValueError
+            If no Source is registered under ``source``, or ``collections`` is neither
+            ``"store"`` nor ``"ignore"``.
+        """
+        return self._importing.import_source(source, collections=collections)
 
     def export_to(self, path: str | Path, fmt: str = "bibtex") -> Path:
         """

@@ -9,6 +9,76 @@ from .payload import FieldPayload
 
 
 @dataclass(frozen=True, kw_only=True)
+class SourceFile:
+    """One file a Source handed over with a record.
+
+    Exactly one of :attr:`path` and :attr:`content` says where the bytes are. A file the
+    Source found on disk carries ``path``; a file it produced itself, such as a note
+    converted to Markdown, carries ``content`` and the ``name`` to store it under.
+
+    Attributes
+    ----------
+    path : pathlib.Path or None
+        Where the bytes are on disk, or ``None`` when the Source supplies them as
+        ``content`` instead.
+    content : bytes or None
+        The bytes themselves, for a file that is not on disk. ``None`` when the file is
+        read from ``path``.
+    name : str
+        The file name to give the copy. Required with ``content``; with ``path`` the
+        name of the path is used when this is empty.
+    managed : bool
+        Whether the library copies the file into itself. ``False`` records an unmanaged
+        attachment that points at ``path``, so organising never moves somebody else's
+        file. Default ``True``.
+    sha256 : str
+        Hex digest of the bytes. Computed from ``path`` or ``content`` when empty, which
+        is what decides whether the same bytes are attached twice.
+    """
+
+    path: Path | None = None
+    content: bytes | None = None
+    name: str = ""
+    managed: bool = True
+    sha256: str = ""
+
+    def __post_init__(self) -> None:
+        if (self.path is None) == (self.content is None):
+            raise ValueError("a SourceFile needs exactly one of path or content")
+        if self.content is not None and not self.name:
+            raise ValueError("a SourceFile whose bytes are in memory needs a name")
+        if not self.managed and self.path is None:
+            raise ValueError("an unmanaged SourceFile must name the path it stays at")
+
+
+@dataclass(frozen=True, kw_only=True)
+class SourceRecord(FieldPayload):
+    """One record a Source handed over, with its files and its filing.
+
+    A Source says what the record is and where its files are, and stops there: it does
+    not know the library, the layout or the index. The core decides whether the record
+    is new, what its key becomes and where its files live.
+
+    Attributes
+    ----------
+    key : str
+        The citation key the Source suggests, or ``""`` to let the library derive one.
+    type : str
+        CSL item type. ``"document"`` makes a File record.
+    files : tuple of SourceFile
+        The files that belong to this record. Empty when it has none.
+    collections : tuple of str
+        Slash-separated paths of the Collections the record is filed in. The core stores
+        them unless the caller passed ``collections="ignore"``.
+    """
+
+    key: str = ""
+    type: str = "article"
+    files: tuple[SourceFile, ...] = ()
+    collections: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
 class ImportedEntry(FieldPayload):
     """One entry an importer read: a payload plus the identity the file gave it.
 
@@ -38,24 +108,32 @@ class ImportReport:
 
     Attributes
     ----------
-    source : pathlib.Path
-        The file or directory the import read.
+    source : pathlib.Path or None
+        The file or directory the import read, or ``None`` when a Source was read.
+    source_name : str
+        The name of the Source that was read, empty for a file import.
     added : list of str
-        Keys of the records that were created.
+        Identities of the records that were created.
     merged : list of str
-        Keys of the records that matched one already in the library and were folded
-        into it instead of added.
+        Identities of the records that matched one already in the library and were
+        folded into it instead of added.
     skipped : list of str
         Files that carried nothing usable. The reason is in :attr:`warnings`.
+    files : list of str
+        Files the import attached, as each record stores its path. Empty when the import
+        brought no files or the layout placed none.
     warnings : list of str
         Everything worth telling the caller, including what was skipped and why.
     """
 
-    source: Path
+    source: Path | None = None
+    source_name: str = ""
     added: list[str] = field(default_factory=list)
     merged: list[str] = field(default_factory=list)
     #: Files that carried nothing usable, with the reason in ``warnings``.
     skipped: list[str] = field(default_factory=list)
+    #: Files the import attached, as the record stores each path.
+    files: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
     @property

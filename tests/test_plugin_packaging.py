@@ -90,6 +90,7 @@ def test_a_plugin_ships_its_code_tests_and_documentation(
 _PORT_OF_GROUP = {
     "pyrefman.identifiers": "pyrefman.core.resolution.IdentifierKind",
     "pyrefman.importers": "pyrefman.ports.Importer",
+    "pyrefman.sources": "pyrefman.ports.Source",
     "pyrefman.exporters": "pyrefman.ports.Exporter",
     "pyrefman.resolvers": "pyrefman.ports.Resolver",
     "pyrefman.layouts": "pyrefman.ports.Layout",

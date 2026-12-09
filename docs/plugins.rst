@@ -22,6 +22,9 @@ resolver claims.
    * - ``pyrefman.importers``
      - :class:`Importer <pyrefman.ports.Importer>`
      - reads a file format
+   * - ``pyrefman.sources``
+     - :class:`Source <pyrefman.ports.Source>`
+     - reads a whole library: records, their files and their filing
    * - ``pyrefman.exporters``
      - :class:`Exporter <pyrefman.ports.Exporter>`
      - writes a file format
