@@ -522,6 +522,7 @@ def test_the_same_bytes_are_attached_once_to_a_record_and_stay_once_across_runs(
     assert len(same_bytes) == 1
     assert Path(same_bytes[0].path).name == "paper.pdf"
     assert sorted(Path(attachment.path).name for attachment in reference.attachments) == [
+        "AAAA1111-note.md",
         "elsewhere.pdf",
         "index.html",
         "paper.pdf",
@@ -529,7 +530,7 @@ def test_the_same_bytes_are_attached_once_to_a_record_and_stay_once_across_runs(
     ]
     assert {
         Path(attachment.path).name for attachment in reference.attachments if attachment.managed
-    } == {"index.html", "paper.pdf"}
+    } == {"AAAA1111-note.md", "index.html", "paper.pdf"}
     before = sorted((attachment.path, attachment.sha256) for attachment in reference.attachments)
 
     second = manager.import_source("zotero")
@@ -555,7 +556,7 @@ def test_a_stored_file_missing_from_disk_is_one_warning_and_every_item_still_imp
     assert sorted(reference.title for reference in manager.find("")) == sorted(EXPECTED_TITLES)
     reference = reference_titled(manager, "On the Origin of Species")
     assert all(Path(attachment.path).name != "gone.pdf" for attachment in reference.attachments)
-    assert len(reference.attachments) == 4
+    assert len(reference.attachments) == 5
 
 
 def test_an_unknown_link_mode_is_one_warning_and_the_rest_of_the_item_still_imports(
