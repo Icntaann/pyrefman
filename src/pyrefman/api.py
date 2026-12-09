@@ -46,6 +46,19 @@ class ReferenceManager:
     reconcile, check, import, export and cite. Everything below it is a port or an
     adapter, so a different store or layout is a matter of what you pass in.
 
+    A library is a directory, not a service: the root you name holds one directory per
+    record — its CSL YAML, its files and its notes — plus an index that keeps ``find()``
+    from scanning. Nothing is written until the first record is, and the same root opened
+    twice is the same library. A record is identified by an id that never changes, while
+    the citation key is the name you and your documents use, so renaming a key does not
+    move the directory.
+
+    There are two ways in, and they share one promise. :meth:`add` takes fields you
+    already hold; :meth:`import_from` reads a file and :meth:`import_source` reads a live
+    library, and both hand every entry to the same accept path, where identity and title
+    decide whether it is new or folds into a record already there. That is why importing
+    twice adds nothing, and why every import answers with the same report.
+
     Parameters
     ----------
     root : str or pathlib.Path
@@ -89,6 +102,41 @@ class ReferenceManager:
     An installation that cannot work is reported when the library is opened: constructing
     a manager raises one ``UserWarning`` per distinct problem, and
     :attr:`plugin_warnings` lists the same sentences for a caller who asks.
+
+    Examples
+    --------
+    A library, a record, and the search that finds it again::
+
+        from pyrefman import ReferenceManager
+
+        manager = ReferenceManager("Library")
+        darwin = manager.add(
+            {
+                "title": "On the Origin of Species",
+                "author": [{"family": "Darwin", "given": "Charles"}],
+                "issued": {"date-parts": [[1859]]},
+            },
+            type="book",
+            collections=["Reading list", "Science/Biology"],
+        )
+        darwin.citation_key         # 'darwin1859'
+        darwin.collections          # ['Reading list', 'Science/Biology']
+        manager.find("Darwin")      # [<Reference darwin1859>]
+
+    A file belongs to the record, and the layout decides where it lives::
+
+        manager.attach("darwin1859", "/home/me/Downloads/origin.pdf")
+        stored = manager.find("Origin")[0]
+        stored.attachments[0].path  # '<record id>/origin.pdf', relative to the root
+
+    A whole library arrives the same way, files and filing included; a second run adds
+    nothing, because identity and title decide::
+
+        report = manager.import_source("zotero")     # needs pyrefman-zotero; reads ~/Zotero
+        report.added, report.file_records, report.warnings
+
+        manager.cite("darwin1859")                  # 'Darwin (1859)'
+        manager.export_to("library.bib", fmt="bibtex")
     """
 
     def __init__(
