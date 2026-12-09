@@ -6,7 +6,7 @@ import importlib.metadata
 from pathlib import Path
 from xml.etree import ElementTree
 
-from pyrefman_zotero_rdf import ZoteroRdfExporter
+from pyrefman_zotero import ZoteroRdfExporter
 from zotero_rdf_support import manager_at
 
 RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
@@ -42,7 +42,7 @@ def test_the_exporter_is_registered_under_the_zotero_format_name() -> None:
 
     registered = importlib.metadata.entry_points(group="pyrefman.exporters", name="zotero-rdf")
 
-    assert [entry.value for entry in registered] == ["pyrefman_zotero_rdf:ZoteroRdfExporter"]
+    assert [entry.value for entry in registered] == ["pyrefman_zotero:ZoteroRdfExporter"]
 
 
 def test_export_to_reaches_the_exporter_by_its_format_name(tmp_path: Path) -> None:

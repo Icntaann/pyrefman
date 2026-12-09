@@ -7,8 +7,8 @@ Bibliontology RDF — and chooses the vocabulary from what the document declares
 are reported by name instead of copying a foreign library's files into this one. The writer
 produces Zotero's own vocabulary, so an export opens in Zotero and imports back here.
 
-The vocabulary-neutral graph parser in :mod:`pyrefman_zotero_rdf.graph` is separate from the
-vocabulary mapping in :mod:`pyrefman_zotero_rdf.vocabularies`, so a reader can be added or
+The vocabulary-neutral graph parser in :mod:`pyrefman_zotero.graph` is separate from the
+vocabulary mapping in :mod:`pyrefman_zotero.vocabularies`, so a reader can be added or
 changed without touching RDF/XML parsing.
 """
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pyrefman_zotero_rdf import ZoteroRdfExporter, ZoteroRdfImporter
+from pyrefman_zotero import ZoteroRdfExporter, ZoteroRdfImporter
 
 from pyrefman import ReferenceManager
 from pyrefman.plugins import Registry

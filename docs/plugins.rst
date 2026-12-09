@@ -115,10 +115,10 @@ resolver claims.
    * - ``pyrefman-tei``
      - writes TEI P5 documents for scholarly editions
      - :class:`pyrefman_tei.TeiExporter`
-   * - ``pyrefman-zotero-rdf``
+   * - ``pyrefman-zotero``
      - reads and writes Zotero RDF/XML exports, leaving attachment files alone
-     - :class:`pyrefman_zotero_rdf.ZoteroRdfImporter`,
-       :class:`pyrefman_zotero_rdf.ZoteroRdfExporter`
+     - :class:`pyrefman_zotero.ZoteroRdfImporter`,
+       :class:`pyrefman_zotero.ZoteroRdfExporter`
 
 The notes each package ships with
 ---------------------------------
@@ -149,4 +149,4 @@ The notes each package ships with
    plugin-mods
    plugin-tagged
    plugin-tei
-   plugin-zotero-rdf
+   plugin-zotero

@@ -1,14 +1,15 @@
-# pyrefman-zotero-rdf
+# pyrefman-zotero
 
-Reads and writes [Zotero](https://www.zotero.org/) RDF/XML exports for
-[pyrefman](https://github.com/Icntaann/pyrefman): a `pyrefman.importers` and
+Imports and exports [Zotero](https://www.zotero.org/) libraries for
+[pyrefman](https://github.com/Icntaann/pyrefman). Everything Zotero-shaped ships in this one
+package; what it does today is RDF/XML, through a `pyrefman.importers` and a
 `pyrefman.exporters` entry point named `zotero-rdf`. It reads Zotero's own RDF vocabulary
 and the two plainer exports Zotero can write — unqualified Dublin Core and Bibliontology
 RDF — choosing the reader from what the document declares, and writes Zotero's vocabulary
 back.
 
 ```sh
-pip install pyrefman pyrefman-zotero-rdf
+pip install pyrefman pyrefman-zotero
 ```
 
 ```python
@@ -104,7 +105,7 @@ naming Zotero RDF; it is not parsed as an empty library and does not raise.
 and warnings as `load(path)`, with the warnings not prefixed by a file name.
 
 ```python
-from pyrefman_zotero_rdf import entries_from_text
+from pyrefman_zotero import entries_from_text
 
 entries, warnings = entries_from_text(response.text)
 ```

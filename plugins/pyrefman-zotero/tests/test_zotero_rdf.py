@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pyrefman_zotero_rdf import ZoteroRdfImporter, entries_from_text
+from pyrefman_zotero import ZoteroRdfImporter, entries_from_text
 from zotero_rdf_support import manager_at, write
 
 SIMPLE = """\
