@@ -12,8 +12,6 @@ and everything external --- importers, resolvers, layouts, repositories --- is a
    guide
    api
    plugins
-   adr/index
-   glossary
 
 Where to start
 --------------
