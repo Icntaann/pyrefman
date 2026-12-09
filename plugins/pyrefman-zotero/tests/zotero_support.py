@@ -475,6 +475,44 @@ def build_note_data_directory(root: Path) -> Path:
     return data_directory
 
 
+def add_note(
+    data_directory: Path, item_id: int, *, key: str, parent_item_id: int, note: str
+) -> None:
+    """Add one child note with its HTML to a built data directory.
+
+    :func:`add_item` records the parent pointer a note needs but stores no text, which is
+    enough for a test about item types. This adds the row a reader converts: ``note`` holds
+    the HTML exactly as Zotero stored it, and ``title`` stays empty because the first line
+    Zotero clips into it is not the note.
+
+    Parameters
+    ----------
+    data_directory : pathlib.Path
+        The directory :func:`build_data_directory` created.
+    item_id : int
+        The note's row id, which must not be taken yet.
+    key : str
+        The note's Zotero key, which the report names it by.
+    parent_item_id : int
+        The item the note hangs on.
+    note : str
+        The note's HTML, wrapper ``div`` and all.
+    """
+    connection = sqlite3.connect(database(data_directory))
+    try:
+        connection.execute(
+            "INSERT INTO items (itemID, itemTypeID, libraryID, key) VALUES (?, 1, 1, ?)",
+            (item_id, key),
+        )
+        connection.execute(
+            "INSERT INTO itemNotes (itemID, parentItemID, note, title) VALUES (?, ?, ?, '')",
+            (item_id, parent_item_id, note),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
 def storage_attachment(data_directory: Path, item_key: str, name: str) -> Path:
     """The path of a stored file, ``<dataDir>/storage/<ITEMKEY>/<filename>``.
 
