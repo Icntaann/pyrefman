@@ -12,7 +12,6 @@ and everything external --- importers, resolvers, layouts, repositories --- is a
    guide
    api
    plugins
-   specs/pyrefman-v1
    specs/layout-conformance-design
    adr/index
    glossary
