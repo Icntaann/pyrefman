@@ -260,9 +260,11 @@ belongs to Resolvers.
 **Sources.** A Source is a whole library read at once: it registers under
 ``pyrefman.sources`` and is reached with ``import_source(name, collections="store")``. Each
 record it yields carries CSL fields, an optional key, a CSL type, the files that belong to
-it and the Collections it is filed in; the files are placed by the same rules as
-``attach()``, so a managed file is copied in and an unmanaged one is recorded where it lies
-with its digest. The records go through the ordinary accept path, so a second run adds
+it and the Collections it is filed in; a record that is a File record — a file the Source
+held without a bibliography — says so, so ``ImportReport.file_records`` can name the ones
+this import created apart from the items ``added`` holds. The files are placed by the same
+rules as ``attach()``, so a managed file is copied in and an unmanaged one is recorded where
+it lies with its digest. The records go through the ordinary accept path, so a second run adds
 nothing because identity and title decide. ``collections="ignore"`` drops every membership
 before the record is accepted; ``collections="store"`` keeps what the Source supplied. A
 Source that raises while reading leaves no record behind, because the whole library is read

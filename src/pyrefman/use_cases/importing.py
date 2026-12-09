@@ -189,10 +189,10 @@ class Importing:
         Returns
         -------
         ImportReport
-            ``added``, ``merged``, ``files`` and ``warnings``. What a Source could not
-            read is named in ``warnings``; ``skipped`` stays empty because it counts a
-            file that carried nothing. A Source that read nothing returns an empty
-            report rather than raising.
+            ``added``, ``file_records``, ``merged``, ``files`` and ``warnings``. What a
+            Source could not read is named in ``warnings``; ``skipped`` stays empty
+            because it counts a file that carried nothing. A Source that read nothing
+            returns an empty report rather than raising.
 
         Raises
         ------
@@ -254,6 +254,8 @@ class Importing:
             report.merged.append(reference.id)
         else:
             report.added.append(reference.id)
+            if record.file_record:
+                report.file_records.append(reference.id)
         return reference
 
     def _place(self, source_file: SourceFile, reference: Reference, source_name: str) -> Attachment:
