@@ -17,7 +17,7 @@ from pyrefman import ReferenceManager
 manager = ReferenceManager("library")
 
 report = manager.import_source("zotero")  # reads ~/Zotero/zotero.sqlite
-print(report.added, report.warnings)
+print(report.added, report.file_records, report.warnings)
 
 report = manager.import_from("zotero-export.rdf")
 print(report.added, report.warnings)
@@ -66,8 +66,9 @@ A report names every item it left behind, with a closing count: `3 items skipped
 trash, 1 under an item in the trash, 1 without a title`.
 
 - **Which items.** An ordinary item becomes a record carrying its CSL item type and its
-title. Notes, attachments and annotations carry no bibliography of their own and are not
-records here; a note arrives as a Markdown file on its item instead.
+title. A note or attachment that hangs on no item becomes a File record of its own — a
+Reference of CSL type `document`, titled with its file name — while an embedded image is
+not a record. A note on an item arrives as a Markdown file on that item instead.
 - **The trash.** An item in Zotero's trash is skipped, and so is a child of a trashed item,
 which Zotero marks only on the parent. Both are named in the report.
 - **What cannot be represented.** An item with no title, and an item whose type has no CSL
@@ -131,9 +132,40 @@ the report instead: `note NOTE0007: no text; skipped`.
 
 The file is a managed attachment like a stored one, so `organize()` moves it with the
 record, and the same bytes reach a record once: two notes with identical text yield one file
-and a second import adds nothing. A note in Zotero's trash, a note under a trashed item, and
-a stand-alone note — one that hangs on no item, which #87 owns — are not converted. The
-converter, `markdownify`, is MIT-licensed like this package and declared as a dependency.
+and a second import adds nothing. A note in Zotero's trash, and a note under a trashed item,
+are not converted; a note that hangs on no item becomes a File record of its own, described
+below. The converter, `markdownify`, is MIT-licensed like this package and declared as a
+dependency.
+
+### Stand-alone items
+
+Zotero lets an attachment or a note stand alone: a PDF dragged straight into the library, a
+note written without an item. Each becomes a **File record** — a Reference of CSL type
+`document` whose title is the file's name and whose Attachment is the file (ADR-0018). It
+is a record like any other: `find()` matches its title, `rename()` renames it, `organize()`
+moves it with its file, and an exporter writes it.
+
+| Stand-alone item | Title |
+|---|---|
+| A stored attachment (`linkMode` 0 or 1) | the leaf of `storage:<leaf>`, such as `paper.pdf` |
+| A linked attachment (`linkMode` 2) | the last component of the path it lies at |
+| A URL-only attachment (`linkMode` 3) | its own title, or its URL when it has none; no file and a report line |
+| A note | `<item key>-note.md`, the Markdown file it is attached as |
+
+The attachment's `title` field is a description such as `Full Text PDF`, not its file name,
+so the name always comes from the path. The record has no author and no year, so its key is
+the ordinary key function's `anon` made unique by `ensure_unique`: the first File record is
+`anon`, the next `anona`, then `anonb`. Two stand-alone files that carry the same name share
+a title, and deduplication matches titles, so the second folds into the first as a second
+attachment instead of becoming a record of its own; its bytes are never lost, and
+`organize()` keeps both. A stand-alone note with no text is reported as `note <key>: no
+text; skipped` and never becomes a file-less record, and a stand-alone item in Zotero's
+trash is skipped and named in the report like any other trashed item.
+
+`ImportReport.file_records` counts the File records an import created, apart from the
+ordinary items: `added` still holds every record created, and `file_records` names the ones
+that came from a stand-alone item. A File record that folded into a known record is in
+`merged`, because this import created nothing.
 
 ## What it reads from RDF
 

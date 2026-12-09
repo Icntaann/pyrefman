@@ -207,6 +207,17 @@ RELATIVE_BYTES = b"PDF-1.4 linked relative\n"
 #: SHA-256 of :data:`RELATIVE_BYTES`.
 RELATIVE_SHA256 = "a36882104b78d959909aa59819adbe79596ccc70635deed3778cfde6add96fcc"
 
+#: Bytes of the second stand-alone PDF. Deliberately unlike :data:`STORED_BYTES` so two
+#: records each own a copy instead of sharing one digest.
+SECOND_BYTES = b"PDF-1.4 notes\n"
+
+#: SHA-256 of :data:`SECOND_BYTES`, as ``sha256sum`` prints it.
+SECOND_SHA256 = "f85b7a088282c1ba08b45668dadb21a2203ccc32de6bb104fa585ec66b42e494"
+
+#: Bytes of the stand-alone PDF Zotero itself put in the trash. The file is written to
+#: disk so a test can prove the read never copied it.
+TRASHED_BYTES = b"PDF-1.4 trashed\n"
+
 #: A one-pixel PNG, the bytes of an embedded image a note carries.
 IMAGE_BYTES = bytes.fromhex(
     "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
@@ -475,6 +486,83 @@ def build_note_data_directory(root: Path) -> Path:
     return data_directory
 
 
+def build_standalone_data_directory(root: Path) -> Path:
+    """Create the fixture of stand-alone attachments and notes and return it.
+
+    A library of nothing but items that hang on no parent item, each row a literal a test
+    asserts against: ``JJJJ1010`` a stored PDF, ``MMMM1111`` a second stored PDF under
+    another name, ``KKKK1111`` a note, ``LLLL1212`` a stored PDF Zotero put in the trash,
+    ``URLONLY1`` an attachment that is only a URL with a title of its own, and
+    ``NNNN2020`` an ordinary ``document`` item, which proves that the type alone does not
+    make a File record.
+
+    The two stored PDFs carry different bytes under different names, so each becomes a
+    record of its own and the second takes the next free key. A test that wants the
+    merge-by-title case repoints one of them at the other's file name.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        The directory to create the data directory in. It is created if missing.
+
+    Returns
+    -------
+    pathlib.Path
+        The data directory, holding ``zotero.sqlite`` and ``storage/``.
+    """
+    data_directory = create_database(root)
+    connection = sqlite3.connect(database(data_directory))
+    try:
+        connection.executescript(
+            "INSERT INTO libraries (libraryID, type, editable, filesEditable)"
+            " VALUES (1, 'user', 1, 1)"
+        )
+        connection.executescript(_ITEM_TYPES)
+        connection.executescript(_ITEM_TYPES_COMBINED)
+        connection.executescript(_FIELDS)
+        connection.executescript(_FIELDS_COMBINED)
+        connection.executescript(_MAPPINGS)
+        connection.executescript(
+            "INSERT INTO items (itemID, itemTypeID, libraryID, key) VALUES"
+            " (10, 14, 1, 'JJJJ1010'),"
+            " (11, 14, 1, 'MMMM1111'),"
+            " (12, 14, 1, 'LLLL1212'),"
+            " (13, 1, 1, 'KKKK1111'),"
+            " (14, 14, 1, 'URLONLY1'),"
+            " (20, 34, 1, 'NNNN2020')"
+        )
+        connection.executescript(
+            "INSERT INTO itemAttachments (itemID, parentItemID, linkMode, contentType, path)"
+            " VALUES (10, NULL, 0, 'application/pdf', 'storage:paper.pdf'),"
+            " (11, NULL, 0, 'application/pdf', 'storage:notes.pdf'),"
+            " (12, NULL, 0, 'application/pdf', 'storage:trashed.pdf'),"
+            " (14, NULL, 3, 'text/html', NULL)"
+        )
+        connection.executescript(
+            "INSERT INTO itemNotes (itemID, parentItemID, note, title) VALUES"
+            " (13, NULL, '<div class=\"zotero-note znv1\"><p>Loose thought.</p></div>', "
+            " 'Loose thought.')"
+        )
+        connection.executescript("INSERT INTO deletedItems (itemID) VALUES (12)")
+        connection.executescript(
+            "INSERT INTO itemDataValues (valueID, value) VALUES"
+            " (10, 'A Datasheet'), (11, 'A Web Page'), (12, 'https://example.org/page')"
+        )
+        connection.executescript(
+            "INSERT INTO itemData (itemID, fieldID, valueID) VALUES"
+            " (20, 110, 10), (14, 110, 11), (14, 1, 12)"
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    add_creator(data_directory, 20, creator_type="author", last_name="Smith", first_name="Jane")
+    add_fields(data_directory, 20, {"date": "2020"})
+    storage_attachment(data_directory, "JJJJ1010", "paper.pdf").write_bytes(STORED_BYTES)
+    storage_attachment(data_directory, "MMMM1111", "notes.pdf").write_bytes(SECOND_BYTES)
+    storage_attachment(data_directory, "LLLL1212", "trashed.pdf").write_bytes(TRASHED_BYTES)
+    return data_directory
+
+
 def add_note(
     data_directory: Path, item_id: int, *, key: str, parent_item_id: int, note: str
 ) -> None:
@@ -507,6 +595,77 @@ def add_note(
         connection.execute(
             "INSERT INTO itemNotes (itemID, parentItemID, note, title) VALUES (?, ?, ?, '')",
             (item_id, parent_item_id, note),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def add_standalone_attachment(
+    data_directory: Path, item_id: int, *, key: str, link_mode: int, path: str | None = None
+) -> None:
+    """Add an attachment item that hangs on no parent item.
+
+    A stand-alone attachment is an ``items`` row of type ``14`` plus an
+    ``itemAttachments`` row whose ``parentItemID`` is ``NULL``, which is what a test
+    needs to add one to a built fixture rather than route it through a parent item.
+
+    Parameters
+    ----------
+    data_directory : pathlib.Path
+        The directory :func:`build_data_directory` created.
+    item_id : int
+        The attachment's row id, which must not be taken yet.
+    key : str
+        The attachment's Zotero key, which is also its storage folder's name.
+    link_mode : int
+        Zotero's link mode: ``0`` stored, ``1`` stored URL snapshot, ``2`` linked,
+        ``3`` URL only, ``4`` embedded image.
+    path : str, optional
+        The ``path`` column: ``storage:<leaf>``, an absolute path, or ``None``.
+    """
+    connection = sqlite3.connect(database(data_directory))
+    try:
+        connection.execute(
+            "INSERT INTO items (itemID, itemTypeID, libraryID, key) VALUES (?, 14, 1, ?)",
+            (item_id, key),
+        )
+        connection.execute(
+            "INSERT INTO itemAttachments (itemID, parentItemID, linkMode, path)"
+            " VALUES (?, NULL, ?, ?)",
+            (item_id, link_mode, path),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def add_standalone_note(data_directory: Path, item_id: int, *, key: str, note: str) -> None:
+    """Add a note item that hangs on no parent item.
+
+    A stand-alone note is an ``items`` row of type ``1`` plus an ``itemNotes`` row whose
+    ``parentItemID`` is ``NULL``.
+
+    Parameters
+    ----------
+    data_directory : pathlib.Path
+        The directory :func:`build_data_directory` created.
+    item_id : int
+        The note's row id, which must not be taken yet.
+    key : str
+        The note's Zotero key, which names its Markdown file.
+    note : str
+        The note's HTML, wrapper ``div`` and all.
+    """
+    connection = sqlite3.connect(database(data_directory))
+    try:
+        connection.execute(
+            "INSERT INTO items (itemID, itemTypeID, libraryID, key) VALUES (?, 1, 1, ?)",
+            (item_id, key),
+        )
+        connection.execute(
+            "INSERT INTO itemNotes (itemID, parentItemID, note, title) VALUES (?, NULL, ?, '')",
+            (item_id, note),
         )
         connection.commit()
     finally:

@@ -64,12 +64,14 @@ class SourceRecord(FieldPayload):
     key : str
         The citation key the Source suggests, or ``""`` to let the library derive one.
     type : str
-        CSL item type. ``"document"`` makes a File record.
+        CSL item type. A File record carries ``document``, but the type alone does not make
+        one: an ordinary item may be a document, so :attr:`file_record` says which records
+        are File records.
     file_record : bool
         Whether this record is a File record: a file the Source held without a
         bibliography, which carries the file as its Attachment. A Source says so
-        explicitly because ``document`` is also an ordinary Zotero item type, and the
-        report counts these records separately. Default ``False``.
+        explicitly because ``document`` is also an ordinary item type, and the report
+        counts these records separately. Default ``False``.
     files : tuple of SourceFile
         The files that belong to this record. Empty when it has none.
     collections : tuple of str
@@ -120,11 +122,6 @@ class ImportReport:
         The name of the Source that was read, empty for a file import.
     added : list of str
         Identities of the records that were created.
-    file_records : list of str
-        Identities of the File records among :attr:`added`: the stand-alone attachments
-        and notes a Source turned into records of their own. A File record that folded
-        into one the library already held is in :attr:`merged` instead, because this
-        import created nothing. Empty for a file import.
     merged : list of str
         Identities of the records that matched one already in the library and were
         folded into it instead of added.
@@ -135,19 +132,25 @@ class ImportReport:
         brought no files or the layout placed none.
     warnings : list of str
         Everything worth telling the caller, including what was skipped and why.
+    file_records : list of str
+        Identities of the File records among :attr:`added`: the stand-alone attachments
+        and notes a Source turned into records of their own. A File record that folded
+        into one the library already held is in :attr:`merged` instead, because this
+        import created nothing. Empty for a file import.
     """
 
     source: Path | None = None
     source_name: str = ""
     added: list[str] = field(default_factory=list)
-    #: File records created by this import, a subset of ``added``.
-    file_records: list[str] = field(default_factory=list)
     merged: list[str] = field(default_factory=list)
     #: Files that carried nothing usable, with the reason in ``warnings``.
     skipped: list[str] = field(default_factory=list)
     #: Files the import attached, as the record stores each path.
     files: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    #: File records created by this import, a subset of ``added``. Appended last so every
+    #: positional construction that predates it keeps its binding.
+    file_records: list[str] = field(default_factory=list)
 
     @property
     def total(self) -> int:

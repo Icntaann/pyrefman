@@ -78,6 +78,11 @@ separately, so one entry per package.
   unmanaged one is recorded where it lies with its digest. `collections="ignore"` drops
   every membership before the record is accepted. The Source contract is separate from
   `Importer`, which stays one file in and entries out.
+- A Source says when a record is a File record — a file it held without a bibliography —
+  with `SourceRecord.file_record`, because `document` is also an ordinary item type and the
+  type alone cannot mark one. `ImportReport.file_records` lists the File records an import
+  created, apart from the items `added` holds; a File record that folded into a known record
+  is in `merged`, because the import created nothing.
 
 **Changed**
 
@@ -666,8 +671,20 @@ separately, so one entry per package.
   attachment like a stored file, so `organize()` moves it with the record, and identical
   text yields one file through the digest. A note with no text — the default note a new one
   starts as, or whitespace alone — is reported as `note <key>: no text; skipped` and never
-  written as an empty file, and a trashed note, a note under a trashed item and a
-  stand-alone note are not converted.
+  written as an empty file, and a trashed note and a note under a trashed item are not
+  converted.
+- A stand-alone attachment or note — one Zotero held without a parent item — becomes a File
+  record instead of being dropped (ADR-0018). The record has the CSL type `document`, is
+  titled with the file name and carries the file as a managed attachment: the leaf of
+  `storage:<leaf>` for a stored file, the last component of the path for a linked one, its
+  own title or its URL for a URL-only attachment, which gets no file and a report line, and
+  `<item key>-note.md` for a note. The attachment's `title` field is a description, never
+  the name. The record has no author and no year, so the ordinary key function gives it
+  `anon` and `ensure_unique` makes the next one `anona`; two stand-alone files with the same
+  name share a title and the second folds into the first as a second attachment rather than
+  being lost. `find`, `rename`, `organize` and an export treat it like any other record, a
+  stand-alone item in the trash is skipped and named, and `ImportReport.file_records`
+  counts the ones an import created apart from the items it imported.
 - The database is opened read-only through a `mode=ro` URI with `query_only` set, in one
   transaction, so the read sees a single snapshot and completes while Zotero holds the
   database open in WAL mode: an item Zotero commits is read, an open write transaction is
