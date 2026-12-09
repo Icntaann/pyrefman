@@ -56,9 +56,9 @@ def split_custom(custom: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]
     foreign : dict
         Every other key, ready for ``Reference.foreign_custom``.
     ignored : list of str
-        Model-owned keys that were in the block. A file may not claim aliases, attachments
-        or provenance — those describe the record's history, and an attachment taken from a
-        file would become deletable by this library.
+        Model-owned keys that were in the block. A file may not claim aliases, attachments,
+        collections or provenance — those describe this record's place and history, and an
+        attachment taken from a file would become deletable by this library.
     """
     ours = custom.get("refman")
     ours = ours if isinstance(ours, dict) else {}

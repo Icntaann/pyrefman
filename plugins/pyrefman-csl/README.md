@@ -47,7 +47,9 @@ or Windows-1252 export imports like any other.
 ### CSL-JSON
 
 Every reference as it is stored: the CSL fields, `id`, `type`, `citation-key`, and the
-model's bookkeeping under `custom.refman`. UTF-8, two-space indent, one trailing newline.
+model's bookkeeping under `custom.refman`. A record's `collections` are the one exception:
+a place in this library is not a fact about the work, so it never leaves. UTF-8, two-space
+indent, one trailing newline.
 
 ### CSL YAML
 
@@ -62,9 +64,9 @@ scalar shape at the record's precision. UTF-8.
   JabRef's literal-only `author: [{literal: "Test Author"}]`, so a given name survives. A
   literal name imports as a literal, so JabRef's files still read. This is the one
   deliberate divergence.
-- **The model's bookkeeping is not written.** `aliases`, `attachments` and `provenance`
-  describe this library, not the work, and a file may not set them on import. Our own extra
-  slots and other tools' `custom` keys are kept.
+- **The model's bookkeeping is not written.** `aliases`, `attachments`, `collections` and
+  `provenance` describe this library, not the work, and a file may not set them on import.
+  Our own extra slots and other tools' `custom` keys are kept.
 
 Dates are not a divergence: a year-only date is an integer, a year and month `YYYY-MM`, and
 a full date a YAML date (`2020-10-14`), exactly as JabRef's layout writes them. The
@@ -74,8 +76,9 @@ importer also accepts CSL `date-parts`, so both tools' files read.
 
 An item's `custom` block is split the way the record stores it: our own slots go under
 `custom.refman`, every other tool's keys are preserved verbatim for a lossless rewrite, and
-the model-owned keys (`aliases`, `attachments`, `provenance`) are left behind with a line in
-the report — an attachment imported as managed would make a foreign file deletable here.
+the model-owned keys (`aliases`, `attachments`, `collections`, `provenance`) are left behind
+with a line in the report — an attachment imported as managed would make a foreign file
+deletable here.
 
 Export writes the remaining block, so a library moving between two pyrefman installations
 keeps its own slots and its identifiers.
