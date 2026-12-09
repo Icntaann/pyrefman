@@ -55,3 +55,25 @@ def test_merging_two_records_unites_their_collections(tmp_path: Path) -> None:
 
     merged = manager.find("widgets")[0]
     assert merged.collections == ["Konferenzen/2024", "Leseliste", "Projekte"]
+
+
+def test_searching_a_collection_returns_the_named_tree_but_not_a_longer_name(
+    tmp_path: Path,
+) -> None:
+    manager = library(tmp_path)
+    manager.add({"title": "Parent"}, key="parent", collections=["Konferenzen"])
+    manager.add({"title": "Child"}, key="child", collections=["Konferenzen/2024"])
+    manager.add({"title": "Namesake"}, key="namesake", collections=["Konferenzen2"])
+
+    found = manager.find(collection="Konferenzen")
+
+    assert [reference.citation_key for reference in found] == ["parent", "child"]
+
+
+def test_the_path_of_a_record_filed_beneath_stays_as_it_is(tmp_path: Path) -> None:
+    manager = library(tmp_path)
+    manager.add({"title": "Child"}, key="child", collections=["Konferenzen/2024"])
+
+    found = manager.find(collection="Konferenzen")
+
+    assert [reference.collections for reference in found] == [["Konferenzen/2024"]]

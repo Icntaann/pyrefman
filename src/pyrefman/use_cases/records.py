@@ -15,6 +15,18 @@ from ..core.resolution import ResolutionReport, resolve
 from .context import LibraryContext
 
 
+def _in_collection(reference: Reference, collection: str) -> bool:
+    """Whether a reference is filed in ``collection`` or anywhere beneath it.
+
+    The separator is part of the prefix, so ``Konferenzen`` covers
+    ``Konferenzen/2024`` but not ``Konferenzen2``. The stored path is what it is:
+    membership of a parent is a search rule, not a column written into the record.
+    """
+    wanted = collection.rstrip("/")
+    beneath = wanted + "/"
+    return any(path == wanted or path.startswith(beneath) for path in reference.collections)
+
+
 class Records:
     """Creating, finding, renaming and merging the records in one library.
 
@@ -147,13 +159,18 @@ class Records:
         self._context.index(incoming)
         return incoming
 
-    def find(self, query: str) -> list[Reference]:
+    def find(self, query: str = "", *, collection: str | None = None) -> list[Reference]:
         """Search the library.
 
         Parameters
         ----------
-        query : str
-            Matched against keys, aliases, titles, authors, year and identifiers.
+        query : str, optional
+            Matched against keys, aliases, titles, authors, year and identifiers. The
+            empty default matches every record, so a collection search need name none.
+        collection : str, optional
+            A collection path. Only records filed in it or anywhere beneath it are
+            returned; ``Konferenzen`` finds ``Konferenzen/2024`` but not
+            ``Konferenzen2``. A record's own paths are never rewritten.
 
         Returns
         -------
@@ -161,7 +178,10 @@ class Records:
             Every reference that matches, most specific match first.
         """
         return [
-            reference for reference in self._context.repository.all() if reference.matches(query)
+            reference
+            for reference in self._context.repository.all()
+            if reference.matches(query)
+            and (collection is None or _in_collection(reference, collection))
         ]
 
     def rename(self, current_key: str, new_key: str) -> Reference:
