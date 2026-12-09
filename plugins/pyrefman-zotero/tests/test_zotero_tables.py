@@ -11,9 +11,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
-from pyrefman_zotero_rdf import entries_from_text
-from pyrefman_zotero_rdf.namespaces import ZOTERO
-from pyrefman_zotero_rdf.zotero import (
+from pyrefman_zotero import entries_from_text
+from pyrefman_zotero.namespaces import ZOTERO
+from pyrefman_zotero.zotero import (
     _CREATOR_PROPERTIES,
     _CSL_TYPES,
     _ITEM_CLASSES,

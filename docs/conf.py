@@ -98,7 +98,7 @@ IMPLEMENTATIONS = {
         "pyrefman_tagged.OvidImporter",
         "pyrefman_tagged.ReferImporter",
         "pyrefman_tagged.RefworksImporter",
-        "pyrefman_zotero_rdf.ZoteroRdfImporter",
+        "pyrefman_zotero.ZoteroRdfImporter",
     ],
     "pyrefman.ports.Exporter": [
         "pyrefman_bibframe.BibframeExporter",
@@ -112,7 +112,7 @@ IMPLEMENTATIONS = {
         "pyrefman_mods.ModsExporter",
         "pyrefman_ris.RisExporter",
         "pyrefman_tei.TeiExporter",
-        "pyrefman_zotero_rdf.ZoteroRdfExporter",
+        "pyrefman_zotero.ZoteroRdfExporter",
     ],
 }
 

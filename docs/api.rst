@@ -283,9 +283,9 @@ contract and its implementations are read together.
    * - :class:`pyrefman_tei.TeiExporter`
      - ``pyrefman-tei``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``tei`` (writes TEI P5)
-   * - :class:`pyrefman_zotero_rdf.ZoteroRdfImporter`
-     - ``pyrefman-zotero-rdf``
+   * - :class:`pyrefman_zotero.ZoteroRdfImporter`
+     - ``pyrefman-zotero``
      - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.rdf`` and ``.xml``
-   * - :class:`pyrefman_zotero_rdf.ZoteroRdfExporter`
-     - ``pyrefman-zotero-rdf``
+   * - :class:`pyrefman_zotero.ZoteroRdfExporter`
+     - ``pyrefman-zotero``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``zotero-rdf``

@@ -16,8 +16,8 @@ attachment path, so the Layout decides where they live. A source reads; it never
 the other library. The first implementation is `pyrefman-zotero`: it opens
 `zotero.sqlite` read-only — Zotero runs it in WAL mode, so a concurrent read is safe — and
 skips the trash. Everything Zotero-shaped moves into that one distribution, including the
-RDF importer and exporter; `pyrefman-zotero-rdf` has not been published, so it is deleted
-before release rather than kept as a second package.
+RDF importer and exporter; the RDF-only distribution it leaves behind has never been
+published, so it is deleted before release rather than kept as a second package.
 
 **Files.** A file Zotero imported is copied with `attach()` and becomes managed. A linked
 file stays where it is: the record carries an unmanaged Attachment with its digest, so

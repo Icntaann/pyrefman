@@ -6,7 +6,7 @@ point: a table edit is a contract edit and must show up in the diff.
 
 from __future__ import annotations
 
-from pyrefman_zotero_rdf.zotero import (
+from pyrefman_zotero.zotero import (
     _CREATOR_PROPERTIES,
     _CSL_TYPES,
     _ITEM_CLASSES,

@@ -91,7 +91,7 @@ TeiExporter
 .. autoclass:: TeiExporter
    :members:
 
-.. currentmodule:: pyrefman_zotero_rdf
+.. currentmodule:: pyrefman_zotero
 
 ZoteroRdfExporter
 -----------------
