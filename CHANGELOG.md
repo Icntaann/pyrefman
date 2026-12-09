@@ -681,13 +681,14 @@ separately, so one entry per package.
   stored file, the last component of the path for a linked one, and `<item key>-note.md` for
   a note. An item that yields no file is named in the report and leaves no file-less record:
   a URL-only attachment names its URL with no record, an embedded image is skipped and
-  reported once, and a note with no text is one line. The attachment's `title` field is a description, never the name. The record has no
-  author and no year, so the ordinary key function gives it `anon` and `ensure_unique`
-  makes the next one `anona`; two stand-alone files with the same name share a title and the
-  second folds into the first as a second attachment rather than being lost. `find`,
-  `rename`, `organize` and an export treat it like any other record, a stand-alone item in
-  the trash is skipped and named, and `ImportReport.file_records` counts the ones an import
-  created apart from the items it imported.
+  reported once, a stored or linked file that is missing from disk is one line, and a note
+  with no text is one line. The attachment's `title` field is a description, never the
+  name. The record has no author and no year, so the ordinary key function gives it `anon`
+  and `ensure_unique` makes the next one `anona`; two stand-alone files with the same name
+  share a title and the second folds into the first as a second attachment rather than
+  being lost. `find`, `rename`, `organize` and an export treat it like any other record, a
+  stand-alone item in the trash is skipped and named, and `ImportReport.file_records`
+  counts the ones an import created apart from the items it imported.
 - Zotero's collections become the record's own `collections` field (ADR-0017), one full
   slash-separated path per membership such as `Konferenzen/2024`. One recursive query
   resolves every path for the whole library, anchored at top-level collections so a corrupt

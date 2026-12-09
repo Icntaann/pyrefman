@@ -162,9 +162,10 @@ attachment instead of becoming a record of its own; its bytes are never lost, an
 `organize()` keeps both. A stand-alone item that yields no file never becomes a file-less
 record, because the file is what the record is: a URL-only attachment (`linkMode` 3) is
 named in the report as `attachment <key>: URL only (<url>)` with no record, an embedded
-image as `attachment <key>: embedded image skipped`, and a note with no text as `note
-<key>: no text; skipped`. A stand-alone item in Zotero's trash is skipped and named in the
-report like any other trashed item.
+image as `attachment <key>: embedded image skipped`, a stored or linked file that is gone
+as `attachment <key>: file missing (<leaf>)` or `attachment <key>: linked file not found
+(<path>)`, and a note with no text as `note <key>: no text; skipped`. A stand-alone item in
+Zotero's trash is skipped and named in the report like any other trashed item.
 
 `ImportReport.file_records` counts the File records an import created, apart from the
 ordinary items: `added` still holds every record created, and `file_records` names the ones

@@ -242,6 +242,48 @@ def test_a_linked_standalone_file_stays_where_it_lies_and_is_titled_by_its_name(
     assert attachment.sha256 == support.LINKED_SHA256
 
 
+def test_a_standalone_stored_file_missing_from_disk_leaves_no_record(
+    tmp_path: Path,
+) -> None:
+    """The record is the file, so a stored path with no file behind it records nothing."""
+    data_directory = support.build_standalone_data_directory(tmp_path / "data")
+    support.add_standalone_attachment(
+        data_directory, 15, key="GONE0001", link_mode=0, path="storage:gone.pdf"
+    )
+    manager = support.manager_at(tmp_path / "library", ZoteroSource(data_directory))
+
+    report = manager.import_source("zotero")
+
+    assert [line for line in report.warnings if "GONE0001" in line] == [
+        "attachment GONE0001: file missing (gone.pdf)"
+    ]
+    assert sorted(record.title for record in manager.find("")) == [
+        "A Datasheet",
+        "KKKK1111-note.md",
+        "notes.pdf",
+        "paper.pdf",
+    ]
+    assert len(report.added) == 4
+
+
+def test_a_standalone_linked_file_missing_from_disk_leaves_no_record(tmp_path: Path) -> None:
+    """A linked path that names no readable file is reported, not recorded file-less."""
+    data_directory = support.build_standalone_data_directory(tmp_path / "data")
+    gone = tmp_path / "gone.pdf"
+    support.add_standalone_attachment(
+        data_directory, 15, key="LINK0001", link_mode=2, path=str(gone.resolve())
+    )
+    manager = support.manager_at(tmp_path / "library", ZoteroSource(data_directory))
+
+    report = manager.import_source("zotero")
+
+    assert [line for line in report.warnings if "LINK0001" in line] == [
+        f"attachment LINK0001: linked file not found ({gone.resolve()})"
+    ]
+    assert "gone.pdf" not in [record.title for record in manager.find("")]
+    assert len(report.added) == 4
+
+
 def test_an_embedded_image_under_a_standalone_note_is_reported_once(tmp_path: Path) -> None:
     data_directory = support.build_standalone_data_directory(tmp_path / "data")
     support.add_item(
