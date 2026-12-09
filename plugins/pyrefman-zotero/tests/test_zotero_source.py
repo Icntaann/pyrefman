@@ -17,6 +17,8 @@ import pytest
 import zotero_support as support
 from pyrefman_zotero import ZoteroSource
 
+from pyrefman import ReferenceManager
+from pyrefman.adapters import DefaultLayout
 from pyrefman.ports import Source
 
 #: The four records the fixture holds, in the order the read returns them: the personal
@@ -194,6 +196,10 @@ def test_a_note_or_attachment_under_a_living_item_is_not_a_record_and_not_report
         type_name="attachment",
         parent_item_id=1,
     )
+    support.add_attachment(data_directory, 23, link_mode=0, path="storage:paper.pdf")
+    support.storage_attachment(data_directory, "MMMM2323", "paper.pdf").write_bytes(
+        b"%PDF attached"
+    )
 
     records, warnings = ZoteroSource(data_directory).read()
 
@@ -359,3 +365,41 @@ def test_a_record_carries_the_bibliographic_substance_of_its_item(tmp_path: Path
         "keyword": "metadata, Zotero",
     }
     assert record.collections == ()
+
+
+def reference_titled(manager: ReferenceManager, title: str):
+    """The one record a test imported under this title."""
+    (reference,) = [record for record in manager.find("") if record.title == title]
+    return reference
+
+
+def attachment_named(reference, name: str):
+    """The one attachment whose stored path ends in this file name."""
+    (attachment,) = [item for item in reference.attachments if Path(item.path).name == name]
+    return attachment
+
+
+def test_a_stored_attachment_is_copied_managed_and_moves_with_its_record(
+    tmp_path: Path,
+) -> None:
+    data_directory = support.build_attachment_data_directory(tmp_path / "data")
+    manager = support.manager_at(tmp_path / "library", ZoteroSource(data_directory))
+
+    manager.import_source("zotero")
+
+    reference = reference_titled(manager, "On the Origin of Species")
+    paper = attachment_named(reference, "paper.pdf")
+    assert paper.managed is True
+    assert paper.sha256 == support.STORED_SHA256
+    assert (tmp_path / "library" / paper.path).read_bytes() == support.STORED_BYTES
+    before = Path(paper.path)
+
+    library = tmp_path / "library"
+    reorganised = ReferenceManager(library, layout=DefaultLayout(library, pattern="{key}"))
+    reorganised.organize()
+
+    moved = reference_titled(reorganised, "On the Origin of Species")
+    paper_after = attachment_named(moved, "paper.pdf")
+    assert Path(paper_after.path).parent.name == moved.citation_key
+    assert (library / paper_after.path).read_bytes() == support.STORED_BYTES
+    assert not (library / before).exists()

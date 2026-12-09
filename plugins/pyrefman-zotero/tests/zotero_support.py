@@ -175,15 +175,30 @@ _ITEM_TYPES_COMBINED = """INSERT INTO itemTypesCombined (itemTypeID, typeName, c
   (17, 'case', 0), (27, 'annotation', 0), (33, 'conferencePaper', 0), (34, 'document', 0)
 """
 
-#: ``system-107.sql:128-131`` and ``:771-773``: ``title`` is 110, and case, statute and
-#: email store theirs in a specific field that the combined table maps onto the base one.
+#: ``system-107.sql:38`` and ``:128-131``: ``url`` is field 1, ``title`` is 110, and
+#: case, statute and email store theirs in a specific field that the combined table maps
+#: onto the base one.
 _FIELDS = """INSERT INTO fields (fieldID, fieldName) VALUES
-  (110, 'title'), (111, 'caseName'), (112, 'nameOfAct'), (113, 'subject')
+  (1, 'url'), (110, 'title'), (111, 'caseName'), (112, 'nameOfAct'), (113, 'subject')
 """
 
 _FIELDS_COMBINED = """INSERT INTO fieldsCombined (fieldID, fieldName, custom) VALUES
-  (110, 'title', 0), (111, 'caseName', 0), (112, 'nameOfAct', 0), (113, 'subject', 0)
+  (1, 'url', 0), (110, 'title', 0), (111, 'caseName', 0), (112, 'nameOfAct', 0),
+  (113, 'subject', 0)
 """
+
+#: The one PDF every stored and linked attachment in the attachment fixture holds. Zotero
+#: never generated these bytes; the digest is a literal so a test can say what it expects.
+STORED_BYTES = b"PDF-1.4 test\n"
+
+#: SHA-256 of :data:`STORED_BYTES`, as ``sha256sum`` prints it.
+STORED_SHA256 = "3eb8ca03510c2b556a47be87336e792c0a0cc8b13a64dfcd01b4786034cf8420"
+
+#: A one-pixel PNG, the bytes of an embedded image a note carries.
+IMAGE_BYTES = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
+    "890000000d4944415478da63fcffff3f0300050001a5f645400000000049454e44ae426082"
+)
 
 _MAPPINGS = """INSERT INTO baseFieldMappingsCombined (itemTypeID, baseFieldID, fieldID) VALUES
   (17, 110, 111), (15, 110, 112), (29, 110, 113)
@@ -304,6 +319,88 @@ def build_data_directory(root: Path) -> Path:
     return data_directory
 
 
+def build_attachment_data_directory(root: Path) -> Path:
+    """Create the fixture with the attachment rows of one item and their files.
+
+    The base fixture, plus six attachments on ``AAAA1111`` (item 1) and an embedded image
+    under a note: a stored PDF, a second storage entry holding the same bytes, a stored
+    URL snapshot, an absolute linked file, a linked file relative to the base attachment
+    path, a URL-only attachment, a stored file that is gone, and the note's image. The
+    data directory also holds ``prefs.js`` naming the base attachment path for the
+    relative link, an external ``papers/`` directory holding both linked files, and a
+    ``storage/`` tree whose only missing folder is ``GONE0001``'s.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        The directory to create the data directory in. It is created if missing.
+
+    Returns
+    -------
+    pathlib.Path
+        The data directory, holding ``zotero.sqlite``, ``prefs.js`` and the file trees.
+    """
+    data_directory = build_data_directory(root)
+    papers = Path(data_directory) / "papers"
+    papers.mkdir()
+    (papers / "elsewhere.pdf").write_bytes(STORED_BYTES)
+    base = Path(data_directory) / "base"
+    (base / "papers").mkdir(parents=True)
+    (base / "papers" / "relative.pdf").write_bytes(STORED_BYTES)
+
+    connection = sqlite3.connect(database(data_directory))
+    try:
+        connection.executescript(
+            "INSERT INTO items (itemID, itemTypeID, libraryID, key) VALUES"
+            " (40, 14, 1, 'STOR0001'),"
+            " (41, 14, 1, 'STOR0002'),"
+            " (42, 14, 1, 'SNAP0001'),"
+            " (43, 14, 1, 'LINK0001'),"
+            " (44, 14, 1, 'RELA0001'),"
+            " (45, 14, 1, 'URL00001'),"
+            " (46, 14, 1, 'GONE0001'),"
+            " (47, 1, 1, 'NOTE0001'),"
+            " (48, 14, 1, 'IMG00001')"
+        )
+        connection.execute(
+            "INSERT INTO itemAttachments"
+            " (itemID, parentItemID, linkMode, contentType, path) VALUES"
+            " (40, 1, 0, 'application/pdf', 'storage:paper.pdf'),"
+            " (41, 1, 0, 'application/pdf', 'storage:paper-copy.pdf'),"
+            " (42, 1, 1, 'text/html', 'storage:index.html'),"
+            " (43, 1, 2, 'application/pdf', ?),"
+            " (44, 1, 2, 'application/pdf', 'attachments:papers/relative.pdf'),"
+            " (45, 1, 3, 'text/html', NULL),"
+            " (46, 1, 0, 'application/pdf', 'storage:gone.pdf'),"
+            " (48, 47, 4, 'image/png', 'storage:image.png')",
+            (str((papers / "elsewhere.pdf").resolve()),),
+        )
+        connection.executescript(
+            "INSERT INTO itemNotes (itemID, parentItemID, note, title)"
+            " VALUES (47, 1, '<div class=\"zotero-note znv1\"><p>Child</p></div>', 'Child');"
+            "INSERT INTO itemDataValues (valueID, value)"
+            " VALUES (20, 'https://example.org/article');"
+            "INSERT INTO itemData (itemID, fieldID, valueID) VALUES (45, 1, 20)"
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    storage_attachment(data_directory, "STOR0001", "paper.pdf").write_bytes(STORED_BYTES)
+    storage_attachment(data_directory, "STOR0001", ".zotero-ft-cache").write_bytes(b"text")
+    storage_attachment(data_directory, "STOR0002", "paper-copy.pdf").write_bytes(STORED_BYTES)
+    storage_attachment(data_directory, "SNAP0001", "index.html").write_bytes(b"<html></html>")
+    storage_attachment(data_directory, "SNAP0001", "snapshot.css").write_bytes(b"body{}")
+    storage_attachment(data_directory, "IMG00001", "image.png").write_bytes(IMAGE_BYTES)
+    (Path(data_directory) / "prefs.js").write_text(
+        "// Mozilla User Preferences\n"
+        'user_pref("extensions.zotero.baseAttachmentPath", '
+        f'"{base.as_posix()}");\n',
+        encoding="utf-8",
+    )
+    return data_directory
+
+
 def storage_attachment(data_directory: Path, item_key: str, name: str) -> Path:
     """The path of a stored file, ``<dataDir>/storage/<ITEMKEY>/<filename>``.
 
@@ -326,6 +423,37 @@ def storage_attachment(data_directory: Path, item_key: str, name: str) -> Path:
     folder = Path(data_directory) / "storage" / item_key
     folder.mkdir(parents=True, exist_ok=True)
     return folder / name
+
+
+def add_attachment(
+    data_directory: Path, item_id: int, *, link_mode: int, path: str | None = None
+) -> None:
+    """Tell the reader how an attachment item it already has reaches its file.
+
+    :func:`add_item` and :func:`insert_item` create the row a parent pointer needs and
+    leave the link columns unset, which is enough for a test about item types but not for
+    one about files. This sets the columns Zotero always writes.
+
+    Parameters
+    ----------
+    data_directory : pathlib.Path
+        The directory :func:`build_data_directory` created.
+    item_id : int
+        The attachment item to describe.
+    link_mode : int
+        Zotero's link mode: ``0`` stored, ``2`` linked, ``3`` URL only, ``4`` embedded.
+    path : str, optional
+        The ``path`` column: ``storage:<leaf>``, an absolute path, or ``None``.
+    """
+    connection = sqlite3.connect(database(data_directory))
+    try:
+        connection.execute(
+            "UPDATE itemAttachments SET linkMode = ?, path = ? WHERE itemID = ?",
+            (link_mode, path, item_id),
+        )
+        connection.commit()
+    finally:
+        connection.close()
 
 
 def add_item(
