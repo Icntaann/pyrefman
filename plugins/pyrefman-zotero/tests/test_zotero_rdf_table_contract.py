@@ -28,6 +28,7 @@ def test_the_item_type_table_is_the_agreed_mapping() -> None:
         "conferencePaper": "paper-conference",
         "dataset": "dataset",
         "dictionaryEntry": "entry-dictionary",
+        "document": "document",
         "email": "personal_communication",
         "encyclopediaArticle": "entry-encyclopedia",
         "film": "motion_picture",

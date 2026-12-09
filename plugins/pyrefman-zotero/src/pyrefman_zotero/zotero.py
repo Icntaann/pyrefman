@@ -78,6 +78,8 @@ CREATOR_LISTS = {
 }
 
 #: Zotero item types onto CSL types. An item type outside this table is an article.
+#: ``document`` is Zotero's own type for a work of no narrower kind, and CSL names it too,
+#: which is what a File record carries (ADR-0018).
 _CSL_TYPES = {
     "artwork": "graphic",
     "audioRecording": "song",
@@ -90,6 +92,7 @@ _CSL_TYPES = {
     "conferencePaper": "paper-conference",
     "dataset": "dataset",
     "dictionaryEntry": "entry-dictionary",
+    "document": "document",
     "email": "personal_communication",
     "encyclopediaArticle": "entry-encyclopedia",
     "film": "motion_picture",
