@@ -1,58 +1,20 @@
 """The Zotero RDF tables as agreed.
 
 Frozen once from the source, so a row that changes there fails here. That is the
-point: a table edit is a contract edit and must show up in the diff.
+point: a table edit is a contract edit and must show up in the diff. The item type table
+is not frozen here any more: it is ``pyrefman_zotero.mapping.ITEM_TYPES``, shared with the
+library reader and frozen in ``test_zotero_mapping_table_contract.py``. The row walk in
+``test_zotero_tables.py`` is what proves this reader reads that table.
 """
 
 from __future__ import annotations
 
 from pyrefman_zotero.zotero import (
     _CREATOR_PROPERTIES,
-    _CSL_TYPES,
     _ITEM_CLASSES,
     _ITEM_TYPES,
     CREATOR_LISTS,
 )
-
-
-def test_the_item_type_table_is_the_agreed_mapping() -> None:
-    assert dict(_CSL_TYPES) == {
-        "artwork": "graphic",
-        "audioRecording": "song",
-        "bill": "legislation",
-        "blogPost": "post",
-        "book": "book",
-        "bookSection": "chapter",
-        "case": "legal_case",
-        "computerProgram": "software",
-        "conferencePaper": "paper-conference",
-        "dataset": "dataset",
-        "dictionaryEntry": "entry-dictionary",
-        "document": "document",
-        "email": "personal_communication",
-        "encyclopediaArticle": "entry-encyclopedia",
-        "film": "motion_picture",
-        "forumPost": "post",
-        "hearing": "legislation",
-        "instantMessage": "personal_communication",
-        "interview": "interview",
-        "journalArticle": "article-journal",
-        "letter": "personal_communication",
-        "magazineArticle": "article-magazine",
-        "manuscript": "manuscript",
-        "map": "map",
-        "newspaperArticle": "article-newspaper",
-        "patent": "patent",
-        "podcast": "broadcast",
-        "presentation": "speech",
-        "radioBroadcast": "broadcast",
-        "report": "report",
-        "statute": "legislation",
-        "thesis": "thesis",
-        "tvBroadcast": "broadcast",
-        "videoRecording": "motion_picture",
-        "webpage": "webpage",
-    }
 
 
 def test_the_export_item_type_table_is_the_agreed_mapping() -> None:

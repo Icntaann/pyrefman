@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 from pyrefman_zotero import entries_from_text
+from pyrefman_zotero.mapping import ITEM_TYPES
 from pyrefman_zotero.namespaces import ZOTERO
 from pyrefman_zotero.zotero import (
     _CREATOR_PROPERTIES,
-    _CSL_TYPES,
     _ITEM_CLASSES,
     _ITEM_TYPES,
     _NON_RECORDS,
@@ -82,8 +82,10 @@ CREATOR_CASES = [
 ]
 
 
-@pytest.mark.parametrize("item_type,csl", sorted(_CSL_TYPES.items()))
+@pytest.mark.parametrize("item_type,csl", sorted(ITEM_TYPES.items()))
 def test_every_item_type_reads_as_its_csl_type(item_type: str, csl: str) -> None:
+    # Walking the shared table is what proves the RDF reader consults it: an item type
+    # this reader still mapped on its own would disagree on bill, hearing or blogPost.
     entries, _ = entries_from_text(item(item_type))
     assert entries[0].type == csl
 
