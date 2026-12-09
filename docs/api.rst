@@ -147,7 +147,8 @@ Bundled plugins
 ---------------
 
 The plugins that ship from this repository, each as its own distribution. A resolver
-answers a scheme; an importer answers a file extension; an exporter answers a format name.
+answers a scheme; an importer answers a file extension; a Source answers a library name; an
+exporter answers a format name.
 Installing one is all it takes for :class:`ReferenceManager <pyrefman.ReferenceManager>` to
 use it — see :doc:`plugins` for installation and for what each package writes about itself.
 

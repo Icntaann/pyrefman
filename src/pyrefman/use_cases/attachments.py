@@ -35,7 +35,9 @@ class Attachments:
     def __init__(self, context: LibraryContext) -> None:
         self._context = context
 
-    def attach(self, key: str, path: str | Path, source: str = "manual") -> Attachment:
+    def attach(
+        self, key: str, path: str | Path, source: str = "manual", *, name: str | None = None
+    ) -> Attachment:
         """Copy a file into the library and record it as belonging to a reference.
 
         Parameters
@@ -46,6 +48,9 @@ class Attachments:
             The file to copy. It is read, never moved or modified.
         source : str, optional
             How the file arrived, recorded in its provenance. Default ``"manual"``.
+        name : str, optional
+            Store the copy under this name instead of the source file's own. It supplies
+            the original name and suffix the layout renders. Default ``None``.
 
         Returns
         -------
@@ -64,7 +69,8 @@ class Attachments:
         """
         reference = self._reference(key)
         location = Path(path)
-        return self._copy(reference, location, source, location)
+        named = Path(name) if name else location
+        return self._copy(reference, named, source, location)
 
     def attach_bytes(
         self, key: str, name: str, content: bytes, source: str = "manual"

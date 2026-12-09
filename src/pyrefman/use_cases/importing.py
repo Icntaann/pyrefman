@@ -201,14 +201,16 @@ class Importing:
         if collections not in ("store", "ignore"):
             raise ValueError(f"collections must be 'store' or 'ignore', not {collections!r}")
         sources = self._context.registry.of("sources")
-        source = sources.get(name)
+        source = next((candidate for candidate in sources.values() if candidate.name == name), None)
         if source is None:
-            known = ", ".join(sorted(sources)) or "none installed"
-            raise ValueError(f"no source named {name!r}: known sources are {known}")
+            known = ", ".join(sorted(candidate.name for candidate in sources.values()))
+            raise ValueError(
+                f"no source named {name!r}: known sources are {known or 'none installed'}"
+            )
 
         # Read the whole library before anything is written: a Source that raises costs
-        # the import, never a half-written record. Materialising the lists also means a
-        # Source that returns a generator raises here rather than mid-accept.
+        # the import, never a half-written record. Materialising the records means a
+        # Source that hands back a generator raises here, before any record is accepted.
         records, warnings = source.read()
         report = ImportReport(source_name=name, warnings=list(warnings))
 
@@ -259,10 +261,12 @@ class Importing:
                 reference.citation_key, source_file.name, source_file.content, source_name
             )
         assert source_file.path is not None
-        if source_file.managed:
-            return self._attachments.attach(reference.citation_key, source_file.path, source_name)
-        return self._attachments.link(
-            reference.citation_key, source_file.path, source_name, sha256=source_file.sha256
+        if not source_file.managed:
+            return self._attachments.link(
+                reference.citation_key, source_file.path, source_name, sha256=source_file.sha256
+            )
+        return self._attachments.attach(
+            reference.citation_key, source_file.path, source_name, name=source_file.name or None
         )
 
     def _attached_reference(self, path: Path) -> Reference | None:
