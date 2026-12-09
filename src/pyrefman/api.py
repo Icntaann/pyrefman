@@ -336,6 +336,7 @@ class ReferenceManager:
         key: str | None = None,
         source: str = "manual",
         identifier: str | None = None,
+        collections: list[str] | None = None,
     ) -> Reference | None:
         """
         Create a reference, or fold it into the one that already describes the work.
@@ -352,6 +353,10 @@ class ReferenceManager:
             Where the values came from. Default ``"manual"``.
         identifier : str, optional
             A DOI, ISBN or arXiv id, resolved through the resolver stage.
+        collections : list of str, optional
+            Slash-separated paths of the places to file the reference in, such as
+            ``["Konferenzen/2024"]``. Filing never moves a file, and membership of a
+            parent collection is not implied. Defaults to none.
 
         Returns
         -------
@@ -364,7 +369,14 @@ class ReferenceManager:
         >>> manager.add({"title": "On Widgets"}, type="article-journal").citation_key
         'smith2020'
         """
-        return self._records.add(fields, type=type, key=key, source=source, identifier=identifier)
+        return self._records.add(
+            fields,
+            type=type,
+            key=key,
+            source=source,
+            identifier=identifier,
+            collections=collections,
+        )
 
     def find(self, query: str) -> list[Reference]:
         """

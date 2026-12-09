@@ -39,6 +39,7 @@ class Records:
         key: str | None = None,
         source: str = "manual",
         identifier: str | None = None,
+        collections: list[str] | None = None,
     ) -> Reference | None:
         """Create a reference, or fold it into the one that already describes the work.
 
@@ -54,6 +55,9 @@ class Records:
             Where the values came from. Default ``"manual"``.
         identifier : str, optional
             A DOI, ISBN or arXiv id, resolved through the resolver stage.
+        collections : list of str, optional
+            Slash-separated paths of the places to file the reference in, such as
+            ``["Konferenzen/2024"]``. Filing never moves a file. Defaults to none.
 
         Returns
         -------
@@ -86,6 +90,7 @@ class Records:
             validate_key(key)
 
         incoming = reference_from(payload, key=key or "", type=type)
+        incoming.collections = list(collections or [])
         if scheme is not None:
             # The scheme outranks the resolver's own name when fields compete.
             for name in incoming.provenance:
