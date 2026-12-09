@@ -207,10 +207,11 @@ class ZoteroSource:
     This is the metadata and file slice of a Zotero import: it decides which libraries and
     which items become records, maps the bibliographic substance of each one, hands the
     files its attachments point at to the record, and puts what could not be represented
-    in the report. A note itself is not a record here, and child attachments under one are
-    #86's business except for an embedded image, which is reported once. Collections are
-    #88's and reach this Source through the model's own field rather than through the CSL
-    #fields.
+    in the report. Each note an item carries arrives as a Markdown file on that record, so
+    a note is read but is still not a record of its own: a file an attachment under the
+    note holds reaches no record, and an embedded image among them is reported once. A
+    stand-alone note is #87's. Collections are #88's and reach this Source through the
+    model's own field rather than through the CSL fields.
 
     Attributes
     ----------
@@ -301,17 +302,20 @@ class ZoteroSource:
             carries the item's CSL type, the bibliographic substance its fields, creators
             and tags give it, and the files its attachments point at. A stored file is
             handed over managed so the library copies and digests it; a linked file is
-            handed over unmanaged, at its absolute path, with its digest.
+            handed over unmanaged, at its absolute path, with its digest. Each note the
+            item carries is a managed Markdown file of its own, named after the item's
+            Zotero key.
         warnings : list of str
             One line per item that was skipped, naming its key and the reason: in the
             trash, under a trashed item, or without a title. One line per attachment the
             import could not represent — a URL-only attachment, an embedded image, a
             stored file that is gone, a linked file that cannot be resolved or read — so
-            one bad attachment never costs its item. Then one line per name that had no
-            CSL counterpart, once per library however many items carried it. When anything
-            was skipped, how many items each reason cost follows as one closing line.
-            Empty when every item became a record, every file arrived and every name was
-            mapped.
+            one bad attachment never costs its item. One line per note that carried no
+            text, so an empty note is reported rather than attached as an empty file. Then
+            one line per name that had no CSL counterpart, once per library however many
+            items carried it. When anything was skipped, how many items each reason cost
+            follows as one closing line. Empty when every item became a record, every file
+            arrived, every note had text and every name was mapped.
 
         Raises
         ------
@@ -360,9 +364,10 @@ class ZoteroSource:
                 continue
             warnings.append(f"{key}: {reason}; skipped")
             skipped[category] = skipped.get(category, 0) + 1
-        # A note is not a record in this slice, and #86 owns its children, but an
-        # attachment under a note still has a normal line for a mode that names no file
-        # (a URL, a linked file) and is reported once when it is an embedded image.
+        # A note becomes a file on its item's record, never a record, so an attachment
+        # under a note has no record to join: it still gets a normal line for a mode that
+        # names no file (a URL, a linked file) and is reported once when it is an embedded
+        # image.
         for parent_id, rows in attachments.items():
             if parent_id in attached_items or not rows:
                 continue
