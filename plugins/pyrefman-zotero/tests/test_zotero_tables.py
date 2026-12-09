@@ -194,5 +194,8 @@ def test_a_type_the_shared_table_produces_survives_export_and_reimport(
     element = root.find(f".//{Z}itemType")
     assert element is not None and element.text == item_type
     inbox = manager_at(tmp_path / "inbox")
-    assert inbox.import_from(written).added
-    assert inbox.find("A Work")[0].type == csl
+    report = inbox.import_from(written)
+
+    (reimported,) = inbox.find("A Work")
+    assert report.added == [reimported.id]
+    assert reimported.type == csl
