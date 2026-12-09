@@ -154,6 +154,33 @@ def database(data_directory: Path) -> Path:
     return Path(data_directory) / "zotero.sqlite"
 
 
+def create_database(root: Path) -> Path:
+    """Create a Zotero database with its tables and no rows, and return its directory.
+
+    A library with nothing in it is the case that proves a read reports nothing rather
+    than reporting a count of zero.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        The directory to create the data directory in. It is created if missing.
+
+    Returns
+    -------
+    pathlib.Path
+        The data directory, holding an empty ``zotero.sqlite``.
+    """
+    data_directory = Path(root)
+    data_directory.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(database(data_directory))
+    try:
+        connection.executescript(_SCHEMA)
+        connection.commit()
+    finally:
+        connection.close()
+    return data_directory
+
+
 def build_data_directory(root: Path) -> Path:
     """Create a synthetic Zotero data directory and return it.
 
@@ -174,11 +201,9 @@ def build_data_directory(root: Path) -> Path:
     pathlib.Path
         The data directory, holding ``zotero.sqlite`` and ``storage/``.
     """
-    data_directory = Path(root)
-    data_directory.mkdir(parents=True, exist_ok=True)
+    data_directory = create_database(root)
     connection = sqlite3.connect(database(data_directory))
     try:
-        connection.executescript(_SCHEMA)
         # libraryID 1 is the user's own, 4 the publications library (schema.js:3050-3051),
         # 3 a group and 5 a feed, whose items sit in `items` like any other.
         connection.executescript(

@@ -621,7 +621,10 @@ separately, so one entry per package.
 - Zotero's trash is skipped, and a child of a trashed item with it, because Zotero marks
   the parent only; the two are named separately in the import report. An item without a
   title, and an item whose type has no CSL counterpart, are named there instead of
-  becoming a blank or mistyped record, so one bad item never costs the import.
+  becoming a blank or mistyped record, so one bad item never costs the import. A closing
+  line counts the items skipped for each reason, such as `3 items skipped: 1 in the trash,
+  1 under an item in the trash, 1 without a title`; a library with nothing to skip reports
+  nothing.
 - The database is opened read-only through a `mode=ro` URI with `query_only` set, in one
   transaction, so the read sees a single snapshot and completes while Zotero holds the
   database open in WAL mode: an item Zotero commits is read, an open write transaction is

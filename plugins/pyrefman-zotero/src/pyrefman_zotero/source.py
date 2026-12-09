@@ -29,6 +29,16 @@ DATABASE_NAME = "zotero.sqlite"
 #: parent's files, so this reader leaves them to the pass that owns them.
 _CHILD_TYPES = frozenset({"note", "attachment", "annotation"})
 
+#: Why an item was not a record, in the order the summary at the end of a read names them.
+#: A category is counted once per item it costs, so the report says how many items were
+#: skipped for which reason instead of only naming each one.
+_SKIP_PHRASES = {
+    "trash": "in the trash",
+    "trashed-parent": "under an item in the trash",
+    "untitled": "without a title",
+    "unrepresentable": "of an item type CSL cannot represent",
+}
+
 #: Every item of every non-feed library, with its title resolved through the base→specific
 #: field mapping and its trash state resolved the way Zotero's own item query resolves it.
 #: ``case``, ``statute`` and ``email`` keep their title in a field of their own, so a bare
@@ -134,7 +144,8 @@ class ZoteroSource:
         warnings : list of str
             One line per item that was skipped, naming its key and the reason: in the
             trash, under a trashed item, without a title, or of an item type CSL cannot
-            represent. Empty when every item became a record.
+            represent. When anything was skipped, how many items each reason cost follows
+            as one closing line. Empty when every item became a record.
 
         Raises
         ------
@@ -158,13 +169,41 @@ class ZoteroSource:
 
         records: list[SourceRecord] = []
         warnings: list[str] = []
+        skipped: dict[str, int] = {}
         for row in rows:
-            key, reason, record = self._classify(row)
+            key, category, reason, record = self._classify(row)
             if record is not None:
                 records.append(record)
-            elif reason is not None:
-                warnings.append(f"{key}: {reason}; skipped")
+                continue
+            if category is None or reason is None:
+                continue
+            warnings.append(f"{key}: {reason}; skipped")
+            skipped[category] = skipped.get(category, 0) + 1
+        if skipped:
+            warnings.append(self._summary(skipped))
         return records, warnings
+
+    def _summary(self, skipped: dict[str, int]) -> str:
+        """Count what a read left behind, one phrase per reason it left it for.
+
+        Parameters
+        ----------
+        skipped : dict
+            The number of items each skip category cost.
+
+        Returns
+        -------
+        str
+            A line such as ``"3 items skipped: 1 in the trash, 1 under an item in the
+            trash, 1 without a title"``, in the order :data:`_SKIP_PHRASES` names them.
+        """
+        total = sum(skipped.values())
+        counted = [
+            f"{skipped[category]} {phrase}"
+            for category, phrase in _SKIP_PHRASES.items()
+            if skipped.get(category)
+        ]
+        return f"{total} {'item' if total == 1 else 'items'} skipped: {', '.join(counted)}"
 
     def _rows(self, path: Path) -> list[sqlite3.Row]:
         """Read every candidate item in one snapshot.
@@ -192,7 +231,9 @@ class ZoteroSource:
         finally:
             connection.close()
 
-    def _classify(self, row: sqlite3.Row) -> tuple[str, str | None, SourceRecord | None]:
+    def _classify(
+        self, row: sqlite3.Row
+    ) -> tuple[str, str | None, str | None, SourceRecord | None]:
         """Decide what one item becomes: a record, a reported skip, or nothing.
 
         Parameters
@@ -204,25 +245,32 @@ class ZoteroSource:
         -------
         key : str
             The item's Zotero key, for the report.
+        category : str or None
+            The skip category the summary counts this item under, or ``None`` when it is
+            a record and when it is a child item this slice does not read.
         reason : str or None
-            Why the item is not a record, or ``None`` when it is one and when it is a child
-            item this slice does not read.
+            Why the item is not a record, for its own line in the report.
         record : SourceRecord or None
             The record the item becomes, or ``None``.
         """
         key = str(row["itemKey"])
         if row["trashed"]:
-            return key, "in the trash", None
+            return key, "trash", "in the trash", None
         if row["parentTrashed"]:
-            return key, "under an item in the trash", None
+            return key, "trashed-parent", "under an item in the trash", None
 
         type_name = str(row["typeName"])
         if type_name in _CHILD_TYPES:
-            return key, None, None
+            return key, None, None, None
         csl_type = _CSL_TYPES.get(type_name)
         if csl_type is None:
-            return key, f"item type {type_name!r} has no CSL type", None
+            return key, "unrepresentable", f"item type {type_name!r} has no CSL type", None
         title = str(row["title"] or "").strip()
         if not title:
-            return key, "no title", None
-        return key, None, SourceRecord(fields={"title": title}, source=self.name, type=csl_type)
+            return key, "untitled", "no title", None
+        return (
+            key,
+            None,
+            None,
+            SourceRecord(fields={"title": title}, source=self.name, type=csl_type),
+        )

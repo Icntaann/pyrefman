@@ -189,8 +189,10 @@ class Importing:
         Returns
         -------
         ImportReport
-            ``added``, ``merged``, ``files``, ``skipped`` and ``warnings``. A Source
-            that read nothing returns an empty report rather than raising.
+            ``added``, ``merged``, ``files`` and ``warnings``. What a Source could not
+            read is named in ``warnings``; ``skipped`` stays empty because it counts a
+            file that carried nothing. A Source that read nothing returns an empty
+            report rather than raising.
 
         Raises
         ------

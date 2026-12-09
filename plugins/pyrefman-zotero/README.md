@@ -36,18 +36,24 @@ library, the publications library and every group library — straight out of Zo
 database. There is no export step to repeat and no need to close Zotero.
 
 ```python
-from pyrefman_zotero import ZoteroSource
 from pyrefman import ReferenceManager
-from pyrefman.plugins import Registry
+from pyrefman_zotero import ZoteroSource
 
-registry = Registry()
-registry.register("sources", ZoteroSource("/home/me/Zotero"))
-manager = ReferenceManager("library", registry=registry)
+manager = ReferenceManager("library")  # finds the installed plugins
+
+# Only for a library that does not sit in ~/Zotero: replace the Source on the
+# manager's own registry, so its importers, exporters and resolvers stay registered.
+manager.registry.register("sources", ZoteroSource("/home/me/Zotero"))
+
 report = manager.import_source("zotero")
 ```
 
-A Source built without an argument reads `~/Zotero`; one built with a data directory reads
-that one, and a `storage/` directory is accepted as the data directory around it.
+Installing the package is enough for the default: a Source built without an argument reads
+`~/Zotero`. The registration above is for another data directory, or for pointing at a
+`storage/` directory, which is read as the data directory around it.
+
+A report names every item it left behind, with a closing count: `3 items skipped: 1 in the
+trash, 1 under an item in the trash, 1 without a title`.
 
 - **Which items.** An ordinary item becomes a record carrying its CSL item type and its
 title. Notes, attachments and annotations carry no bibliography of their own and are not

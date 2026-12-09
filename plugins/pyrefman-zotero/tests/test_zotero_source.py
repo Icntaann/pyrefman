@@ -87,9 +87,12 @@ def test_a_read_leaves_the_database_byte_identical_and_creates_no_file_of_its_ow
     data_directory = support.build_data_directory(tmp_path / "data")
     before = database_bytes(data_directory)
     listing_before = listing(data_directory)
+    # No write permission on the file, so the read can only succeed by opening it read-only.
+    support.database(data_directory).chmod(0o444)
 
-    ZoteroSource(data_directory).read()
+    records, _ = ZoteroSource(data_directory).read()
 
+    assert [record.fields["title"] for record in records] == EXPECTED_TITLES
     assert database_bytes(data_directory) == before
     # A read-only connection may create SQLite's own WAL companions and nothing else.
     assert set(listing(data_directory)) - set(listing_before) <= {
@@ -115,7 +118,16 @@ def test_a_trashed_item_and_an_item_under_a_trashed_one_are_reported_separately(
         "BBBB2222: in the trash; skipped",
         "CCCC3333: under an item in the trash; skipped",
         "FFFF6666: no title; skipped",
+        "3 items skipped: 1 in the trash, 1 under an item in the trash, 1 without a title",
     ]
+
+
+def test_a_library_with_nothing_skipped_reports_no_count(tmp_path: Path) -> None:
+    data_directory = support.create_database(tmp_path / "data")
+
+    records, warnings = ZoteroSource(data_directory).read()
+
+    assert (records, warnings) == ([], [])
 
 
 def test_an_item_without_a_title_is_reported_and_never_created(tmp_path: Path) -> None:
@@ -133,6 +145,10 @@ def test_an_item_without_a_title_is_reported_and_never_created(tmp_path: Path) -
 
     assert [record.fields["title"] for record in records] == EXPECTED_TITLES
     assert "JJJJ2121: no title; skipped" in warnings
+    assert (
+        "4 items skipped: 1 in the trash, 1 under an item in the trash, 2 without a title"
+        in warnings
+    )
 
 
 def test_an_item_type_without_a_csl_type_is_reported(tmp_path: Path) -> None:
@@ -150,6 +166,10 @@ def test_an_item_type_without_a_csl_type_is_reported(tmp_path: Path) -> None:
 
     assert [record.fields["title"] for record in records] == EXPECTED_TITLES
     assert "KKKK2222: item type 'preprint' has no CSL type; skipped" in warnings
+    assert warnings[-1] == (
+        "4 items skipped: 1 in the trash, 1 under an item in the trash, 1 without a title, "
+        "1 of an item type CSL cannot represent"
+    )
 
 
 def test_a_note_or_attachment_under_a_living_item_is_not_a_record_and_not_reported(
@@ -172,6 +192,7 @@ def test_a_note_or_attachment_under_a_living_item_is_not_a_record_and_not_report
         "BBBB2222: in the trash; skipped",
         "CCCC3333: under an item in the trash; skipped",
         "FFFF6666: no title; skipped",
+        "3 items skipped: 1 in the trash, 1 under an item in the trash, 1 without a title",
     ]
 
 
