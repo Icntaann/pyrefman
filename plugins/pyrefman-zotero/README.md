@@ -45,12 +45,22 @@ manager = ReferenceManager("library")  # finds the installed plugins
 # manager's own registry, so its importers, exporters and resolvers stay registered.
 manager.registry.register("sources", ZoteroSource("/home/me/Zotero"))
 
+# A Linked Attachment Base Directory is a pref in Zotero's profile, which modern
+# Zotero keeps apart from the data directory: name its prefs.js (or profile folder).
+manager.registry.register(
+    "sources",
+    ZoteroSource("/home/me/Zotero", prefs_file="/home/me/.zotero/zotero/abc123.default"),
+)
+
 report = manager.import_source("zotero")
 ```
 
 Installing the package is enough for the default: a Source built without an argument reads
 `~/Zotero`. The registration above is for another data directory, or for pointing at a
-`storage/` directory, which is read as the data directory around it.
+`storage/` directory, which is read as the data directory around it. A `prefs_file` is
+only needed for a relative linked attachment; without one, the Source looks for `prefs.js`
+in the data directory and then its parent, the legacy layout where the database sits in a
+profile's `zotero/` folder.
 
 A report names every item it left behind, with a closing count: `3 items skipped: 1 in the
 trash, 1 under an item in the trash, 1 without a title`.
@@ -83,13 +93,16 @@ one:
 | 4 | `embedded_image` | Skips the bytes and reports the attachment once. |
 
 An `attachments:<relative>` linked path resolves through the
-`extensions.zotero.baseAttachmentPath` pref in the data directory's `prefs.js`; without
-that pref, or when the path leaves it, the attachment is reported and no path is invented.
-A stored file that is gone, an empty stored path, a leaf containing a separator and an
-unknown link mode are one report line each, so every other item still imports. Zotero's
+`extensions.zotero.baseAttachmentPath` pref in Zotero's profile `prefs.js`; without a
+pref that names it, or when the path leaves the base directory, the attachment is reported
+and no path is invented. Modern Zotero keeps the profile apart from the data directory, so
+pass `prefs_file` (the file or its profile folder); with none, `<data>/prefs.js` and then
+`<data>/../prefs.js` are tried for the legacy layout. A stored file that is gone, an empty
+stored path, a leaf containing a separator, a key outside Zotero's `[A-Z0-9]{8}` shape and
+an unknown link mode are one report line each, so every other item still imports. Zotero's
 own `.zotero*` files inside a storage directory are not attachments and are skipped. A
-trashed attachment, and one under a trashed item, stays skipped with the rest of the
-trash.
+trashed attachment, and one under a trashed item or a note filed under one, stays skipped
+with the rest of the trash.
 
 The same bytes reach a record once: `attach()` compares the digest, so two attachment rows
 that point at one file, or a second import of the same library, add no second copy. Two

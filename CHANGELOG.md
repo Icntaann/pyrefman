@@ -646,13 +646,16 @@ separately, so one entry per package.
   and the report says its other assets were not. A linked file (2) is recorded where it
   lies, unmanaged, at its absolute path with its sha256, so `organize()` never touches it;
   an `attachments:<relative>` path resolves through the `extensions.zotero.baseAttachmentPath`
-  pref in the data directory's `prefs.js` and is reported when that pref is absent or the
-  path leaves it, never guessed. A URL-only attachment (3) creates no file and names its
-  URL in the report, and an embedded image (4) is skipped and reported once per attachment
-  key. A missing stored file, an empty path, a separator in the leaf and an unknown link
-  mode are one report line each, so every other item still imports, and Zotero's own
-  `.zotero*` files are not attachments. The same bytes reach a record once: `attach()`
-  compares the digest, so two rows pointing at one file, or a second import, add no copy.
+  pref in Zotero's profile `prefs.js` — named with `ZoteroSource(..., prefs_file=...)`,
+  because modern Zotero keeps the profile apart from the data directory, or found in the
+  data directory and its parent for the legacy layout — and is reported when that pref is
+  absent or the path leaves it, never guessed. A URL-only attachment (3) creates no file
+  and names its URL in the report, and an embedded image (4) is skipped and reported once
+  per attachment key. A missing stored file, an empty path, a separator in the leaf, a key
+  outside Zotero's eight-character shape and an unknown link mode are one report line
+  each, so every other item still imports, and Zotero's own `.zotero*` files are not
+  attachments. The same bytes reach a record once: `attach()` compares the digest, so two
+  rows pointing at one file, or a second import, add no copy.
 - The database is opened read-only through a `mode=ro` URI with `query_only` set, in one
   transaction, so the read sees a single snapshot and completes while Zotero holds the
   database open in WAL mode: an item Zotero commits is read, an open write transaction is

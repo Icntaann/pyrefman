@@ -335,13 +335,14 @@ def build_data_directory(root: Path) -> Path:
 def build_attachment_data_directory(root: Path) -> Path:
     """Create the fixture with the attachment rows of one item and their files.
 
-    The base fixture, plus six attachments on ``AAAA1111`` (item 1) and an embedded image
-    under a note: a stored PDF, a second storage entry holding the same bytes, a stored
-    URL snapshot, an absolute linked file, a linked file relative to the base attachment
-    path, a URL-only attachment, a stored file that is gone, and the note's image. The
-    data directory also holds ``prefs.js`` naming the base attachment path for the
-    relative link, an external ``papers/`` directory holding both linked files, and a
-    ``storage/`` tree whose only missing folder is ``GONE0001``'s.
+    The base fixture, plus seven attachments on ``AAAA1111`` (item 1) and two embedded
+    images under a note: a stored PDF, a second storage entry holding the same bytes, a
+    stored URL snapshot, an absolute linked file, a linked file relative to the base
+    attachment path, a URL-only attachment, a stored file that is gone, and the note's two
+    images. The profile next to the data directory holds ``prefs.js`` naming the base
+    attachment path for the relative link, which is the legacy layout of a real Zotero
+    profile; an external ``papers/`` directory holds both linked files, and the
+    ``storage/`` tree's only missing folder is ``GONE0001``'s.
 
     Parameters
     ----------
@@ -408,7 +409,7 @@ def build_attachment_data_directory(root: Path) -> Path:
     storage_attachment(data_directory, "SNAP0001", "snapshot.css").write_bytes(b"body{}")
     storage_attachment(data_directory, "IMG00001", "image.png").write_bytes(IMAGE_BYTES)
     storage_attachment(data_directory, "IMG00002", "image.png").write_bytes(IMAGE_BYTES)
-    (Path(data_directory) / "prefs.js").write_text(
+    (Path(data_directory).parent / "prefs.js").write_text(
         "// Mozilla User Preferences\n"
         'user_pref("extensions.zotero.baseAttachmentPath", '
         f'"{base.as_posix()}");\n',
@@ -467,6 +468,29 @@ def add_attachment(
             "UPDATE itemAttachments SET linkMode = ?, path = ? WHERE itemID = ?",
             (link_mode, path, item_id),
         )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def set_item_key(data_directory: Path, item_id: int, key: str) -> None:
+    """Give an attachment item another key, which is also its storage folder's name.
+
+    Zotero only ever writes eight upper-case letters or digits, so this is how a test
+    produces the crafted key a reader has to refuse.
+
+    Parameters
+    ----------
+    data_directory : pathlib.Path
+        The directory :func:`build_data_directory` created.
+    item_id : int
+        The item whose key changes.
+    key : str
+        The new key, whatever its shape.
+    """
+    connection = sqlite3.connect(database(data_directory))
+    try:
+        connection.execute("UPDATE items SET key = ? WHERE itemID = ?", (key, item_id))
         connection.commit()
     finally:
         connection.close()

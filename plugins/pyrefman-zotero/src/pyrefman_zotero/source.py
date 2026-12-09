@@ -115,8 +115,10 @@ SELECT it.itemID AS itemID, t.name AS name
 """
 
 #: Every attachment that hangs off a parent, with the attachment's own key, the parent's
-#: type and both trash states. A stand-alone attachment has no parent and is #86's; the
-#: joins to ``items`` are what make this a child-only read without a second query.
+#: type and the trash state of the parent and of the note-then-item chain. A stand-alone
+#: attachment has no parent and is #86's; the joins to ``items`` are what make this a
+#: child-only read without a second query. A feed library is left out here, so a feed
+#: note's image is never reported as an attachment of an imported record.
 _ATTACHMENTS = """
 SELECT a.itemID AS itemID,
        a.parentItemID AS parentItemID,
@@ -125,11 +127,19 @@ SELECT a.itemID AS itemID,
        i.key AS itemKey,
        pt.typeName AS parentTypeName,
        EXISTS (SELECT 1 FROM deletedItems WHERE itemID = a.itemID) AS trashed,
-       EXISTS (SELECT 1 FROM deletedItems WHERE itemID = a.parentItemID) AS parentTrashed
+       EXISTS (SELECT 1 FROM deletedItems WHERE itemID = a.parentItemID) AS parentTrashed,
+       EXISTS (
+           SELECT 1 FROM deletedItems
+            WHERE itemID = COALESCE(
+                      (SELECT parentItemID FROM itemNotes WHERE itemID = a.parentItemID),
+                      a.parentItemID)
+       ) AS grandparentTrashed
   FROM itemAttachments a
   JOIN items i ON i.itemID = a.itemID
   JOIN items p ON p.itemID = a.parentItemID
   JOIN itemTypesCombined pt ON pt.itemTypeID = p.itemTypeID
+  JOIN libraries l ON l.libraryID = p.libraryID
+ WHERE l.type <> 'feed'
  ORDER BY a.parentItemID, a.itemID
 """
 
@@ -147,8 +157,14 @@ _EMBEDDED_IMAGE = 4
 _STORAGE_PREFIX = "storage:"
 _ATTACHMENTS_PREFIX = "attachments:"
 
+#: Zotero keys an attachment item by eight upper-case letters or digits
+#: (``attachments.js:2843``), which is also what its storage folder is named. A key
+#: outside that shape is refused before it is joined into a path.
+_STORAGE_KEY = re.compile(r"^[A-Z0-9]{8}$")
+
 #: The pref a relative linked path resolves against (``defaults/preferences/zotero.js:10``).
-#: It lives in ``prefs.js``, not the database, which is why it is optional here.
+#: It lives in Zotero's profile ``prefs.js``, not the database, which is why it is optional
+#: here and why a caller may name the file explicitly.
 _BASE_ATTACHMENT_PREF = "extensions.zotero.baseAttachmentPath"
 
 #: One ``pref("name", "value");`` line of a Firefox ``prefs.js``. The value is a JS
@@ -186,12 +202,39 @@ class ZoteroSource:
     A read never writes to the data directory: the only file it may create is SQLite's own
     ``-shm`` companion of a WAL database. Each table the mapping needs is read once for the
     whole library and grouped in memory, so an item never costs a query of its own.
+
+    A relative linked attachment (``attachments:<rel>``) resolves against Zotero's
+    ``extensions.zotero.baseAttachmentPath`` pref, and that pref lives in the profile's
+    ``prefs.js``, not in the data directory: modern Zotero keeps the two apart, so a caller
+    whose library uses a Linked Attachment Base Directory should pass ``prefs_file``. When
+    it does not, this Source checks the data directory for ``prefs.js`` and then its parent,
+    which covers the legacy ``-datadir <profile>`` layout where the database sits in
+    ``<profile>/zotero/``.
     """
 
     name = "zotero"
 
-    def __init__(self, data_directory: str | Path | None = None) -> None:
+    def __init__(
+        self,
+        data_directory: str | Path | None = None,
+        *,
+        prefs_file: str | Path | None = None,
+    ) -> None:
+        """Point the Source at a Zotero data directory.
+
+        Parameters
+        ----------
+        data_directory : str or pathlib.Path, optional
+            The directory holding ``zotero.sqlite`` and ``storage/``. Defaults to
+            ``~/Zotero``, resolved when the library is read.
+        prefs_file : str or pathlib.Path, optional
+            Zotero's ``prefs.js``, or the profile directory that holds it. Modern Zotero
+            keeps the profile outside the data directory, so this is how a Linked
+            Attachment Base Directory is found; when it is omitted, ``<data>/prefs.js``
+            and ``<data>/../prefs.js`` are tried, in that order.
+        """
         self._data_directory = Path(data_directory) if data_directory is not None else None
+        self._prefs_file = Path(prefs_file) if prefs_file is not None else None
 
     def __repr__(self) -> str:
         return f"ZoteroSource({self._data_directory or 'default data directory'!r})"
@@ -274,7 +317,7 @@ class ZoteroSource:
         unmapped: set[tuple[int, str, str]] = set()
         reported_images: set[str] = set()
         attached_items: set[int] = set()
-        base = _base_attachment_path(self.data_directory)
+        base = _base_attachment_path(self.data_directory, self._prefs_file)
         for row in items:
             item_id = int(row["itemID"])
             key, category, reason, record = self._record(row, values, creators, tags, unmapped)
@@ -292,17 +335,18 @@ class ZoteroSource:
                 continue
             warnings.append(f"{key}: {reason}; skipped")
             skipped[category] = skipped.get(category, 0) + 1
-        # A note is not a record in this slice, but its embedded images are still
-        # attachments that were skipped, and #86 owns everything else under a note.
+        # A note is not a record in this slice, and #86 owns its children, but an
+        # attachment under a note still has a normal line for a mode that names no file
+        # (a URL, a linked file) and is reported once when it is an embedded image.
         for parent_id, rows in attachments.items():
-            if parent_id in attached_items:
+            if parent_id in attached_items or not rows:
                 continue
-            for row in rows:
-                if str(row["parentTypeName"]) != "note":
-                    continue
-                line = _embedded_image_warning(row, reported_images)
-                if line is not None:
-                    warnings.append(line)
+            if str(rows[0]["parentTypeName"]) != "note":
+                continue
+            _, note_warnings = _attachment_files(
+                rows, self.data_directory, base, values, reported_images, collect_files=False
+            )
+            warnings.extend(note_warnings)
         warnings.extend(
             f"library {library_id}: {kind} {name!r} {phrase}"
             for library_id, kind, name, phrase in sorted(
@@ -576,13 +620,16 @@ def _attachment_files(
     base_attachment_path: Path | None,
     values: dict[int, dict[str, str]],
     reported_images: set[str],
+    *,
+    collect_files: bool = True,
 ) -> tuple[list[SourceFile], list[str]]:
     """Turn one parent's attachment rows into Source files and report lines.
 
     Each row is dispatched on Zotero's ``linkMode``: a stored file becomes a managed
     :class:`~pyrefman.core.importing.SourceFile`, a linked file an unmanaged one, and
     every mode that yields no file yields one report line instead. A trashed attachment,
-    or one whose parent is trashed, is silently absent: #83 already owns that rule.
+    one whose parent is trashed, and one whose note-then-item chain is trashed are
+    silently absent: #83 already owns that rule.
 
     Parameters
     ----------
@@ -591,43 +638,50 @@ def _attachment_files(
     data_directory : pathlib.Path
         The Zotero data directory, which holds ``storage/``.
     base_attachment_path : pathlib.Path or None
-        The ``baseAttachmentPath`` pref, or ``None`` when the data directory has none.
+        The ``baseAttachmentPath`` pref, or ``None`` when none can be found.
     values : dict
         Item id to Zotero field name to value, so a URL-only attachment can name its URL.
     reported_images : set of str
         Attachment keys whose embedded image was already reported. Zotero repeats the
         file name ``image.png`` across notes, so the key rather than the name deduplicates.
+    collect_files : bool, optional
+        Whether the files are returned. ``False`` reports a note's children without
+        handing their bytes on, because #86 owns those files. Default ``True``.
 
     Returns
     -------
     files : list of SourceFile
-        The files the record owns, in attachment order.
+        The files the record owns, in attachment order. Empty when ``collect_files`` is
+        ``False``.
     warnings : list of str
         One line per attachment that contributed no file.
     """
     files: list[SourceFile] = []
     warnings: list[str] = []
     for row in rows:
-        if row["trashed"] or row["parentTrashed"]:
+        if row["trashed"] or row["parentTrashed"] or row["grandparentTrashed"]:
             continue
         mode = row["linkMode"]
         if mode == _IMPORTED_FILE or mode == _IMPORTED_URL:
             source_file, line = _stored_file(row, data_directory)
             if source_file is not None:
-                files.append(source_file)
+                if collect_files:
+                    files.append(source_file)
                 if mode == _IMPORTED_URL:
                     assert source_file.path is not None
-                    warnings.append(
-                        f"attachment {row['itemKey']}: snapshot: only "
-                        f"{source_file.path.name} copied; the snapshot's other assets "
-                        f"were not copied"
-                    )
+                    if _has_snapshot_assets(source_file.path):
+                        warnings.append(
+                            f"attachment {row['itemKey']}: snapshot: only "
+                            f"{source_file.path.name} copied; the snapshot's other assets "
+                            f"were not copied"
+                        )
             elif line is not None:
                 warnings.append(line)
         elif mode == _LINKED_FILE:
             source_file, line = _linked_file(row, base_attachment_path)
             if source_file is not None:
-                files.append(source_file)
+                if collect_files:
+                    files.append(source_file)
             elif line is not None:
                 warnings.append(line)
         elif mode == _LINKED_URL:
@@ -660,6 +714,8 @@ def _stored_file(row: sqlite3.Row, data_directory: Path) -> tuple[SourceFile | N
         Zotero's own ``.zotero*`` files, which are not attachments at all.
     """
     key = str(row["itemKey"])
+    if not _STORAGE_KEY.match(key):
+        return None, f"attachment {key}: invalid key"
     stored = _optional(row["path"])
     if not stored:
         return None, f"attachment {key}: no stored path"
@@ -676,6 +732,33 @@ def _stored_file(row: sqlite3.Row, data_directory: Path) -> tuple[SourceFile | N
     if not location.is_file():
         return None, f"attachment {key}: file missing ({leaf})"
     return SourceFile(path=location), None
+
+
+def _has_snapshot_assets(entry: Path) -> bool:
+    """Whether a stored URL snapshot holds anything besides its entry file.
+
+    Zotero copies a snapshot as a whole directory, while ``attach()`` copies one file.
+    The warning is only honest when there really is a second asset, so a snapshot that
+    holds nothing but the entry file is silent.
+
+    Parameters
+    ----------
+    entry : pathlib.Path
+        The snapshot's entry file, ``<data>/storage/<key>/<leaf>``.
+
+    Returns
+    -------
+    bool
+        ``True`` when the entry's folder holds another file that is not Zotero's own.
+    """
+    try:
+        siblings = list(entry.parent.iterdir())
+    except OSError:
+        return False
+    return any(
+        sibling.name != entry.name and not sibling.name.startswith(".zotero")
+        for sibling in siblings
+    )
 
 
 def _linked_file(
@@ -765,9 +848,10 @@ def _embedded_image_warning(row: sqlite3.Row, reported: set[str]) -> str | None:
     -------
     str or None
         The line for the first occurrence of this key, otherwise ``None``; also ``None``
-        for a trashed attachment or one under a trashed parent.
+        for a trashed attachment, one under a trashed parent, or one whose note sits under
+        a trashed item.
     """
-    if row["trashed"] or row["parentTrashed"]:
+    if row["trashed"] or row["parentTrashed"] or row["grandparentTrashed"]:
         return None
     key = str(row["itemKey"])
     if key in reported:
@@ -776,28 +860,43 @@ def _embedded_image_warning(row: sqlite3.Row, reported: set[str]) -> str | None:
     return f"attachment {key}: embedded image skipped"
 
 
-def _base_attachment_path(data_directory: Path) -> Path | None:
+def _base_attachment_path(data_directory: Path, prefs_file: Path | None = None) -> Path | None:
     """The ``baseAttachmentPath`` pref a relative linked attachment resolves against.
 
-    The pref lives in the data directory's ``prefs.js`` and is optional: a database alone
-    cannot resolve a relative path, so a missing or unreadable file is simply ``None``.
+    The pref lives in Zotero's profile ``prefs.js``, not in the data directory: modern
+    Zotero keeps the profile apart, so a caller names the file (or its profile directory)
+    explicitly. Without one, the data directory's own ``prefs.js`` and then its parent's
+    are tried, because the legacy ``-datadir <profile>`` layout keeps the database in
+    ``<profile>/zotero/`` and the prefs one level up. A database alone cannot resolve a
+    relative path, so every miss is simply ``None``.
 
     Parameters
     ----------
     data_directory : pathlib.Path
-        The Zotero data directory.
+        The Zotero data directory holding ``storage/``.
+    prefs_file : pathlib.Path or None, optional
+        A ``prefs.js`` or the profile directory that holds one, given by the caller.
 
     Returns
     -------
     pathlib.Path or None
         The configured base path, or ``None`` when no non-empty pref names one.
     """
-    try:
-        text = (Path(data_directory) / "prefs.js").read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return None
-    value = _pref_value(text, _BASE_ATTACHMENT_PREF)
-    return Path(value) if value else None
+    if prefs_file is not None:
+        candidates = [prefs_file / "prefs.js" if prefs_file.is_dir() else prefs_file]
+    else:
+        candidates = [Path(data_directory) / "prefs.js", Path(data_directory).parent / "prefs.js"]
+    for candidate in candidates:
+        if not candidate.is_file():
+            continue
+        try:
+            text = candidate.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        value = _pref_value(text, _BASE_ATTACHMENT_PREF)
+        if value:
+            return Path(value)
+    return None
 
 
 def _pref_value(text: str, name: str) -> str | None:
