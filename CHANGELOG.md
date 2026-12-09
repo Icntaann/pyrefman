@@ -675,17 +675,19 @@ separately, so one entry per package.
   written as an empty file, and a trashed note and a note under a trashed item are not
   converted.
 - A stand-alone attachment or note — one Zotero held without a parent item — becomes a File
-  record instead of being dropped (ADR-0018). The record has the CSL type `document`, is
-  titled with the file name and carries the file as a managed attachment: the leaf of
-  `storage:<leaf>` for a stored file, the last component of the path for a linked one, its
-  own title or its URL for a URL-only attachment, which gets no file and a report line, and
-  `<item key>-note.md` for a note. The attachment's `title` field is a description, never
-  the name. The record has no author and no year, so the ordinary key function gives it
-  `anon` and `ensure_unique` makes the next one `anona`; two stand-alone files with the same
-  name share a title and the second folds into the first as a second attachment rather than
-  being lost. `find`, `rename`, `organize` and an export treat it like any other record, a
-  stand-alone item in the trash is skipped and named, and `ImportReport.file_records`
-  counts the ones an import created apart from the items it imported.
+  record instead of being dropped (ADR-0018). A File record carries a file, so only an item
+  that yields one becomes a record: the CSL type `document`, titled with the file name and
+  carrying the file as a managed attachment, which is the leaf of `storage:<leaf>` for a
+  stored file, the last component of the path for a linked one, and `<item key>-note.md` for
+  a note. An item that yields no file is named in the report and leaves no file-less record:
+  a URL-only attachment names its URL with no record, an embedded image is skipped and
+  reported once, and a note with no text is one line. The attachment's `title` field is a description, never the name. The record has no
+  author and no year, so the ordinary key function gives it `anon` and `ensure_unique`
+  makes the next one `anona`; two stand-alone files with the same name share a title and the
+  second folds into the first as a second attachment rather than being lost. `find`,
+  `rename`, `organize` and an export treat it like any other record, a stand-alone item in
+  the trash is skipped and named, and `ImportReport.file_records` counts the ones an import
+  created apart from the items it imported.
 - Zotero's collections become the record's own `collections` field (ADR-0017), one full
   slash-separated path per membership such as `Konferenzen/2024`. One recursive query
   resolves every path for the whole library, anchored at top-level collections so a corrupt

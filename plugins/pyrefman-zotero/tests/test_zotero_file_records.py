@@ -133,7 +133,7 @@ def test_a_file_record_survives_export_and_re_import_as_csl_yaml(tmp_path: Path)
     assert reference.type == "document"
     assert reference.citation_key == "anon"
     assert reference.id in report.added
-    assert len(report.added) == 5, "every record of the library came back"
+    assert len(report.added) == 4, "every record of the library came back"
 
 
 def test_a_trashed_standalone_item_gives_no_record_and_one_skip_line(
@@ -162,23 +162,24 @@ def test_the_report_counts_file_records_apart_from_the_items_imported(
 
     datasheet = reference_titled(manager, "A Datasheet")
     assert datasheet.type == "document", "an ordinary Zotero document item"
-    assert len(report.added) == 5
-    assert len(report.file_records) == 4
+    assert len(report.added) == 4, "the URL-only attachment became no record"
+    assert len(report.file_records) == 3
     assert set(report.file_records) <= set(report.added)
     assert datasheet.id not in report.file_records
 
 
-def test_a_url_only_standalone_attachment_becomes_a_record_without_a_file(
+def test_a_url_only_standalone_attachment_creates_no_record_and_is_named_in_the_report(
     tmp_path: Path,
 ) -> None:
+    """ADR-0018: a File record carries its file, and #85 gives a URL-only one no file."""
     data_directory = support.build_standalone_data_directory(tmp_path / "data")
     manager = support.manager_at(tmp_path / "library", ZoteroSource(data_directory))
 
     report = manager.import_source("zotero")
 
-    reference = reference_titled(manager, "A Web Page")
-    assert reference.type == "document"
-    assert reference.attachments == []
+    titles = [record.title for record in manager.find("")]
+    assert "A Web Page" not in titles
+    assert "https://example.org/page" not in titles
     assert "attachment URLONLY1: URL only (https://example.org/page)" in report.warnings
 
 
@@ -203,7 +204,7 @@ def test_two_standalone_files_sharing_a_title_merge_by_title(tmp_path: Path) -> 
         [support.STORED_SHA256, support.SECOND_SHA256]
     )
     assert report.file_records[0] == reference.id, "the folded file created no second record"
-    assert len(report.file_records) == 3, "the note and the URL-only record are File records too"
+    assert len(report.file_records) == 2, "the note's record is the only other File record"
     assert report.merged == [reference.id]
 
 
@@ -218,7 +219,7 @@ def test_a_standalone_note_with_no_text_is_reported_not_written(tmp_path: Path) 
 
     assert [record for record in manager.find("") if record.title.startswith("EMPTY001")] == []
     assert "note EMPTY001: no text; skipped" in report.warnings
-    assert len(report.file_records) == 4
+    assert len(report.file_records) == 3
 
 
 def test_a_linked_standalone_file_stays_where_it_lies_and_is_titled_by_its_name(
@@ -310,12 +311,11 @@ def test_a_standalone_embedded_image_is_reported_and_every_other_item_imports(
     ]
     assert sorted(record.title for record in manager.find("")) == [
         "A Datasheet",
-        "A Web Page",
         "KKKK1111-note.md",
         "notes.pdf",
         "paper.pdf",
     ]
-    assert len(report.file_records) == 4
+    assert len(report.file_records) == 3
 
 
 def test_a_stored_attachments_item_data_title_is_not_its_file_name(tmp_path: Path) -> None:

@@ -719,8 +719,8 @@ class ZoteroSource:
         note_row : sqlite3.Row or None
             The item's :data:`_STANDALONE_NOTES` row, or ``None``.
         values : dict
-            Item id to Zotero field name to value, for the title a URL-only attachment
-            falls back to.
+            Item id to Zotero field name to value, for the URL a URL-only attachment is
+            named by in the report.
         base_attachment_path : pathlib.Path or None
             The base attachment path a relative linked file resolves against.
         reported_images : set of str
@@ -733,12 +733,13 @@ class ZoteroSource:
         Returns
         -------
         record : SourceRecord or None
-            The File record, or ``None`` when the item is an embedded image, carries an
-            unknown link mode, names no title, or is a note with no text. A URL-only
-            attachment is a record with no file.
+            The File record, or ``None`` when the item yields no file it could carry: an
+            embedded image, an unknown link mode, a URL-only attachment, and a note with
+            no text. ADR-0018 makes the file the record's Attachment, so an item that
+            names no file of its own is reported and left out rather than invented as a
+            file-less record.
         files : list of SourceFile
-            The one file the record carries, or an empty list when the item names none,
-            as a URL-only attachment and a note with no text do.
+            The one file the record carries, or an empty list when no record was made.
         warnings : list of str
             One line per file the item names but could not hand over, one line for a mode
             that names no file (a URL-only attachment, an embedded image), and a note's
@@ -795,6 +796,7 @@ class ZoteroSource:
                 warnings.append(line)
         elif mode == _LINKED_URL:
             warnings.append(_url_only_warning(attachment_row, values))
+            return None, [], warnings, None, None
         elif mode == _EMBEDDED_IMAGE:
             line = _embedded_image_warning(attachment_row, reported_images)
             if line is not None:
@@ -805,9 +807,6 @@ class ZoteroSource:
             return None, [], warnings, None, None
 
         title = _file_name(mode, stored)
-        if not title and mode == _LINKED_URL:
-            item_values = values.get(int(attachment_row["itemID"]), {})
-            title = (item_values.get("title") or item_values.get("url") or "").strip()
         if not title:
             return None, [], warnings, "untitled", "no title"
         return (
