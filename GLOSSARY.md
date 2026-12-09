@@ -146,7 +146,8 @@ it brings records and their files rather than one document.
 
 A named place a Reference is filed in, such as `Konferenzen/2024`. A Reference may belong to
 several Collections; a Collection is independent of the Layout and of the directory tree, so
-filing never moves a record.
+filing never moves a record. The Reference carries them in its `collections` field, a list of
+slash-separated paths; membership of a parent Collection is not inherited.
 
 ## File record
 

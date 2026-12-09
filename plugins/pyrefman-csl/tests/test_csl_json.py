@@ -182,6 +182,22 @@ def test_the_schema_keys_are_not_fields(tmp_path: Path) -> None:
         assert name not in reference.fields
 
 
+def test_a_collection_never_reaches_the_export(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+    manager.add(
+        {"title": "On Widgets"},
+        type="article-journal",
+        key="smith2020",
+        collections=["Konferenzen/2024"],
+    )
+
+    written = manager.export_to(tmp_path / "out.json", fmt="csl-json")
+
+    text = written.read_text(encoding="utf-8")
+    assert "collections" not in text
+    assert "Konferenzen" not in text
+
+
 def test_an_unknown_export_format_names_what_is_missing(tmp_path: Path) -> None:
     manager = manager_at(tmp_path / "library")
 

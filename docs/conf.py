@@ -64,6 +64,9 @@ html_theme_options = {
 # each. One map entry per port page, nothing else to change. An identifier kind is not a
 # port but a value, so its implementations hang off the ``IdentifierKind`` page.
 IMPLEMENTATIONS = {
+    "pyrefman.ports.Source": [
+        "pyrefman_zotero.ZoteroSource",
+    ],
     "pyrefman.ports.Resolver": [
         "pyrefman_arxiv.ArxivResolver",
         "pyrefman_crossref.CrossrefResolver",
@@ -98,7 +101,7 @@ IMPLEMENTATIONS = {
         "pyrefman_tagged.OvidImporter",
         "pyrefman_tagged.ReferImporter",
         "pyrefman_tagged.RefworksImporter",
-        "pyrefman_zotero_rdf.ZoteroRdfImporter",
+        "pyrefman_zotero.ZoteroRdfImporter",
     ],
     "pyrefman.ports.Exporter": [
         "pyrefman_bibframe.BibframeExporter",
@@ -112,7 +115,7 @@ IMPLEMENTATIONS = {
         "pyrefman_mods.ModsExporter",
         "pyrefman_ris.RisExporter",
         "pyrefman_tei.TeiExporter",
-        "pyrefman_zotero_rdf.ZoteroRdfExporter",
+        "pyrefman_zotero.ZoteroRdfExporter",
     ],
 }
 

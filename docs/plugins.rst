@@ -22,6 +22,9 @@ resolver claims.
    * - ``pyrefman.importers``
      - :class:`Importer <pyrefman.ports.Importer>`
      - reads a file format
+   * - ``pyrefman.sources``
+     - :class:`Source <pyrefman.ports.Source>`
+     - reads a whole library: records, their files and their filing
    * - ``pyrefman.exporters``
      - :class:`Exporter <pyrefman.ports.Exporter>`
      - writes a file format
@@ -115,10 +118,11 @@ resolver claims.
    * - ``pyrefman-tei``
      - writes TEI P5 documents for scholarly editions
      - :class:`pyrefman_tei.TeiExporter`
-   * - ``pyrefman-zotero-rdf``
-     - reads and writes Zotero RDF/XML exports, leaving attachment files alone
-     - :class:`pyrefman_zotero_rdf.ZoteroRdfImporter`,
-       :class:`pyrefman_zotero_rdf.ZoteroRdfExporter`
+   * - ``pyrefman-zotero``
+     - reads a live Zotero library and its attachments as a Source, and reads and writes
+       Zotero RDF/XML exports
+     - :class:`pyrefman_zotero.ZoteroSource`, :class:`pyrefman_zotero.ZoteroRdfImporter`,
+       :class:`pyrefman_zotero.ZoteroRdfExporter`
 
 The notes each package ships with
 ---------------------------------
@@ -149,4 +153,4 @@ The notes each package ships with
    plugin-mods
    plugin-tagged
    plugin-tei
-   plugin-zotero-rdf
+   plugin-zotero

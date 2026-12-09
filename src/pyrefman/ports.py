@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
-from .core.importing import ImportedEntry
+from .core.importing import ImportedEntry, SourceRecord
 from .core.model import Reference
 from .core.reconcile import ReconcileReport
 
@@ -73,6 +73,56 @@ class Importer(Protocol):
         warnings : list of str
             Human-readable reasons for what was skipped or guessed. Empty when
             everything was understood.
+        """
+
+        ...
+
+
+@runtime_checkable
+class Source(Protocol):
+    """A library outside pyrefman, read whole rather than one file at a time.
+
+    A Source is not an :class:`Importer`: one read yields many records, each with the
+    files that belong to it, and the library may hold items that have no bibliography.
+    The core takes what a Source yields through the ordinary accept path, so duplicate
+    detection, merge, keys and the import report behave as for any other import.
+
+    A Source reads the other library and never writes to it. It reports what it could
+    not read instead of raising for one item, because one unreadable item must not cost
+    the whole library. Raising is reserved for a library that cannot be read at all; an
+    import then leaves nothing half-written behind.
+
+    Attributes
+    ----------
+    name : str
+        The name ``import_source`` asks for.
+
+    Notes
+    -----
+    A Source says where bytes are, not where they should end up. The library copies a
+    managed file into itself and records an unmanaged one where it lies, using the same
+    rules as :meth:`ReferenceManager.attach <pyrefman.ReferenceManager.attach>`: the
+    digest decides whether the same bytes are attached twice, the layout names the
+    destination, and a collision is broken rather than overwritten.
+
+    Collections travel beside the payload, in ``SourceRecord.collections``, never inside
+    ``FieldPayload.custom``: a Collection is model-owned, so a Source may file a record
+    while a file or a resolver payload still cannot.
+    """
+
+    name: str
+
+    def read(self) -> tuple[list[SourceRecord], list[str]]:
+        """Read the whole library.
+
+        Returns
+        -------
+        records : list of SourceRecord
+            One per record found, in the order the library lists them. An empty list
+            means the library held nothing importable.
+        warnings : list of str
+            Human-readable reasons for what was skipped or cannot be represented. An
+            empty list means everything was understood.
         """
 
         ...

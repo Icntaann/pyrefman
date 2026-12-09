@@ -25,6 +25,7 @@ The protocols a plugin implements. A plugin depends on these, never on an adapte
    :nosignatures:
 
    pyrefman.ports.Importer
+   pyrefman.ports.Source
    pyrefman.ports.Exporter
    pyrefman.ports.Resolver
    pyrefman.ports.Layout
@@ -99,7 +100,9 @@ Reports
 -------
 
 What every call returns instead of raising: the shape of an import, a merge, a reconcile, a
-conformance check, an organize run.
+conformance check, an organize run. An import from a Source counts the File records it
+created apart from the items it imported: ``added`` holds every record created, and
+``file_records`` names the stand-alone attachments and notes among them.
 
 .. autosummary::
    :toctree: generated
@@ -107,6 +110,8 @@ conformance check, an organize run.
 
    pyrefman.core.importing.ImportReport
    pyrefman.core.importing.ImportedEntry
+   pyrefman.core.importing.SourceRecord
+   pyrefman.core.importing.SourceFile
    pyrefman.core.merge.MergeReport
    pyrefman.core.reconcile.ReconcileReport
    pyrefman.core.reconcile.Finding
@@ -144,13 +149,15 @@ Bundled plugins
 ---------------
 
 The plugins that ship from this repository, each as its own distribution. A resolver
-answers a scheme; an importer answers a file extension; an exporter answers a format name.
+answers a scheme; an importer answers a file extension; a Source answers a library name; an
+exporter answers a format name.
 Installing one is all it takes for :class:`ReferenceManager <pyrefman.ReferenceManager>` to
 use it — see :doc:`plugins` for installation and for what each package writes about itself.
 
 Each plugin is documented on the page of the port it implements —
 :doc:`generated/pyrefman.ports.Resolver` carries the resolvers,
 :doc:`generated/pyrefman.ports.Importer` the importers,
+:doc:`generated/pyrefman.ports.Source` the sources,
 :doc:`generated/pyrefman.ports.Exporter` the exporter and
 :doc:`generated/pyrefman.core.resolution.IdentifierKind` the identifier kinds — so the
 contract and its implementations are read together.
@@ -283,9 +290,12 @@ contract and its implementations are read together.
    * - :class:`pyrefman_tei.TeiExporter`
      - ``pyrefman-tei``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``tei`` (writes TEI P5)
-   * - :class:`pyrefman_zotero_rdf.ZoteroRdfImporter`
-     - ``pyrefman-zotero-rdf``
+   * - :class:`pyrefman_zotero.ZoteroSource`
+     - ``pyrefman-zotero``
+     - :class:`Source <pyrefman.ports.Source>`, name ``zotero``, reads ``zotero.sqlite``
+   * - :class:`pyrefman_zotero.ZoteroRdfImporter`
+     - ``pyrefman-zotero``
      - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.rdf`` and ``.xml``
-   * - :class:`pyrefman_zotero_rdf.ZoteroRdfExporter`
-     - ``pyrefman-zotero-rdf``
+   * - :class:`pyrefman_zotero.ZoteroRdfExporter`
+     - ``pyrefman-zotero``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``zotero-rdf``

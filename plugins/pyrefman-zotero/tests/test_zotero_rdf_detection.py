@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from pyrefman_zotero_rdf import ZoteroRdfImporter
+from pyrefman_zotero import ZoteroRdfImporter
 from zotero_rdf_support import write
 
 from pyrefman import ReferenceManager

@@ -173,3 +173,19 @@ def test_a_journal_container_survives_export_then_import(tmp_path: Path) -> None
     assert imported.type == "article-journal"
     assert imported.fields["container-title"] == "Journal of Widgets"
     assert imported.fields["issued"] == {"date-parts": [[2020]]}
+
+
+def test_a_collection_never_reaches_the_export(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path / "library")
+    manager.add(
+        {"title": "On Widgets"},
+        type="article-journal",
+        key="smith2020",
+        collections=["Konferenzen/2024"],
+    )
+
+    written = manager.export_to(tmp_path / "out.bib")
+
+    text = written.read_text(encoding="utf-8")
+    assert "collections" not in text
+    assert "Konferenzen" not in text

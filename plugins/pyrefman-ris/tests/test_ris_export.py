@@ -189,3 +189,19 @@ def test_a_full_date_round_trips_its_month_and_day(tmp_path: Path) -> None:
 
     assert "PY  - 2020/05/01/" in written.read_text(encoding="utf-8")
     assert inbox.find("Dated")[0].fields["issued"] == {"date-parts": [[2020, 5, 1]]}
+
+
+def test_a_collection_never_reaches_the_export(tmp_path: Path) -> None:
+    manager = manager_at(tmp_path / "library")
+    manager.add(
+        {"title": "On Widgets"},
+        type="article-journal",
+        key="smith2020",
+        collections=["Konferenzen/2024"],
+    )
+
+    written = manager.export_to(tmp_path / "out.ris", fmt="ris")
+
+    text = written.read_text(encoding="utf-8")
+    assert "collections" not in text
+    assert "Konferenzen" not in text

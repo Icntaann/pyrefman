@@ -3,13 +3,15 @@
 A plugin is more than its source tree: it needs an entry point, a README, a documentation
 symlink and rows in the two documentation indexes, a changelog section and its own tests.
 Those were hand-maintained checklists until a review found one had drifted; this turns the
-checklist into a test over ``plugins/*``.
+checklist into a test over ``plugins/*``. A distribution folded into another one leaves the
+checklist too: its retired name may survive only in the changelog that records it.
 """
 
 from __future__ import annotations
 
 import ast
 import importlib.metadata
+import subprocess
 import tomllib
 from pathlib import Path
 
@@ -88,6 +90,7 @@ def test_a_plugin_ships_its_code_tests_and_documentation(
 _PORT_OF_GROUP = {
     "pyrefman.identifiers": "pyrefman.core.resolution.IdentifierKind",
     "pyrefman.importers": "pyrefman.ports.Importer",
+    "pyrefman.sources": "pyrefman.ports.Source",
     "pyrefman.exporters": "pyrefman.ports.Exporter",
     "pyrefman.resolvers": "pyrefman.ports.Resolver",
     "pyrefman.layouts": "pyrefman.ports.Layout",
@@ -195,3 +198,67 @@ def test_each_plugin_is_installed_with_the_entry_points_it_declares() -> None:
                 assert installed_points.get((group, entry_name)) == target, (
                     f"{name} is installed without {group}:{entry_name}; run scripts/dev-setup.sh"
                 )
+
+
+#: The Zotero RDF importer and exporter moved into ``pyrefman-zotero`` before either
+#: distribution shipped, so both spellings of the retired name — the distribution and the
+#: module — must be gone from the tree.
+_RETIRED = ("pyrefman-zotero-rdf", "pyrefman_zotero_rdf")
+
+#: A tracked file the retired name may survive in: the changelog has to record the name the
+#: distribution was retired under, and this file spells the names out to search for them.
+_QUIET_NAMES = frozenset({"CHANGELOG.md", Path(__file__).name})
+
+#: The suffixes of the files that could name a distribution: source, packaging, docs and CI.
+_NAMING_SUFFIXES = frozenset({".py", ".toml", ".rst", ".md", ".yml", ".yaml", ".sh", ".cfg"})
+
+
+def tracked_files() -> list[Path]:
+    """Every path git tracks, read from ``git ls-files`` at the repository root.
+
+    Tracked paths and not the working tree: a scratch file under ``.tmp`` that names the
+    retired distribution is nobody's install, and a guard that failed on it would teach the
+    wrong lesson. What ships is what git carries.
+    """
+    listed = subprocess.run(
+        ["git", "ls-files", "-z"],
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+        text=True,
+    )
+    return sorted(ROOT / name for name in listed.stdout.split("\0") if name)
+
+
+def naming_files() -> list[Path]:
+    """Every tracked file whose text a user reads, installs or runs."""
+    return [
+        path
+        for path in tracked_files()
+        if path.suffix in _NAMING_SUFFIXES and path.name not in _QUIET_NAMES and path.is_file()
+    ]
+
+
+def test_the_naming_tree_is_not_empty() -> None:
+    assert naming_files(), "the test below would pass vacuously"
+
+
+def test_no_tracked_path_is_named_after_a_retired_distribution() -> None:
+    leftover = [
+        str(path.relative_to(ROOT))
+        for path in tracked_files()
+        if any(retired in part for part in path.relative_to(ROOT).parts for retired in _RETIRED)
+    ]
+
+    assert leftover == [], f"a retired distribution still owns: {', '.join(leftover)}"
+
+
+def test_a_retired_distribution_is_never_named_outside_the_changelog() -> None:
+    mentions = [
+        f"{path.relative_to(ROOT)}:{number}"
+        for path in naming_files()
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if any(retired in line for retired in _RETIRED)
+    ]
+
+    assert mentions == [], f"a retired distribution is still named in: {', '.join(mentions)}"

@@ -182,9 +182,10 @@ class CslJsonExporter:
     """Writes references as a CSL-JSON array, the shape the schema and every CSL tool expect.
 
     What goes out is the record as it is stored: CSL fields, ``id``, ``type``,
-    ``citation-key``, and the model's own ``custom.refman`` block. A round trip through a
-    CSL-JSON file therefore keeps the bibliographic data, and the importer says what it
-    cannot bring back.
+    ``citation-key``, and the model's own ``custom.refman`` block. Collections are the one
+    exception: a place in this library is not a fact about the work, CSL has no field for
+    it, and it never leaves. A round trip through a CSL-JSON file therefore keeps the
+    bibliographic data, and the importer says what it cannot bring back.
 
     Attributes
     ----------
@@ -213,6 +214,20 @@ class CslJsonExporter:
         pathlib.Path
             The file that was written, so a caller can chain or assert on it.
         """
-        document = [reference.to_csl() for reference in references]
+        document = [_item_of(reference) for reference in references]
         path.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return path
+
+
+def _item_of(reference: Reference) -> dict[str, Any]:
+    """One reference as a CSL item, without the places it is filed in.
+
+    ``to_csl`` is the record format and carries the whole model block; a foreign format
+    must not. Only ``collections`` is removed, because CSL has no field for a place in
+    this library and a reader would have no way to tell it from metadata.
+    """
+    item = reference.to_csl()
+    refman = item.get("custom", {}).get("refman")
+    if isinstance(refman, dict):
+        refman.pop("collections", None)
+    return item

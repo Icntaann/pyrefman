@@ -162,6 +162,7 @@ keys there. From the prototype, because it pins the decision more precisely than
      refman:
        aliases: [smith2020]
        attachments: [{path: files/smith2020a.pdf, sha256: …, added: …, source: manual}]
+       collections: [Konferenzen/2024, Leseliste]
        provenance: {title: {source: bibtex, at: …}, DOI: {source: doi, at: …}}
 
 **Identity and aliases.** The UUID is the identity. The citation key is an alias and may
@@ -183,8 +184,16 @@ only. A key containing a separator or ``..`` is rejected rather than written out
 
 **Merge rule.** Precedence per field, not per reference: ``manual`` (0) before ``doi``/``arxiv``
 (1) before ``bibtex`` (2) before ``pdf`` (3). On a tie the existing value wins. Identity stays
-with the older reference. Attachments are united by ``sha256``, aliases collected, every
-conflict lands in the report.
+with the older reference. Attachments are united by ``sha256``, aliases collected, collections
+united without duplicates and in order, every conflict lands in the report.
+
+**Collections.** ``Reference.collections`` is a list of slash-separated paths such as
+``["Konferenzen/2024", "Leseliste"]``, model-owned like aliases and attachments: a file or a
+resolver payload cannot set it, and no foreign export writes it. Membership is not inherited
+in storage — a record filed in ``Konferenzen/2024`` is not thereby in ``Konferenzen`` — but
+``find(collection="Konferenzen")`` returns the named collection and everything beneath it,
+without matching ``Konferenzen2``. Filing never moves a file and the Layout never sees it.
+``add(..., collections=[...])`` files a new record.
 
 **Duplicate detection.** Before creating, the incoming data is compared by identifier
 (``DOI``, then ISBN/arXiv) and afterwards by normalised title. A hit resolves to the existing
@@ -248,6 +257,20 @@ writable ``registry`` attribute; the manager hands it its own registry before ``
 scan sees exactly the installed kinds. Importers themselves read local files — the network
 belongs to Resolvers.
 
+**Sources.** A Source is a whole library read at once: it registers under
+``pyrefman.sources`` and is reached with ``import_source(name, collections="store")``. Each
+record it yields carries CSL fields, an optional key, a CSL type, the files that belong to
+it and the Collections it is filed in; a record that is a File record — a file the Source
+held without a bibliography — says so, so ``ImportReport.file_records`` can name the ones
+this import created apart from the items ``added`` holds. The files are placed by the same
+rules as ``attach()``, so a managed file is copied in and an unmanaged one is recorded where
+it lies with its digest. The records go through the ordinary accept path, so a second run adds
+nothing because identity and title decide. ``collections="ignore"`` drops every membership
+before the record is accepted; ``collections="store"`` keeps what the Source supplied. A
+Source that raises while reading leaves no record behind, because the whole library is read
+before anything is written. The Source contract is separate from ``Importer``: one file in
+and entries out cannot carry files or an item without a bibliography (ADR-0016).
+
 **Reconcile semantics.** ``missing`` (index knows a reference, file is gone), ``changed`` (file
 modified outside the tool), ``adopted`` (file with valid metadata unknown to the index),
 ``orphaned`` (file without readable metadata). Nothing is deleted; the call returns a report.
@@ -258,11 +281,11 @@ too — ``missing`` or ``changed``, reported on the next run. The cache is a mem
 truth: deleting it costs one round of ``adopted`` reports and nothing else, and a library
 copied without it reports its records once rather than losing them.
 
-**API contract.** Eleven methods on ``ReferenceManager``, all returning domain objects or
+**API contract.** Twelve methods on ``ReferenceManager``, all returning domain objects or
 reports, never raw data:
 
-``add(fields=None, *, type, key, source, identifier)`` · ``import_from(path, fmt=None)`` · ``export_to(path, fmt)`` ·
-``find(query)`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path)`` ·
+``add(fields=None, *, type, key, source, identifier, collections)`` · ``import_from(path, fmt=None)`` · ``import_source(source, collections="store")`` · ``export_to(path, fmt)`` ·
+``find(query="", *, collection=None)`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path)`` ·
 ``rename(current_key, new_key)`` · ``organize(dry_run=False)`` · ``reconcile()`` · ``check()``
 
 ``rename`` was added when the identity work showed that user stories 14–15 (rename without

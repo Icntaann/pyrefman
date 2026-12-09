@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import warnings
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from .adapters import DefaultLayout, DirectoryRepository
 from .core.citation import STYLES
@@ -336,6 +336,7 @@ class ReferenceManager:
         key: str | None = None,
         source: str = "manual",
         identifier: str | None = None,
+        collections: list[str] | None = None,
     ) -> Reference | None:
         """
         Create a reference, or fold it into the one that already describes the work.
@@ -352,6 +353,10 @@ class ReferenceManager:
             Where the values came from. Default ``"manual"``.
         identifier : str, optional
             A DOI, ISBN or arXiv id, resolved through the resolver stage.
+        collections : list of str, optional
+            Slash-separated paths of the places to file the reference in, such as
+            ``["Konferenzen/2024"]``. Filing never moves a file, and membership of a
+            parent collection is not implied. Defaults to none.
 
         Returns
         -------
@@ -364,23 +369,35 @@ class ReferenceManager:
         >>> manager.add({"title": "On Widgets"}, type="article-journal").citation_key
         'smith2020'
         """
-        return self._records.add(fields, type=type, key=key, source=source, identifier=identifier)
+        return self._records.add(
+            fields,
+            type=type,
+            key=key,
+            source=source,
+            identifier=identifier,
+            collections=collections,
+        )
 
-    def find(self, query: str) -> list[Reference]:
+    def find(self, query: str = "", *, collection: str | None = None) -> list[Reference]:
         """
         Search the library.
 
         Parameters
         ----------
-        query : str
-            Matched against keys, aliases, titles, authors, year and identifiers.
+        query : str, optional
+            Matched against keys, aliases, titles, authors, year and identifiers. The
+            empty default matches every record, so a collection search need name none.
+        collection : str, optional
+            A collection path. Only records filed in it or anywhere beneath it are
+            returned; ``Konferenzen`` finds ``Konferenzen/2024`` but not
+            ``Konferenzen2``. A record's own paths are never rewritten.
 
         Returns
         -------
         list of Reference
             Every reference that matches, most specific match first.
         """
-        return self._records.find(query)
+        return self._records.find(query, collection=collection)
 
     def rename(self, current_key: str, new_key: str) -> Reference:
         """
@@ -549,6 +566,46 @@ class ReferenceManager:
             ``warnings``; no importer is called for it.
         """
         return self._importing.import_from(path, fmt=fmt, enrich=enrich)
+
+    def import_source(
+        self, source: str, *, collections: Literal["store", "ignore"] = "store"
+    ) -> ImportReport:
+        """
+        Import every record a registered Source hands over.
+
+        A Source is a whole library — Zotero's, for instance — read once into this one.
+        Its records go through the ordinary accept path, so duplicate detection, merge,
+        keys and the report behave as for :meth:`import_from`, and its files go through
+        the attachment path, so the Layout decides where they live. A file the Source
+        manages is copied into the library; one it only links is recorded where it lies
+        and never moved.
+
+        Parameters
+        ----------
+        source : str
+            The name the Source registered under, such as ``"zotero"``. An unknown name
+            raises and lists the names the installation provides.
+        collections : {"store", "ignore"}, optional
+            ``"store"`` (the default) files each record in the Collections the Source
+            supplied. ``"ignore"`` drops every membership before the record is accepted,
+            for a one-off migration that does not want the old filing.
+
+        Returns
+        -------
+        ImportReport
+            ``added``, ``merged``, ``files`` and ``warnings``. What a Source could not
+            read is named in ``warnings``; ``skipped`` stays empty, because it counts a
+            file that carried nothing and a Source reads no file. A second run of the
+            same Source adds nothing: identity and title decide, and the records it
+            recognises are counted in ``merged``.
+
+        Raises
+        ------
+        ValueError
+            If no Source is registered under ``source``, or ``collections`` is neither
+            ``"store"`` nor ``"ignore"``.
+        """
+        return self._importing.import_source(source, collections=collections)
 
     def export_to(self, path: str | Path, fmt: str = "bibtex") -> Path:
         """

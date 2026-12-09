@@ -3,14 +3,14 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "pyrefman-zotero-rdf"
+name = "pyrefman-zotero"
 version = "0.1.0a1"
-description = "Zotero RDF importer and exporter plugin for pyrefman"
+description = "Zotero import and export plugins for pyrefman"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["pyrefman>=0.1.0a9"]
+dependencies = ["pyrefman>=0.1.0a10", "markdownify>=1.2,<2"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
@@ -21,14 +21,17 @@ classifiers = [
 [dependency-groups]
 dev = ["pytest>=8"]
 
+[project.entry-points."pyrefman.sources"]
+zotero = "pyrefman_zotero:ZoteroSource"
+
 [project.entry-points."pyrefman.importers"]
-zotero-rdf = "pyrefman_zotero_rdf:ZoteroRdfImporter"
+zotero-rdf = "pyrefman_zotero:ZoteroRdfImporter"
 
 [project.entry-points."pyrefman.exporters"]
-zotero-rdf = "pyrefman_zotero_rdf:ZoteroRdfExporter"
+zotero-rdf = "pyrefman_zotero:ZoteroRdfExporter"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/pyrefman_zotero_rdf"]
+packages = ["src/pyrefman_zotero"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

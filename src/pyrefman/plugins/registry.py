@@ -9,6 +9,7 @@ from typing import Any
 #: Entry-point groups a plugin can claim, one per port (ADR-0003, ADR-0015).
 GROUPS = {
     "importers": "pyrefman.importers",
+    "sources": "pyrefman.sources",
     "exporters": "pyrefman.exporters",
     "resolvers": "pyrefman.resolvers",
     "layouts": "pyrefman.layouts",

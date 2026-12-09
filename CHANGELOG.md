@@ -70,6 +70,20 @@ separately, so one entry per package.
   of them as a `UserWarning`, so an installation that cannot work says so when a library is
   opened instead of waiting to be asked. A healthy installation produces none, and reading
   the property twice repeats no message.
+- A whole library is a `Source`, registered under the `pyrefman.sources` entry point
+  (ADR-0016). A Source yields records that carry CSL fields, an optional key, a CSL type,
+  the files that belong to each record and the Collections it is filed in. `import_source(name,
+  collections="store")` reads it through the ordinary accept path, so duplicate detection,
+  merge, keys and the report behave as for any import; a managed file is copied in and an
+  unmanaged one is recorded where it lies with its digest. `collections="ignore"` drops
+  every membership before the record is accepted, and the report names how many
+  memberships each record dropped, counted from the paths the Source resolved. The Source
+  contract is separate from `Importer`, which stays one file in and entries out.
+- A Source says when a record is a File record — a file it held without a bibliography —
+  with `SourceRecord.file_record`, because `document` is also an ordinary item type and the
+  type alone cannot mark one. `ImportReport.file_records` lists the File records an import
+  created, apart from the items `added` holds; a File record that folded into a known record
+  is in `merged`, because the import created nothing.
 
 **Changed**
 
@@ -599,11 +613,101 @@ separately, so one entry per package.
   title and affiliation markers from authors. It declares a `<n>`-header-plus-`Title`
   signature, so the same `.txt` suffix is decided by content in either installation order.
 
-## pyrefman-zotero-rdf 0.1.0a1 — unreleased
+## pyrefman-zotero 0.1.0a1 — unreleased
 
 **Added**
 
-- Zotero RDF/XML as its own distribution: `ZoteroRdfImporter` under `pyrefman.importers`,
+- `ZoteroSource` under `pyrefman.sources`, answering `zotero`: a Zotero data directory is a
+  Source, so `import_source("zotero")` reads the library without an export step. It reads
+  every item of every non-feed library — personal, publications and group alike — and
+  carries each item's CSL type and its bibliographic substance onto its record. Built
+  without an argument it reads `~/Zotero`; built with a path it reads that data directory,
+  and a `storage/` directory is accepted as the data directory around it. Needs `pyrefman`
+  0.1.0a10, the first release with the Source contract.
+- The item's metadata reaches its record: Zotero fields become CSL fields, and its creator
+  types become `author`, `editor` and `translator` — a split name kept as family and given
+  names, a single-field name kept whole. Tags become `keyword`, deduplicated and sorted;
+  collections never do, because a collection is the record's own and not a CSL field.
+- Zotero dates are read by five ordered rules: an EDTF range, an ISO prefix, an English
+  month name with its year, a bare four-digit year, and nothing. A month outside 1–12 or a
+  day outside 1–31 is never written, so `2010-13` is the year 2010 rather than a
+  thirteenth month. The result fills CSL `issued`, and the same parser fills `accessed`.
+- A name with no CSL counterpart is reported once per library rather than once per item:
+  an item type outside the table imports as `article`, and an unmapped field or creator
+  type gets a line such as `library 1: field 'programmingLanguage' has no CSL field; not
+  imported`.
+- The item type, field, creator and date tables live in `pyrefman_zotero.mapping`, and the
+  RDF importer reads them too, so a Zotero type is spelled the same whether it arrives as
+  a database or an export.
+- Zotero's trash is skipped, and a child of a trashed item with it, because Zotero marks
+  the parent only; the two are named separately in the import report. An item without a
+  title is named there instead of becoming a blank record, so one bad item never costs the
+  import. A closing line counts the items skipped for each reason, such as `3 items
+  skipped: 1 in the trash, 1 under an item in the trash, 1 without a title`; a library
+  with nothing to skip reports nothing.
+- An item's attachments arrive with its record, and Zotero's link mode decides what each
+  becomes. A stored file (`linkMode` 0) and a stored URL snapshot (1) are copied into the
+  record's directory as managed attachments, digest and all, so `organize()` moves them
+  with the record; a snapshot is a directory, so the entry file named in `path` is copied
+  and the report says its other assets were not. A linked file (2) is recorded where it
+  lies, unmanaged, at its absolute path with its sha256, so `organize()` never touches it;
+  an `attachments:<relative>` path resolves through the `extensions.zotero.baseAttachmentPath`
+  pref in Zotero's profile `prefs.js` — named with `ZoteroSource(..., prefs_file=...)`,
+  because modern Zotero keeps the profile apart from the data directory, or found in the
+  data directory and its parent for the legacy layout — and is reported when that pref is
+  absent or the path leaves it, never guessed. A URL-only attachment (3) creates no file
+  and names its URL in the report, and an embedded image (4) is skipped and reported once
+  per attachment key. A missing stored file, an empty path, a separator in the leaf, a key
+  outside Zotero's eight-character shape and an unknown link mode are one report line
+  each, so every other item still imports, and Zotero's own `.zotero*` files are not
+  attachments. The same bytes reach a record once: `attach()` compares the digest, so two
+  rows pointing at one file, or a second import, add no copy.
+- An item's notes arrive as Markdown files on its record. Each note's HTML is the
+  `itemNotes.note` column converted with `markdownify`, a new dependency that is MIT like
+  this project, so paragraphs, emphasis, `*` and numbered lists, links and headings carry
+  over and the wrapper `div` Zotero keeps around the text costs nothing. The file is named
+  after the item's Zotero key, never the citation key: `<key>-note.md` for the first note
+  written and `<key>-note-<n>.md` for the *n*-th, numbered by the notes that became a file,
+  so a trashed or empty note consumes no number and one whose text repeats another's does
+  not renumber the rest either. It is a managed attachment like a stored file, so
+  `organize()` moves it with the record, and identical text yields one file through the
+  digest. A note with no text — the default note a new one starts as, or whitespace alone —
+  is reported as `note <key>: no text; skipped` and never written as an empty file, and a
+  trashed note and a note under a trashed item are not converted.
+- A stand-alone attachment or note — one Zotero held without a parent item — becomes a File
+  record instead of being dropped (ADR-0018). A File record carries a file, so only an item
+  that yields one becomes a record: the CSL type `document`, titled with the file name and
+  carrying the file as a managed attachment, which is the leaf of `storage:<leaf>` for a
+  stored file, the last component of the path for a linked one, and `<item key>-note.md` for
+  a note. An item that yields no file is named in the report and leaves no file-less record:
+  a URL-only attachment names its URL with no record, an embedded image is skipped and
+  reported once, a stored or linked file that is missing from disk is one line, and a note
+  with no text is one line. The attachment's `title` field is a description, never the
+  name. The record has no author and no year, so the ordinary key function gives it `anon`
+  and `ensure_unique` makes the next one `anona`; two stand-alone files with the same name
+  share a title and the second folds into the first as a second attachment rather than
+  being lost. `find`, `rename`, `organize` and an export treat it like any other record, a
+  stand-alone item in the trash is skipped and named, and `ImportReport.file_records`
+  counts the ones an import created apart from the items it imported.
+- Zotero's collections become the record's own `collections` field (ADR-0017), one full
+  slash-separated path per membership such as `Konferenzen/2024`. One recursive query
+  resolves every path for the whole library, anchored at top-level collections so a corrupt
+  cycle is never entered (a chain deeper than 64 is truncated); a collection in
+  `deletedCollections` contributes no path without costing the item's other memberships, and
+  a collection holding no item is never invented as a record or a directory. Membership is
+  not inherited, so an item in a parent and its child carries both paths, and a stand-alone
+  attachment or note that becomes a File record carries its own.
+  `import_source("zotero", collections="ignore")` drops them before the record is accepted,
+  and the report names how many memberships each record dropped, counted from the resolved
+  paths so it describes what the user actually lost. The read stays read-only, and no
+  collection reaches a CSL, BibTeX or RIS export.
+- The database is opened read-only through a `mode=ro` URI with `query_only` set, in one
+  transaction, so the read sees a single snapshot and completes while Zotero holds the
+  database open in WAL mode: an item Zotero commits is read, an open write transaction is
+  neither waited for nor seen. Nothing is written to the data directory.
+- Zotero's own `document` item type maps to CSL's `document`, which is the type a File
+  record carries, and the RDF export writes it back as a `document` item.
+- Zotero RDF/XML in the Zotero package: `ZoteroRdfImporter` under `pyrefman.importers`,
   answering `zotero-rdf`, so a Zotero export imports without a converter. One item in the
   document becomes one reference, and the item's `<z:itemType>` decides its CSL type.
 - Titles, creators (`bib:authors` as an `rdf:Seq` of FOAF people), dates, the container
@@ -634,6 +738,17 @@ separately, so one entry per package.
   by the importer rather than asserted.
 - An item writes each attachment as a `link:link` to a `z:Attachment` subject with its file
   name and path; a record with no attachments writes no attachment link.
+
+**Changed**
+
+- The distribution is named `pyrefman-zotero` and holds everything Zotero-shaped. The RDF
+  importer and exporter moved into it from a separate RDF-only package that was never
+  published under the name `pyrefman-zotero-rdf`, so no install moves and both keep the
+  format name `zotero-rdf`.
+- A Zotero RDF bill and hearing import as CSL `bill` and `hearing` rather than both as
+  `legislation`, and a blog post as `post-weblog` rather than `post`. The export side
+  writes `bill`, `hearing`, `post-weblog` and `document` back, so a record of one of those
+  types survives export and re-import instead of falling through to an article.
 
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 
