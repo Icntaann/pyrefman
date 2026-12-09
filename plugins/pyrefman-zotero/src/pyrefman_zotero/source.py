@@ -23,6 +23,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from markdownify import markdownify
+
 from pyrefman.core.importing import SourceFile, SourceRecord
 
 from .mapping import (
@@ -36,6 +38,26 @@ from .mapping import (
     NON_RECORDS,
     date_parts,
 )
+
+#: Every note that hangs off an item, in the order its own ``itemID`` gives it. A note is
+#: an item row plus this row, so the note's key comes from ``items``; a stand-alone note has
+#: no ``parentItemID`` and is #87's, and a note in a feed library or in the trash is not an
+#: imported record's note. The text is converted, never the ``title`` column: Zotero stores
+#: the first 120 characters of the note there for its item list.
+_ITEM_NOTES = """
+SELECT n.itemID AS itemID,
+       n.parentItemID AS parentItemID,
+       n.note AS note,
+       ni.key AS itemKey,
+       EXISTS (SELECT 1 FROM deletedItems WHERE itemID = n.itemID) AS trashed
+  FROM itemNotes n
+  JOIN items ni ON ni.itemID = n.itemID
+  JOIN items pi ON pi.itemID = n.parentItemID
+  JOIN libraries l ON l.libraryID = pi.libraryID
+ WHERE n.parentItemID IS NOT NULL
+   AND l.type <> 'feed'
+ ORDER BY n.parentItemID, n.itemID
+"""
 
 #: Zotero's own data directory, which is where a Source without an argument looks.
 DEFAULT_DATA_DIRECTORY = Path("Zotero")
@@ -185,10 +207,11 @@ class ZoteroSource:
     This is the metadata and file slice of a Zotero import: it decides which libraries and
     which items become records, maps the bibliographic substance of each one, hands the
     files its attachments point at to the record, and puts what could not be represented
-    in the report. A note itself is not a record here, and child attachments under one are
-    #86's business except for an embedded image, which is reported once. Collections are
-    #88's and reach this Source through the model's own field rather than through the CSL
-    #fields.
+    in the report. Each note an item carries arrives as a Markdown file on that record, so
+    a note is read but is still not a record of its own: a file an attachment under the
+    note holds reaches no record, and an embedded image among them is reported once. A
+    stand-alone note is #87's. Collections are #88's and reach this Source through the
+    model's own field rather than through the CSL fields.
 
     Attributes
     ----------
@@ -279,17 +302,20 @@ class ZoteroSource:
             carries the item's CSL type, the bibliographic substance its fields, creators
             and tags give it, and the files its attachments point at. A stored file is
             handed over managed so the library copies and digests it; a linked file is
-            handed over unmanaged, at its absolute path, with its digest.
+            handed over unmanaged, at its absolute path, with its digest. Each note the
+            item carries is a managed Markdown file of its own, named after the item's
+            Zotero key.
         warnings : list of str
             One line per item that was skipped, naming its key and the reason: in the
             trash, under a trashed item, or without a title. One line per attachment the
             import could not represent — a URL-only attachment, an embedded image, a
             stored file that is gone, a linked file that cannot be resolved or read — so
-            one bad attachment never costs its item. Then one line per name that had no
-            CSL counterpart, once per library however many items carried it. When anything
-            was skipped, how many items each reason cost follows as one closing line.
-            Empty when every item became a record, every file arrived and every name was
-            mapped.
+            one bad attachment never costs its item. One line per note that carried no
+            text, so an empty note is reported rather than attached as an empty file. Then
+            one line per name that had no CSL counterpart, once per library however many
+            items carried it. When anything was skipped, how many items each reason cost
+            follows as one closing line. Empty when every item became a record, every file
+            arrived, every note had text and every name was mapped.
 
         Raises
         ------
@@ -307,7 +333,7 @@ class ZoteroSource:
                 f"holding {DATABASE_NAME}"
             )
         try:
-            items, values, creators, tags, attachments = self._snapshot(path)
+            items, values, creators, tags, attachments, notes = self._snapshot(path)
         except sqlite3.DatabaseError as error:
             raise ValueError(f"{path} could not be read as a Zotero database ({error})") from error
 
@@ -325,19 +351,23 @@ class ZoteroSource:
                 files, attachment_warnings = _attachment_files(
                     attachments.get(item_id, []), self.data_directory, base, values, reported_images
                 )
+                note_files, note_warnings = _note_files(notes.get(item_id, []), key)
+                files.extend(note_files)
                 if files:
                     record = replace(record, files=tuple(files))
                 records.append(record)
                 attached_items.add(item_id)
                 warnings.extend(attachment_warnings)
+                warnings.extend(note_warnings)
                 continue
             if category is None or reason is None:
                 continue
             warnings.append(f"{key}: {reason}; skipped")
             skipped[category] = skipped.get(category, 0) + 1
-        # A note is not a record in this slice, and #86 owns its children, but an
-        # attachment under a note still has a normal line for a mode that names no file
-        # (a URL, a linked file) and is reported once when it is an embedded image.
+        # A note becomes a file on its item's record, never a record, so an attachment
+        # under a note has no record to join: it still gets a normal line for a mode that
+        # names no file (a URL, a linked file) and is reported once when it is an embedded
+        # image.
         for parent_id, rows in attachments.items():
             if parent_id in attached_items or not rows:
                 continue
@@ -388,6 +418,7 @@ class ZoteroSource:
         dict[int, list[_Creator]],
         dict[int, list[str]],
         dict[int, list[sqlite3.Row]],
+        dict[int, list[sqlite3.Row]],
     ]:
         """Read every item, its metadata and its attachments in one snapshot.
 
@@ -409,6 +440,8 @@ class ZoteroSource:
             Item id to its tag names, in whatever order the database returned them.
         attachments : dict
             Parent item id to the attachment rows that hang off it, in item order.
+        notes : dict
+            Parent item id to the note rows that hang off it, in note order.
         """
         uri = f"file:{quote(str(path.resolve()))}?mode=ro"
         connection = sqlite3.connect(uri, uri=True)
@@ -441,7 +474,10 @@ class ZoteroSource:
             attachments: dict[int, list[sqlite3.Row]] = {}
             for row in connection.execute(_ATTACHMENTS):
                 attachments.setdefault(int(row["parentItemID"]), []).append(row)
-            return items, values, creators, tags, attachments
+            notes: dict[int, list[sqlite3.Row]] = {}
+            for row in connection.execute(_ITEM_NOTES):
+                notes.setdefault(int(row["parentItemID"]), []).append(row)
+            return items, values, creators, tags, attachments, notes
         finally:
             connection.close()
 
@@ -692,6 +728,47 @@ def _attachment_files(
                 warnings.append(line)
         else:
             warnings.append(f"attachment {row['itemKey']}: unknown link mode {mode}")
+    return files, warnings
+
+
+def _note_files(rows: list[sqlite3.Row], parent_key: str) -> tuple[list[SourceFile], list[str]]:
+    """Convert one parent's notes into Markdown files and report lines.
+
+    Each note's HTML is converted whole, as Zotero stored it: the wrapper ``div`` around
+    the text costs nothing, because a ``div`` becomes a paragraph break and the document is
+    stripped at the end. The ``title`` column is never read — Zotero keeps the note's first
+    120 characters there for its own item list, not the note. A note with no text, such as
+    the default note a new one starts as, is never written as an empty file; it is
+    reported instead. A trashed note is silently absent, the way a trashed attachment is.
+
+    Parameters
+    ----------
+    rows : list of sqlite3.Row
+        The rows :data:`_ITEM_NOTES` returned for one parent item, in note order.
+    parent_key : str
+        The Zotero key of the item the notes hang on, which names their files.
+
+    Returns
+    -------
+    files : list of SourceFile
+        One managed file per note that has text, named ``<parent_key>-note.md`` for the
+        item's first note and ``<parent_key>-note-<n>.md`` for the *n*-th. The number is
+        the note's position among all the item's notes, not the count of files so far, so
+        neither an empty note nor one whose bytes repeat another's moves it.
+    warnings : list of str
+        One line per note that carried no text.
+    """
+    files: list[SourceFile] = []
+    warnings: list[str] = []
+    for position, row in enumerate(rows, start=1):
+        if row["trashed"]:
+            continue
+        markdown = markdownify(str(row["note"] or ""))
+        if not markdown.strip():
+            warnings.append(f"note {row['itemKey']}: no text; skipped")
+            continue
+        name = f"{parent_key}-note.md" if position == 1 else f"{parent_key}-note-{position}.md"
+        files.append(SourceFile(name=name, content=markdown.encode()))
     return files, warnings
 
 

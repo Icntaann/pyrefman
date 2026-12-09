@@ -67,7 +67,7 @@ trash, 1 under an item in the trash, 1 without a title`.
 
 - **Which items.** An ordinary item becomes a record carrying its CSL item type and its
 title. Notes, attachments and annotations carry no bibliography of their own and are not
-records here.
+records here; a note arrives as a Markdown file on its item instead.
 - **The trash.** An item in Zotero's trash is skipped, and so is a child of a trashed item,
 which Zotero marks only on the parent. Both are named in the report.
 - **What cannot be represented.** An item with no title, and an item whose type has no CSL
@@ -107,6 +107,33 @@ with the rest of the trash.
 The same bytes reach a record once: `attach()` compares the digest, so two attachment rows
 that point at one file, or a second import of the same library, add no second copy. Two
 different records each own their own copy — that is not a duplicate.
+
+### Notes
+
+A note is an item of its own in Zotero, and it arrives as a Markdown file on the record it
+hangs on. The `note` column is converted whole with `markdownify`, so the wrapper `div`
+Zotero keeps around the text costs nothing and the note's paragraphs, emphasis, `*` and
+numbered lists, links and headings survive as Markdown. The `itemNotes.title` column is
+never the source: Zotero stores the note's first 120 characters there for its own item list.
+
+| Note | The file |
+|---|---|
+| The item's first note | `<item key>-note.md` |
+| Its *n*-th note | `<item key>-note-<n>.md` |
+
+The name comes from the Zotero key of the item the note hangs on — the eight-character key
+that also names its `storage/` folder — not from the citation key: a citation key is derived
+and may be suffixed, so the same note would land under a different name on a second import.
+The number is the note's position among all the item's notes, so an empty note, or one whose
+bytes repeat another's, does not renumber the rest. A note with no text — the default note a
+new one starts as, or whitespace alone — is never written as an empty file; it is named in
+the report instead: `note NOTE0007: no text; skipped`.
+
+The file is a managed attachment like a stored one, so `organize()` moves it with the
+record, and the same bytes reach a record once: two notes with identical text yield one file
+and a second import adds nothing. A note in Zotero's trash, a note under a trashed item, and
+a stand-alone note — one that hangs on no item, which #87 owns — are not converted. The
+converter, `markdownify`, is MIT-licensed like this package and declared as a dependency.
 
 ## What it reads from RDF
 

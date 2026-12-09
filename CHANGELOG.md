@@ -656,6 +656,18 @@ separately, so one entry per package.
   each, so every other item still imports, and Zotero's own `.zotero*` files are not
   attachments. The same bytes reach a record once: `attach()` compares the digest, so two
   rows pointing at one file, or a second import, add no copy.
+- An item's notes arrive as Markdown files on its record. Each note's HTML is the
+  `itemNotes.note` column converted with `markdownify`, a new dependency that is MIT like
+  this project, so paragraphs, emphasis, `*` and numbered lists, links and headings carry
+  over and the wrapper `div` Zotero keeps around the text costs nothing. The file is named
+  after the item's Zotero key, never the citation key: `<key>-note.md` for the first note
+  and `<key>-note-<n>.md` for the *n*-th, numbered by the note's position so an empty note
+  or one whose text repeats another's does not renumber the rest. It is a managed
+  attachment like a stored file, so `organize()` moves it with the record, and identical
+  text yields one file through the digest. A note with no text — the default note a new one
+  starts as, or whitespace alone — is reported as `note <key>: no text; skipped` and never
+  written as an empty file, and a trashed note, a note under a trashed item and a
+  stand-alone note are not converted.
 - The database is opened read-only through a `mode=ro` URI with `query_only` set, in one
   transaction, so the read sees a single snapshot and completes while Zotero holds the
   database open in WAL mode: an item Zotero commits is read, an open write transaction is

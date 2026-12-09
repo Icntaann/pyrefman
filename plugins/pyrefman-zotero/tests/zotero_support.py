@@ -418,6 +418,101 @@ def build_attachment_data_directory(root: Path) -> Path:
     return data_directory
 
 
+#: The note HTML of the note fixture, in ``itemID`` order, one row per note of ``AAAA1111``.
+#: Each string is a wrapper ``div`` exactly as Zotero stores it: the ``data-schema-version``
+#: wrapper the Zotero 7 editor writes, the ``zotero-note znv1`` wrapper Zotero adds on save,
+#: and the default note a new note starts as.
+NOTE_HTML = {
+    50: '<div data-schema-version="9"><p>First line.</p><p>Second line.</p></div>',
+    51: (
+        '<div class="zotero-note znv1"><p>A <em>slanted</em> word and a '
+        "<strong>bold</strong> one.</p></div>"
+    ),
+    52: '<div data-schema-version="9"><ul><li>Alpha</li><li>Beta</li></ul></div>',
+    53: '<div data-schema-version="9"><ol><li>First</li><li>Second</li></ol></div>',
+    54: (
+        '<div data-schema-version="9"><p>See '
+        '<a href="https://example.org/paper">the paper</a>.</p></div>'
+    ),
+    55: '<div class="zotero-note znv1"><p>Child</p></div>',
+    56: '<div class="zotero-note znv1"></div>',
+}
+
+
+def build_note_data_directory(root: Path) -> Path:
+    """Create the fixture with seven notes on one item and return the data directory.
+
+    The base fixture, plus seven child notes of ``AAAA1111`` (item 1), one per shape this
+    reader has to convert: paragraphs, emphasis in both wrappers, an unordered list, an
+    ordered list, a link, and Zotero's default note, which has no text at all. The rows are
+    in the order Zotero's ``itemID`` gives them, which is the order the names are numbered
+    in, and the note with no text is last.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        The directory to create the data directory in. It is created if missing.
+
+    Returns
+    -------
+    pathlib.Path
+        The data directory, holding ``zotero.sqlite``, ``storage/`` and the note rows.
+    """
+    data_directory = build_data_directory(root)
+    connection = sqlite3.connect(database(data_directory))
+    try:
+        connection.executemany(
+            "INSERT INTO items (itemID, itemTypeID, libraryID, key) VALUES (?, 1, 1, ?)",
+            [(item_id, f"NOTE{item_id - 49:04d}") for item_id in NOTE_HTML],
+        )
+        connection.executemany(
+            "INSERT INTO itemNotes (itemID, parentItemID, note, title) VALUES (?, 1, ?, ?)",
+            [(item_id, note, "") for item_id, note in sorted(NOTE_HTML.items())],
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    return data_directory
+
+
+def add_note(
+    data_directory: Path, item_id: int, *, key: str, parent_item_id: int, note: str
+) -> None:
+    """Add one child note with its HTML to a built data directory.
+
+    :func:`add_item` records the parent pointer a note needs but stores no text, which is
+    enough for a test about item types. This adds the row a reader converts: ``note`` holds
+    the HTML exactly as Zotero stored it, and ``title`` stays empty because the first line
+    Zotero clips into it is not the note.
+
+    Parameters
+    ----------
+    data_directory : pathlib.Path
+        The directory :func:`build_data_directory` created.
+    item_id : int
+        The note's row id, which must not be taken yet.
+    key : str
+        The note's Zotero key, which the report names it by.
+    parent_item_id : int
+        The item the note hangs on.
+    note : str
+        The note's HTML, wrapper ``div`` and all.
+    """
+    connection = sqlite3.connect(database(data_directory))
+    try:
+        connection.execute(
+            "INSERT INTO items (itemID, itemTypeID, libraryID, key) VALUES (?, 1, 1, ?)",
+            (item_id, key),
+        )
+        connection.execute(
+            "INSERT INTO itemNotes (itemID, parentItemID, note, title) VALUES (?, ?, ?, '')",
+            (item_id, parent_item_id, note),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
 def storage_attachment(data_directory: Path, item_key: str, name: str) -> Path:
     """The path of a stored file, ``<dataDir>/storage/<ITEMKEY>/<filename>``.
 
