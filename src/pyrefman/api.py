@@ -593,9 +593,11 @@ class ReferenceManager:
         Returns
         -------
         ImportReport
-            ``added``, ``merged``, ``files``, ``skipped`` and ``warnings``. A second run
-            of the same Source adds nothing: identity and title decide, and the records
-            it recognises are counted in ``merged``.
+            ``added``, ``merged``, ``files`` and ``warnings``. What a Source could not
+            read is named in ``warnings``; ``skipped`` stays empty, because it counts a
+            file that carried nothing and a Source reads no file. A second run of the
+            same Source adds nothing: identity and title decide, and the records it
+            recognises are counted in ``merged``.
 
         Raises
         ------

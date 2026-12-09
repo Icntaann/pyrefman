@@ -155,6 +155,7 @@ use it — see :doc:`plugins` for installation and for what each package writes 
 Each plugin is documented on the page of the port it implements —
 :doc:`generated/pyrefman.ports.Resolver` carries the resolvers,
 :doc:`generated/pyrefman.ports.Importer` the importers,
+:doc:`generated/pyrefman.ports.Source` the sources,
 :doc:`generated/pyrefman.ports.Exporter` the exporter and
 :doc:`generated/pyrefman.core.resolution.IdentifierKind` the identifier kinds — so the
 contract and its implementations are read together.
@@ -287,6 +288,9 @@ contract and its implementations are read together.
    * - :class:`pyrefman_tei.TeiExporter`
      - ``pyrefman-tei``
      - :class:`Exporter <pyrefman.ports.Exporter>`, format ``tei`` (writes TEI P5)
+   * - :class:`pyrefman_zotero.ZoteroSource`
+     - ``pyrefman-zotero``
+     - :class:`Source <pyrefman.ports.Source>`, name ``zotero``, reads ``zotero.sqlite``
    * - :class:`pyrefman_zotero.ZoteroRdfImporter`
      - ``pyrefman-zotero``
      - :class:`Importer <pyrefman.ports.Importer>`, extensions ``.rdf`` and ``.xml``

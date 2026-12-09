@@ -5,3 +5,10 @@
 
 .. autoclass:: Source
    :members:
+.. currentmodule:: pyrefman_zotero
+
+ZoteroSource
+------------
+
+.. autoclass:: ZoteroSource
+   :members:

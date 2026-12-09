@@ -119,8 +119,8 @@ resolver claims.
      - writes TEI P5 documents for scholarly editions
      - :class:`pyrefman_tei.TeiExporter`
    * - ``pyrefman-zotero``
-     - reads and writes Zotero RDF/XML exports, leaving attachment files alone
-     - :class:`pyrefman_zotero.ZoteroRdfImporter`,
+     - reads a live Zotero library as a Source, and reads and writes Zotero RDF/XML exports
+     - :class:`pyrefman_zotero.ZoteroSource`, :class:`pyrefman_zotero.ZoteroRdfImporter`,
        :class:`pyrefman_zotero.ZoteroRdfExporter`
 
 The notes each package ships with

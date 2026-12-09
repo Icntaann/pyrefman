@@ -1,12 +1,11 @@
 # pyrefman-zotero
 
-Imports and exports [Zotero](https://www.zotero.org/) libraries for
-[pyrefman](https://github.com/Icntaann/pyrefman). Everything Zotero-shaped ships in this one
-package; what it does today is RDF/XML, through a `pyrefman.importers` and a
-`pyrefman.exporters` entry point named `zotero-rdf`. It reads Zotero's own RDF vocabulary
-and the two plainer exports Zotero can write — unqualified Dublin Core and Bibliontology
-RDF — choosing the reader from what the document declares, and writes Zotero's vocabulary
-back.
+Reads a live [Zotero](https://www.zotero.org/) library and imports and exports Zotero's
+RDF/XML exports for [pyrefman](https://github.com/Icntaann/pyrefman). Everything
+Zotero-shaped ships in this one package, through three entry points: a `pyrefman.sources`
+Source named `zotero` reads `zotero.sqlite` directly, and a `pyrefman.importers` and a
+`pyrefman.exporters` entry point named `zotero-rdf` read and write the RDF vocabulary
+Zotero exports.
 
 ```sh
 pip install pyrefman pyrefman-zotero
@@ -16,6 +15,10 @@ pip install pyrefman pyrefman-zotero
 from pyrefman import ReferenceManager
 
 manager = ReferenceManager("library")
+
+report = manager.import_source("zotero")  # reads ~/Zotero/zotero.sqlite
+print(report.added, report.warnings)
+
 report = manager.import_from("zotero-export.rdf")
 print(report.added, report.warnings)
 
@@ -26,7 +29,47 @@ One item in the export is one reference. Every item carries `<z:itemType>`, whic
 its CSL type; an item that carries no title is reported and skipped, as in MODS and
 EndNote, because a blank reference is worse than a reported omission.
 
-## What it reads
+## Reading a live library
+
+`import_source("zotero")` imports every item of every non-feed library — the personal
+library, the publications library and every group library — straight out of Zotero's
+database. There is no export step to repeat and no need to close Zotero.
+
+```python
+from pyrefman import ReferenceManager
+from pyrefman_zotero import ZoteroSource
+
+manager = ReferenceManager("library")  # finds the installed plugins
+
+# Only for a library that does not sit in ~/Zotero: replace the Source on the
+# manager's own registry, so its importers, exporters and resolvers stay registered.
+manager.registry.register("sources", ZoteroSource("/home/me/Zotero"))
+
+report = manager.import_source("zotero")
+```
+
+Installing the package is enough for the default: a Source built without an argument reads
+`~/Zotero`. The registration above is for another data directory, or for pointing at a
+`storage/` directory, which is read as the data directory around it.
+
+A report names every item it left behind, with a closing count: `3 items skipped: 1 in the
+trash, 1 under an item in the trash, 1 without a title`.
+
+- **Which items.** An ordinary item becomes a record carrying its CSL item type and its
+title. Notes, attachments and annotations carry no bibliography of their own and are not
+records here.
+- **The trash.** An item in Zotero's trash is skipped, and so is a child of a trashed item,
+which Zotero marks only on the parent. Both are named in the report.
+- **What cannot be represented.** An item with no title, and an item whose type has no CSL
+counterpart, are named in the report instead of becoming a blank or mistyped record.
+- **Read-only.** The database is opened `mode=ro` in one transaction, so the read sees one
+snapshot and works while Zotero is running and writing. Nothing is written to the data
+directory; the only file a read may create is SQLite's own `-shm` companion.
+- **No network.** A read is a read: nothing is looked up or enriched.
+- **A snapshot.** Running the import again adds nothing, because the library deduplicates
+by identifier and title; the second report shows the merges.
+
+## What it reads from RDF
 
 The reader maps the citation slice and leaves the rest of Zotero's RDF in the file:
 

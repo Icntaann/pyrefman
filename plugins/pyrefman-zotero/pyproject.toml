@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["pyrefman>=0.1.0a9"]
+dependencies = ["pyrefman>=0.1.0a10"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
@@ -20,6 +20,9 @@ classifiers = [
 
 [dependency-groups]
 dev = ["pytest>=8"]
+
+[project.entry-points."pyrefman.sources"]
+zotero = "pyrefman_zotero:ZoteroSource"
 
 [project.entry-points."pyrefman.importers"]
 zotero-rdf = "pyrefman_zotero:ZoteroRdfImporter"

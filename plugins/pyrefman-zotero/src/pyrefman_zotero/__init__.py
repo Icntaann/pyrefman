@@ -1,4 +1,9 @@
-"""Reading and writing the RDF vocabularies Zotero can export.
+"""Reading a live Zotero library, and reading and writing the RDF vocabularies it exports.
+
+A Zotero data directory is a Source: :class:`ZoteroSource` reads every item of every
+non-feed library straight out of ``zotero.sqlite``, read-only, and hands the core records
+that carry an item's CSL type and title. What the database cannot represent is reported
+rather than dropped.
 
 A Zotero export is one RDF/XML document: every item is a subject typed in Zotero's export
 vocabulary, with its citation data in the Bibliontology, Dublin Core, FOAF and PRISM
@@ -26,10 +31,11 @@ from pyrefman.core.selection import Signature
 from . import bibliontology, dublin_core, zotero
 from .graph import parse_graph, to_rdf_xml
 from .namespaces import BIBO, DC, PREFIXES, ZOTERO
+from .source import ZoteroSource
 from .vocabularies import entries_from_graph
 from .zotero import document_from_references
 
-__all__ = ["ZoteroRdfExporter", "ZoteroRdfImporter", "entries_from_text"]
+__all__ = ["ZoteroRdfExporter", "ZoteroRdfImporter", "ZoteroSource", "entries_from_text"]
 
 #: The vocabularies this reader maps, as a document declares them in the root element.
 _VOCABULARIES = (ZOTERO, BIBO, DC)
