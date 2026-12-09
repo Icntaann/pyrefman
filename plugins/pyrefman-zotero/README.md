@@ -167,6 +167,38 @@ ordinary items: `added` still holds every record created, and `file_records` nam
 that came from a stand-alone item. A File record that folded into a known record is in
 `merged`, because this import created nothing.
 
+### Collections
+
+Zotero's filing survives the import. Each item arrives carrying the full slash-separated
+path of every collection it is in, such as `Konferenzen` and `Konferenzen/2024`, and the
+library stores them on the record's own `collections` field — not in a directory and not in
+the citation data.
+
+- **The full path, never a leaf.** `Konferenzen/2024` stays distinguishable from a
+top-level `2024`; the segments come from `collections.parentCollectionID`, joined top first
+with no leading or trailing slash.
+- **Membership is not inherited.** An item in `Konferenzen/2024` carries exactly that path
+and not `Konferenzen`; an item filed in both carries both, because Zotero stores both rows.
+Every membership is kept, including the same name in a personal and a group library, which
+the model does not namespace.
+- **The trash is not filing.** A collection in Zotero's trash contributes no membership,
+while the item's other memberships stay.
+- **An empty collection creates nothing.** Only a `collectionItems` row yields a path, so a
+collection holding no item is never invented as a record, a directory or a path.
+- **File records carry their own.** A stand-alone attachment or note keeps the memberships
+Zotero stored for it. A child attachment or note has none of its own — Zotero forbids them —
+and reaches the record of the item it belongs to, which already carries that item's filing.
+
+`import_source("zotero", collections="ignore")` drops every membership before the record is
+accepted, for a one-off migration that does not want the filing; the report names each
+record and how many memberships it dropped, such as `anon: 3 collections dropped`. The
+switch is for a fresh import, not a purge: a second run leaves the collections an earlier
+`"store"` run wrote, because a merge takes the union of both records.
+
+Collections live only on the record. Nothing writes them into a Layout path, a CSL field,
+BibTeX, RIS or any other export, and the read never writes a membership or a trash row back
+into Zotero's database.
+
 ## What it reads from RDF
 
 The reader maps the citation slice and leaves the rest of Zotero's RDF in the file:
