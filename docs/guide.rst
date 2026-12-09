@@ -109,7 +109,7 @@ Everything external is a plugin, discovered through entry points:
      - ``pyrefman-bibtex``, ``pyrefman-csl``, ``pyrefman-pdf``
    * - ``pyrefman.sources``
      - reads a whole library: records, their files and their filing
-     - none yet
+     - ``pyrefman-zotero``
    * - ``pyrefman.exporters``
      - writes the library in a format
      - ``pyrefman-bibtex``, ``pyrefman-csl``

@@ -67,8 +67,9 @@ trash, 1 under an item in the trash, 1 without a title`.
 
 - **Which items.** An ordinary item becomes a record carrying its CSL item type and its
 title. A note or attachment that hangs on no item becomes a File record of its own — a
-Reference of CSL type `document`, titled with its file name — while an embedded image is
-not a record. A note on an item arrives as a Markdown file on that item instead.
+Reference of CSL type `document`, titled with its file name — while an item that yields no
+file, such as an embedded image or a URL-only attachment, is not a record. A note on an item
+arrives as a Markdown file on that item instead.
 - **The trash.** An item in Zotero's trash is skipped, and so is a child of a trashed item,
 which Zotero marks only on the parent. Both are named in the report.
 - **What cannot be represented.** An item with no title, and an item whose type has no CSL
@@ -119,14 +120,15 @@ never the source: Zotero stores the note's first 120 characters there for its ow
 
 | Note | The file |
 |---|---|
-| The item's first note | `<item key>-note.md` |
-| Its *n*-th note | `<item key>-note-<n>.md` |
+| The first note written | `<item key>-note.md` |
+| The *n*-th note written | `<item key>-note-<n>.md` |
 
 The name comes from the Zotero key of the item the note hangs on — the eight-character key
 that also names its `storage/` folder — not from the citation key: a citation key is derived
 and may be suffixed, so the same note would land under a different name on a second import.
-The number is the note's position among all the item's notes, so an empty note, or one whose
-bytes repeat another's, does not renumber the rest. A note with no text — the default note a
+The number counts the notes that became a file, so neither a trashed note nor one with no
+text consumes one: the first note written is always `<item key>-note.md`, and a note whose
+bytes repeat another's does not renumber the rest. A note with no text — the default note a
 new one starts as, or whitespace alone — is never written as an empty file; it is named in
 the report instead: `note NOTE0007: no text; skipped`.
 
@@ -140,16 +142,15 @@ dependency.
 ### Stand-alone items
 
 Zotero lets an attachment or a note stand alone: a PDF dragged straight into the library, a
-note written without an item. Each becomes a **File record** — a Reference of CSL type
-`document` whose title is the file's name and whose Attachment is the file (ADR-0018). It
-is a record like any other: `find()` matches its title, `rename()` renames it, `organize()`
-moves it with its file, and an exporter writes it.
+note written without an item. Each one that yields a file becomes a **File record** — a
+Reference of CSL type `document` whose title is the file's name and whose Attachment is the
+file (ADR-0018). It is a record like any other: `find()` matches its title, `rename()`
+renames it, `organize()` moves it with its file, and an exporter writes it.
 
 | Stand-alone item | Title |
 |---|---|
 | A stored attachment (`linkMode` 0 or 1) | the leaf of `storage:<leaf>`, such as `paper.pdf` |
 | A linked attachment (`linkMode` 2) | the last component of the path it lies at |
-| A URL-only attachment (`linkMode` 3) | its own title, or its URL when it has none; no file and a report line |
 | A note | `<item key>-note.md`, the Markdown file it is attached as |
 
 The attachment's `title` field is a description such as `Full Text PDF`, not its file name,
@@ -158,9 +159,13 @@ the ordinary key function's `anon` made unique by `ensure_unique`: the first Fil
 `anon`, the next `anona`, then `anonb`. Two stand-alone files that carry the same name share
 a title, and deduplication matches titles, so the second folds into the first as a second
 attachment instead of becoming a record of its own; its bytes are never lost, and
-`organize()` keeps both. A stand-alone note with no text is reported as `note <key>: no
-text; skipped` and never becomes a file-less record, and a stand-alone item in Zotero's
-trash is skipped and named in the report like any other trashed item.
+`organize()` keeps both. A stand-alone item that yields no file never becomes a file-less
+record, because the file is what the record is: a URL-only attachment (`linkMode` 3) is
+named in the report as `attachment <key>: URL only (<url>)` with no record, an embedded
+image as `attachment <key>: embedded image skipped`, a stored or linked file that is gone
+as `attachment <key>: file missing (<leaf>)` or `attachment <key>: linked file not found
+(<path>)`, and a note with no text as `note <key>: no text; skipped`. A stand-alone item in
+Zotero's trash is skipped and named in the report like any other trashed item.
 
 `ImportReport.file_records` counts the File records an import created, apart from the
 ordinary items: `added` still holds every record created, and `file_records` names the ones

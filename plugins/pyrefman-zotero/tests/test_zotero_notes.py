@@ -129,7 +129,7 @@ def test_a_note_is_a_managed_attachment_that_moves_with_its_record(tmp_path: Pat
 
 
 def test_a_second_note_with_the_same_text_adds_no_second_file(tmp_path: Path) -> None:
-    """Identical bytes are one attachment, and the numbering still follows note position."""
+    """Identical bytes are one attachment, and the numbering counts the notes written."""
     data_directory = support.build_note_data_directory(tmp_path / "data")
     support.add_note(
         data_directory, 57, key="NOTE0008", parent_item_id=1, note=support.NOTE_HTML[50]
@@ -163,12 +163,33 @@ def test_a_trashed_note_is_not_written_and_not_reported(tmp_path: Path) -> None:
     records, warnings = ZoteroSource(data_directory).read()
 
     files = note_files(record_titled(records, "On the Origin of Species"))
-    assert "AAAA1111-note.md" not in files
-    # The trashed note keeps its position, so the next note is still the second.
-    assert files["AAAA1111-note-2.md"] == b"A *slanted* word and a **bold** one."
+    # A trashed note occupies no position, so the next note written is still the first.
+    assert files["AAAA1111-note.md"] == b"A *slanted* word and a **bold** one."
+    assert "AAAA1111-note-5.md" in files, "the five surviving notes before the empty one"
+    assert "AAAA1111-note-6.md" not in files
     # A trashed child is reported like any trashed item, and the note is not converted.
     assert "NOTE0001: in the trash; skipped" in warnings
     assert warnings[0] == "note NOTE0007: no text; skipped"
+
+
+def test_an_empty_note_consumes_no_number(tmp_path: Path) -> None:
+    """Zotero's default note is first in the fixture, and the first file is still the first."""
+    data_directory = support.build_note_data_directory(tmp_path / "data")
+    support.add_note(
+        data_directory,
+        30,
+        key="NOTE0000",
+        parent_item_id=1,
+        note='<div class="zotero-note znv1"></div>',
+    )
+
+    records, warnings = ZoteroSource(data_directory).read()
+
+    files = note_files(record_titled(records, "On the Origin of Species"))
+    assert files["AAAA1111-note.md"] == b"First line.\n\nSecond line."
+    assert files["AAAA1111-note-2.md"] == b"A *slanted* word and a **bold** one."
+    assert "AAAA1111-note-7.md" not in files
+    assert "note NOTE0000: no text; skipped" in warnings
 
 
 def test_the_converter_is_a_declared_dependency_under_a_compatible_licence() -> None:

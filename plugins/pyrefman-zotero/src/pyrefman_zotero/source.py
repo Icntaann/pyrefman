@@ -447,7 +447,7 @@ class ZoteroSource:
                 # A child item is not a record of its own; a stand-alone one is a File
                 # record. Both reach here with no category: the child stays silent, the
                 # stand-alone item is decided below.
-                record, files, file_warnings, category, reason = self._file_record(
+                record, file_warnings = self._file_record(
                     row,
                     standalone_attachments.get(item_id),
                     standalone_notes.get(item_id),
@@ -458,11 +458,7 @@ class ZoteroSource:
                 )
                 warnings.extend(file_warnings)
                 if record is not None:
-                    if files:
-                        record = replace(record, files=tuple(files))
                     records.append(record)
-                    continue
-            if category is None or reason is None:
                 continue
             warnings.append(f"{key}: {reason}; skipped")
             skipped[category] = skipped.get(category, 0) + 1
@@ -702,7 +698,7 @@ class ZoteroSource:
         base_attachment_path: Path | None,
         reported_images: set[str],
         collections: tuple[str, ...],
-    ) -> tuple[SourceRecord | None, list[SourceFile], list[str], str | None, str | None]:
+    ) -> tuple[SourceRecord | None, list[str]]:
         """Turn a stand-alone attachment or note into a File record of its own.
 
         ADR-0018: the record has the CSL type ``document``, the file name as its title and
@@ -719,8 +715,8 @@ class ZoteroSource:
         note_row : sqlite3.Row or None
             The item's :data:`_STANDALONE_NOTES` row, or ``None``.
         values : dict
-            Item id to Zotero field name to value, for the title a URL-only attachment
-            falls back to.
+            Item id to Zotero field name to value, for the URL a URL-only attachment is
+            named by in the report.
         base_attachment_path : pathlib.Path or None
             The base attachment path a relative linked file resolves against.
         reported_images : set of str
@@ -733,132 +729,64 @@ class ZoteroSource:
         Returns
         -------
         record : SourceRecord or None
-            The File record, or ``None`` when the item is an embedded image, carries an
-            unknown link mode, names no title, or is a note with no text. A URL-only
-            attachment is a record with no file.
-        files : list of SourceFile
-            The one file the record carries, or an empty list when the item names none,
-            as a URL-only attachment and a note with no text do.
+            The File record, or ``None`` when the item yields no file it could carry: an
+            embedded image, an unknown link mode, a URL-only attachment, a stored or
+            linked file that is gone, and a note with no text. ADR-0018 makes the file the
+            record's Attachment, so an item that names no file it can hand over is
+            reported and left out rather than invented as a file-less record.
         warnings : list of str
             One line per file the item names but could not hand over, one line for a mode
             that names no file (a URL-only attachment, an embedded image), and a note's
             own line when it has no text. The children of a stand-alone note are reported
             by the caller, not here.
-        category : str or None
-            The skip category the closing count uses, or ``None`` when a record was made
-            and when the item was already named in ``warnings``.
-        reason : str or None
-            Why the item is not a record, for its own line in the report.
         """
         key = str(row["itemKey"])
         if note_row is not None:
             note_files, note_warnings = _note_files([note_row], key)
             if not note_files:
-                return None, [], note_warnings, None, None
+                return None, note_warnings
             return (
-                SourceRecord(
-                    fields={"title": note_files[0].name},
-                    source=self.name,
-                    type="document",
-                    file_record=True,
-                    collections=collections,
-                ),
-                note_files,
+                self._file_record_of(note_files[0].name, (note_files[0],), collections),
                 note_warnings,
-                None,
-                None,
             )
         if attachment_row is None:
-            return None, [], [], None, None
+            return None, []
 
-        mode = int(attachment_row["linkMode"] or 0)
-        stored = _optional(attachment_row["path"])
-        files: list[SourceFile] = []
-        warnings: list[str] = []
-        if mode == _IMPORTED_FILE or mode == _IMPORTED_URL:
-            source_file, line = _stored_file(attachment_row, self.data_directory)
-            if source_file is not None:
-                assert source_file.path is not None
-                files.append(source_file)
-                if mode == _IMPORTED_URL and _has_snapshot_assets(source_file.path):
-                    warnings.append(
-                        f"attachment {key}: snapshot: only {source_file.path.name} copied; "
-                        f"the snapshot's other assets were not copied"
-                    )
-            elif line is not None:
-                warnings.append(line)
-        elif mode == _LINKED_FILE:
-            source_file, line = _linked_file(attachment_row, base_attachment_path)
-            if source_file is not None:
-                files.append(source_file)
-            elif line is not None:
-                warnings.append(line)
-        elif mode == _LINKED_URL:
-            warnings.append(_url_only_warning(attachment_row, values))
-        elif mode == _EMBEDDED_IMAGE:
-            line = _embedded_image_warning(attachment_row, reported_images)
-            if line is not None:
-                warnings.append(line)
-            return None, [], warnings, None, None
-        else:
-            warnings.append(f"attachment {key}: unknown link mode {mode}")
-            return None, [], warnings, None, None
-
-        title = _file_name(mode, stored)
-        if not title and mode == _LINKED_URL:
-            item_values = values.get(int(attachment_row["itemID"]), {})
-            title = (item_values.get("title") or item_values.get("url") or "").strip()
-        if not title:
-            return None, [], warnings, "untitled", "no title"
-        return (
-            SourceRecord(
-                fields={"title": title},
-                source=self.name,
-                type="document",
-                file_record=True,
-                collections=collections,
-            ),
-            files,
-            warnings,
-            None,
-            None,
+        source_file, warnings = _attachment_file(
+            attachment_row, self.data_directory, base_attachment_path, values, reported_images
         )
+        if source_file is None:
+            return None, warnings
+        assert source_file.path is not None
+        return self._file_record_of(source_file.path.name, (source_file,), collections), warnings
 
+    def _file_record_of(
+        self, title: str, files: tuple[SourceFile, ...], collections: tuple[str, ...]
+    ) -> SourceRecord:
+        """Build the one shape a File record has: ``document``, titled with its file.
 
-def _file_name(mode: int, stored: str | None) -> str | None:
-    """The file name a stand-alone attachment's record is titled with.
+        Parameters
+        ----------
+        title : str
+            The file name the record is titled with.
+        files : tuple of SourceFile
+            The file the record carries, which is what makes it a File record.
+        collections : tuple of str
+            The full paths of the Collections the record is filed in.
 
-    Zotero's link mode says where the name sits: a stored file's ``path`` is
-    ``storage:<leaf>`` and a linked file's is the path it lies at. The attachment's own
-    ``title`` field is a description such as ``Full Text PDF``, never this name
-    (``item.js:3654-3682``).
-
-    Parameters
-    ----------
-    mode : int
-        Zotero's ``linkMode``.
-    stored : str or None
-        The attachment's ``path`` column.
-
-    Returns
-    -------
-    str or None
-        The file name, or ``None`` when the row names no readable path — which is every
-        URL-only attachment, a stored path missing its prefix or carrying a separator,
-        and an embedded image.
-    """
-    if not stored:
-        return None
-    if mode == _IMPORTED_FILE or mode == _IMPORTED_URL:
-        if not stored.startswith(_STORAGE_PREFIX):
-            return None
-        leaf = stored[len(_STORAGE_PREFIX) :]
-        if not leaf or "/" in leaf or "\\" in leaf:
-            return None
-        return leaf
-    if mode == _LINKED_FILE:
-        return Path(stored).name or None
-    return None
+        Returns
+        -------
+        SourceRecord
+            The record to hand to the import, which decides its key.
+        """
+        return SourceRecord(
+            fields={"title": title},
+            source=self.name,
+            type="document",
+            file_record=True,
+            files=files,
+            collections=collections,
+        )
 
 
 def _mapped_fields(values: dict[str, str]) -> tuple[dict[str, Any], set[str]]:
@@ -963,6 +891,71 @@ def _optional(value: object) -> str | None:
     return None if value is None else str(value)
 
 
+def _attachment_file(
+    row: sqlite3.Row,
+    data_directory: Path,
+    base_attachment_path: Path | None,
+    values: dict[int, dict[str, str]],
+    reported_images: set[str],
+) -> tuple[SourceFile | None, list[str]]:
+    """What one attachment row hands over: at most one file, and what to report.
+
+    Zotero's ``linkMode`` decides it: a stored file becomes a managed
+    :class:`~pyrefman.core.importing.SourceFile`, a linked file an unmanaged one, and every
+    mode that yields no file yields one report line instead. This is the one dispatch: a
+    row reached through a parent item and a stand-alone row that becomes a File record are
+    read the same way, so the two cannot drift apart.
+
+    Parameters
+    ----------
+    row : sqlite3.Row
+        One row of :data:`_ATTACHMENTS` or :data:`_STANDALONE_ATTACHMENTS`, already known
+        not to be trashed.
+    data_directory : pathlib.Path
+        The Zotero data directory, which holds ``storage/``.
+    base_attachment_path : pathlib.Path or None
+        The ``baseAttachmentPath`` pref, or ``None`` when none can be found.
+    values : dict
+        Item id to Zotero field name to value, so a URL-only attachment can name its URL.
+    reported_images : set of str
+        Attachment keys whose embedded image was already reported. Zotero repeats the
+        file name ``image.png`` across notes, so the key rather than the name deduplicates.
+
+    Returns
+    -------
+    source_file : SourceFile or None
+        The file the row names, or ``None`` when its mode names no file or the file it
+        names cannot be read.
+    warnings : list of str
+        One line per reason this row contributed no file: a file that is missing or
+        unreadable, a snapshot whose other assets were not copied, a URL-only attachment, an
+        embedded image, or a link mode Zotero does not have.
+    """
+    key = str(row["itemKey"])
+    mode = int(row["linkMode"] or 0)
+    if mode == _IMPORTED_FILE or mode == _IMPORTED_URL:
+        source_file, line = _stored_file(row, data_directory)
+        if source_file is None:
+            return None, [line] if line is not None else []
+        assert source_file.path is not None
+        if mode == _IMPORTED_URL and _has_snapshot_assets(source_file.path):
+            line = (
+                f"attachment {key}: snapshot: only {source_file.path.name} copied; "
+                "the snapshot's other assets were not copied"
+            )
+            return source_file, [line]
+        return source_file, []
+    if mode == _LINKED_FILE:
+        source_file, line = _linked_file(row, base_attachment_path)
+        return source_file, [line] if line is not None else []
+    if mode == _LINKED_URL:
+        return None, [_url_only_warning(row, values)]
+    if mode == _EMBEDDED_IMAGE:
+        line = _embedded_image_warning(row, reported_images)
+        return None, [line] if line is not None else []
+    return None, [f"attachment {key}: unknown link mode {mode}"]
+
+
 def _attachment_files(
     rows: list[sqlite3.Row],
     data_directory: Path,
@@ -974,11 +967,10 @@ def _attachment_files(
 ) -> tuple[list[SourceFile], list[str]]:
     """Turn one parent's attachment rows into Source files and report lines.
 
-    Each row is dispatched on Zotero's ``linkMode``: a stored file becomes a managed
-    :class:`~pyrefman.core.importing.SourceFile`, a linked file an unmanaged one, and
-    every mode that yields no file yields one report line instead. A trashed attachment,
-    one whose parent is trashed, and one whose note-then-item chain is trashed are
-    silently absent: #83 already owns that rule.
+    Each row goes through :func:`_attachment_file`, which dispatches on Zotero's
+    ``linkMode`` and reports a row that contributes no file. A trashed attachment, one
+    whose parent is trashed, and one whose note-then-item chain is trashed are silently
+    absent: #83 already owns that rule.
 
     Parameters
     ----------
@@ -1010,37 +1002,12 @@ def _attachment_files(
     for row in rows:
         if row["trashed"] or row["parentTrashed"] or row["grandparentTrashed"]:
             continue
-        mode = row["linkMode"]
-        if mode == _IMPORTED_FILE or mode == _IMPORTED_URL:
-            source_file, line = _stored_file(row, data_directory)
-            if source_file is not None:
-                if collect_files:
-                    files.append(source_file)
-                if mode == _IMPORTED_URL:
-                    assert source_file.path is not None
-                    if _has_snapshot_assets(source_file.path):
-                        warnings.append(
-                            f"attachment {row['itemKey']}: snapshot: only "
-                            f"{source_file.path.name} copied; the snapshot's other assets "
-                            f"were not copied"
-                        )
-            elif line is not None:
-                warnings.append(line)
-        elif mode == _LINKED_FILE:
-            source_file, line = _linked_file(row, base_attachment_path)
-            if source_file is not None:
-                if collect_files:
-                    files.append(source_file)
-            elif line is not None:
-                warnings.append(line)
-        elif mode == _LINKED_URL:
-            warnings.append(_url_only_warning(row, values))
-        elif mode == _EMBEDDED_IMAGE:
-            line = _embedded_image_warning(row, reported_images)
-            if line is not None:
-                warnings.append(line)
-        else:
-            warnings.append(f"attachment {row['itemKey']}: unknown link mode {mode}")
+        source_file, lines = _attachment_file(
+            row, data_directory, base_attachment_path, values, reported_images
+        )
+        warnings.extend(lines)
+        if source_file is not None and collect_files:
+            files.append(source_file)
     return files, warnings
 
 
@@ -1053,6 +1020,7 @@ def _note_files(rows: list[sqlite3.Row], parent_key: str) -> tuple[list[SourceFi
     120 characters there for its own item list, not the note. A note with no text, such as
     the default note a new one starts as, is never written as an empty file; it is
     reported instead. A trashed note is silently absent, the way a trashed attachment is.
+    Neither consumes a number, because the number counts the notes that became a file.
 
     Parameters
     ----------
@@ -1065,22 +1033,25 @@ def _note_files(rows: list[sqlite3.Row], parent_key: str) -> tuple[list[SourceFi
     -------
     files : list of SourceFile
         One managed file per note that has text, named ``<parent_key>-note.md`` for the
-        item's first note and ``<parent_key>-note-<n>.md`` for the *n*-th. The number is
-        the note's position among all the item's notes, not the count of files so far, so
-        neither an empty note nor one whose bytes repeat another's moves it.
+        first note written and ``<parent_key>-note-<n>.md`` for the *n*-th. The number
+        counts the notes that became a file, so a trashed or empty note consumes none:
+        the first note written is always the unnumbered one, however many notes before it
+        Zotero stored without text.
     warnings : list of str
         One line per note that carried no text.
     """
     files: list[SourceFile] = []
     warnings: list[str] = []
-    for position, row in enumerate(rows, start=1):
+    written = 0
+    for row in rows:
         if row["trashed"]:
             continue
         markdown = markdownify(str(row["note"] or ""))
         if not markdown.strip():
             warnings.append(f"note {row['itemKey']}: no text; skipped")
             continue
-        name = f"{parent_key}-note.md" if position == 1 else f"{parent_key}-note-{position}.md"
+        written += 1
+        name = f"{parent_key}-note.md" if written == 1 else f"{parent_key}-note-{written}.md"
         files.append(SourceFile(name=name, content=markdown.encode()))
     return files, warnings
 

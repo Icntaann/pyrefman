@@ -461,7 +461,8 @@ def build_note_data_directory(root: Path) -> Path:
     reader has to convert: paragraphs, emphasis in both wrappers, an unordered list, an
     ordered list, a link, and Zotero's default note, which has no text at all. The rows are
     in the order Zotero's ``itemID`` gives them, which is the order the names are numbered
-    in, and the note with no text is last.
+    in, except the note with no text: it is last and, because it becomes no file, it
+    consumes no number.
 
     Parameters
     ----------

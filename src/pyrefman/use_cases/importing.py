@@ -57,6 +57,29 @@ def _supplied_identifiers(entry: ImportedEntry, registry: Registry) -> list[str]
     return list(dict.fromkeys(found))
 
 
+def _with_memberships(
+    reference: Reference, record: SourceRecord, collections: Literal["store", "ignore"]
+) -> Reference:
+    """Give one incoming reference the memberships the caller asked to keep.
+
+    Parameters
+    ----------
+    reference : Reference
+        The reference built from the record, not yet accepted.
+    record : SourceRecord
+        The record the Source handed over, which carries the memberships it found.
+    collections : {"store", "ignore"}
+        ``"store"`` keeps every membership the record carries; ``"ignore"`` keeps none.
+
+    Returns
+    -------
+    Reference
+        The same reference, so the caller builds and files it in one expression.
+    """
+    reference.collections = list(record.collections) if collections == "store" else []
+    return reference
+
+
 class Importing:
     """Reading a file into the library through the importer that claims it.
 
@@ -242,15 +265,17 @@ class Importing:
     ) -> Reference:
         """Take one Source record through the ordinary accept path."""
         payload = record if record.source else replace(record, source=source_name)
-        incoming = reference_from(payload, key=record.key, type=record.type)
-        incoming.collections = list(record.collections) if collections == "store" else []
+        incoming = _with_memberships(
+            reference_from(payload, key=record.key, type=record.type), record, collections
+        )
         try:
             reference = self._records.accept(incoming, requested_key=record.key)
         except ValueError as error:
             # A key that cannot be a directory name costs the key, not the record.
             report.warnings.append(f"{record.key}: {error}; key generated instead")
-            incoming = reference_from(payload, key="", type=record.type)
-            incoming.collections = list(record.collections) if collections == "store" else []
+            incoming = _with_memberships(
+                reference_from(payload, key="", type=record.type), record, collections
+            )
             reference = self._records.accept(incoming, requested_key=None)
         if self._context.last_merge is not None:
             report.merged.append(reference.id)

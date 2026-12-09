@@ -667,22 +667,25 @@ separately, so one entry per package.
   this project, so paragraphs, emphasis, `*` and numbered lists, links and headings carry
   over and the wrapper `div` Zotero keeps around the text costs nothing. The file is named
   after the item's Zotero key, never the citation key: `<key>-note.md` for the first note
-  and `<key>-note-<n>.md` for the *n*-th, numbered by the note's position so an empty note
-  or one whose text repeats another's does not renumber the rest. It is a managed
-  attachment like a stored file, so `organize()` moves it with the record, and identical
-  text yields one file through the digest. A note with no text — the default note a new one
-  starts as, or whitespace alone — is reported as `note <key>: no text; skipped` and never
-  written as an empty file, and a trashed note and a note under a trashed item are not
-  converted.
+  written and `<key>-note-<n>.md` for the *n*-th, numbered by the notes that became a file,
+  so a trashed or empty note consumes no number and one whose text repeats another's does
+  not renumber the rest either. It is a managed attachment like a stored file, so
+  `organize()` moves it with the record, and identical text yields one file through the
+  digest. A note with no text — the default note a new one starts as, or whitespace alone —
+  is reported as `note <key>: no text; skipped` and never written as an empty file, and a
+  trashed note and a note under a trashed item are not converted.
 - A stand-alone attachment or note — one Zotero held without a parent item — becomes a File
-  record instead of being dropped (ADR-0018). The record has the CSL type `document`, is
-  titled with the file name and carries the file as a managed attachment: the leaf of
-  `storage:<leaf>` for a stored file, the last component of the path for a linked one, its
-  own title or its URL for a URL-only attachment, which gets no file and a report line, and
-  `<item key>-note.md` for a note. The attachment's `title` field is a description, never
-  the name. The record has no author and no year, so the ordinary key function gives it
-  `anon` and `ensure_unique` makes the next one `anona`; two stand-alone files with the same
-  name share a title and the second folds into the first as a second attachment rather than
+  record instead of being dropped (ADR-0018). A File record carries a file, so only an item
+  that yields one becomes a record: the CSL type `document`, titled with the file name and
+  carrying the file as a managed attachment, which is the leaf of `storage:<leaf>` for a
+  stored file, the last component of the path for a linked one, and `<item key>-note.md` for
+  a note. An item that yields no file is named in the report and leaves no file-less record:
+  a URL-only attachment names its URL with no record, an embedded image is skipped and
+  reported once, a stored or linked file that is missing from disk is one line, and a note
+  with no text is one line. The attachment's `title` field is a description, never the
+  name. The record has no author and no year, so the ordinary key function gives it `anon`
+  and `ensure_unique` makes the next one `anona`; two stand-alone files with the same name
+  share a title and the second folds into the first as a second attachment rather than
   being lost. `find`, `rename`, `organize` and an export treat it like any other record, a
   stand-alone item in the trash is skipped and named, and `ImportReport.file_records`
   counts the ones an import created apart from the items it imported.
