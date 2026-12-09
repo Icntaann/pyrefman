@@ -161,6 +161,10 @@ CREATE TABLE collectionItems (
     orderIndex INT NOT NULL DEFAULT 0,
     PRIMARY KEY (collectionID, itemID)
 );
+CREATE TABLE deletedCollections (
+    collectionID INTEGER PRIMARY KEY,
+    dateDeleted TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 """
 
 #: System item types (``system-107.sql:1,2,4,14,17,33,34``), with the ``display`` flag
@@ -560,6 +564,84 @@ def build_standalone_data_directory(root: Path) -> Path:
     storage_attachment(data_directory, "JJJJ1010", "paper.pdf").write_bytes(STORED_BYTES)
     storage_attachment(data_directory, "MMMM1111", "notes.pdf").write_bytes(SECOND_BYTES)
     storage_attachment(data_directory, "LLLL1212", "trashed.pdf").write_bytes(TRASHED_BYTES)
+    return data_directory
+
+
+def build_collection_data_directory(root: Path) -> Path:
+    """Create the fixture with Zotero's collections and return the data directory.
+
+    The base fixture, plus six collections and the filing a test asserts against: a
+    personal ``Konferenzen`` with a child ``2024``, a personal ``Leseliste``, an ``Alt``
+    in ``deletedCollections``, a ``Leer`` holding no item, and a group ``Lesekreis``.
+    ``AAAA1111`` (item 1) sits in the parent, the child, ``Leseliste`` and the trashed
+    ``Alt``, so its three live memberships prove both the hierarchy and the trash filter;
+    ``GGGG7777`` (item 7) sits in the parent alone; ``ONLY2024`` sits in the child alone, so
+    a reader that invented the ancestor path for it would be caught; ``DDDD4444`` (item 4,
+    the group library) sits in ``Lesekreis``.
+
+    A child attachment (``CHLD0001`` under item 1) is the file a child item contributes to
+    its parent's record, a stand-alone attachment (``PDF00001``, filed in ``Leseliste``) and
+    a stand-alone note (``NOTE0001``, also in ``Leseliste``) are File records carrying a
+    membership of their own. No child item can carry one Zotero does not store —
+    ``triggers.sql:79-94`` forbids it — and a stand-alone item may have one.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        The directory to create the data directory in. It is created if missing.
+
+    Returns
+    -------
+    pathlib.Path
+        The data directory, holding ``zotero.sqlite``, ``storage/`` and the collection rows.
+    """
+    data_directory = build_data_directory(root)
+    connection = sqlite3.connect(database(data_directory))
+    try:
+        connection.execute(
+            "INSERT INTO collections"
+            " (collectionID, collectionName, parentCollectionID, libraryID, key) VALUES"
+            " (1, 'Konferenzen', NULL, 1, 'HHHH1111'),"
+            " (2, '2024', 1, 1, 'IIII2222'),"
+            " (3, 'Leseliste', NULL, 1, 'JJJJ3333'),"
+            " (4, 'Alt', NULL, 1, 'KKKK4444'),"
+            " (5, 'Leer', NULL, 1, 'LLLL5555'),"
+            " (6, 'Lesekreis', NULL, 3, 'MMMM6666')"
+        )
+        connection.executemany(
+            "INSERT INTO collectionItems (collectionID, itemID, orderIndex) VALUES (?, ?, 0)",
+            [(1, 1), (2, 1), (3, 1), (4, 1), (1, 7), (6, 4)],
+        )
+        connection.execute("INSERT INTO deletedCollections (collectionID) VALUES (4)")
+        connection.execute(
+            "INSERT INTO items (itemID, itemTypeID, libraryID, key) VALUES"
+            " (40, 14, 1, 'CHLD0001'),"
+            " (41, 14, 1, 'PDF00001'),"
+            " (42, 4, 1, 'ONLY2024'),"
+            " (43, 1, 1, 'NOTE0001')"
+        )
+        connection.execute(
+            "INSERT INTO itemAttachments (itemID, parentItemID, linkMode, path) VALUES"
+            " (40, 1, 0, 'storage:child.pdf'),"
+            " (41, NULL, 0, 'storage:paper.pdf')"
+        )
+        connection.execute(
+            "INSERT INTO itemNotes (itemID, parentItemID, note, title) VALUES"
+            " (43, NULL, '<div class=\"zotero-note znv1\"><p>Loose thought.</p></div>', '')"
+        )
+        connection.execute(
+            "INSERT INTO itemDataValues (valueID, value) VALUES (30, 'Only in the Child')"
+        )
+        connection.execute("INSERT INTO itemData (itemID, fieldID, valueID) VALUES (42, 110, 30)")
+        connection.executemany(
+            "INSERT INTO collectionItems (collectionID, itemID) VALUES (?, ?)",
+            [(3, 41), (2, 42), (3, 43)],
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    storage_attachment(data_directory, "CHLD0001", "child.pdf").write_bytes(STORED_BYTES)
+    storage_attachment(data_directory, "PDF00001", "paper.pdf").write_bytes(SECOND_BYTES)
     return data_directory
 
 

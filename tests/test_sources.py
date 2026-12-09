@@ -150,7 +150,7 @@ def test_ignore_drops_every_collection_before_the_record_is_accepted(tmp_path: P
 
     (reference,) = manager.find("")
     assert reference.collections == []
-    assert any("dropped" in warning for warning in report.warnings), report.warnings
+    assert report.warnings == ["smith2020: 1 collection dropped"]
 
 
 def test_an_unknown_source_name_lists_the_known_ones(tmp_path: Path) -> None:

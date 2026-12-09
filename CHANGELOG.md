@@ -76,8 +76,9 @@ separately, so one entry per package.
   collections="store")` reads it through the ordinary accept path, so duplicate detection,
   merge, keys and the report behave as for any import; a managed file is copied in and an
   unmanaged one is recorded where it lies with its digest. `collections="ignore"` drops
-  every membership before the record is accepted. The Source contract is separate from
-  `Importer`, which stays one file in and entries out.
+  every membership before the record is accepted, and the report names how many
+  memberships each record dropped, counted from the paths the Source resolved. The Source
+  contract is separate from `Importer`, which stays one file in and entries out.
 - A Source says when a record is a File record — a file it held without a bibliography —
   with `SourceRecord.file_record`, because `document` is also an ordinary item type and the
   type alone cannot mark one. `ImportReport.file_records` lists the File records an import
@@ -685,6 +686,18 @@ separately, so one entry per package.
   being lost. `find`, `rename`, `organize` and an export treat it like any other record, a
   stand-alone item in the trash is skipped and named, and `ImportReport.file_records`
   counts the ones an import created apart from the items it imported.
+- Zotero's collections become the record's own `collections` field (ADR-0017), one full
+  slash-separated path per membership such as `Konferenzen/2024`. One recursive query
+  resolves every path for the whole library, anchored at top-level collections so a corrupt
+  cycle is never entered (a chain deeper than 64 is truncated); a collection in
+  `deletedCollections` contributes no path without costing the item's other memberships, and
+  a collection holding no item is never invented as a record or a directory. Membership is
+  not inherited, so an item in a parent and its child carries both paths, and a stand-alone
+  attachment or note that becomes a File record carries its own.
+  `import_source("zotero", collections="ignore")` drops them before the record is accepted,
+  and the report names how many memberships each record dropped, counted from the resolved
+  paths so it describes what the user actually lost. The read stays read-only, and no
+  collection reaches a CSL, BibTeX or RIS export.
 - The database is opened read-only through a `mode=ro` URI with `query_only` set, in one
   transaction, so the read sees a single snapshot and completes while Zotero holds the
   database open in WAL mode: an item Zotero commits is read, an open write transaction is

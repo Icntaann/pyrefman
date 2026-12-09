@@ -137,6 +137,33 @@ SELECT it.itemID AS itemID, t.name AS name
  ORDER BY it.itemID
 """
 
+#: Every membership of every item that survives the trash, as the full slash-separated
+#: path of the collection it names. One recursive pass for the whole library: a path is
+#: the chain of ``collectionName`` segments from the top, so ``Konferenzen/2024`` stays
+#: distinguishable from a flat ``2024``. A collection in ``deletedCollections`` is dropped
+#: from the tree with everything beneath it, which removes the membership without losing
+#: the item's other memberships. The walk anchors at top-level collections, so a corrupt
+#: cycle — every member of which has a parent — is never entered and contributes no path;
+#: ``depth < 64`` truncates a chain deeper than that rather than recursing without bound.
+_COLLECTIONS = """
+WITH RECURSIVE tree(collectionID, path, depth) AS (
+  SELECT c.collectionID, c.collectionName, 1
+    FROM collections c
+   WHERE c.parentCollectionID IS NULL
+     AND c.collectionID NOT IN (SELECT collectionID FROM deletedCollections)
+  UNION ALL
+  SELECT c.collectionID, tree.path || '/' || c.collectionName, tree.depth + 1
+    FROM collections c
+    JOIN tree ON c.parentCollectionID = tree.collectionID
+   WHERE tree.depth < 64
+     AND c.collectionID NOT IN (SELECT collectionID FROM deletedCollections)
+)
+SELECT ci.itemID AS itemID, tree.path AS path
+  FROM collectionItems ci
+  JOIN tree ON tree.collectionID = ci.collectionID
+ ORDER BY ci.itemID, tree.path
+"""
+
 #: Every attachment that hangs off a parent, with the attachment's own key, the parent's
 #: type and the trash state of the parent and of the note-then-item chain. A stand-alone
 #: attachment has no parent and is read by :data:`_STANDALONE_ATTACHMENTS`; the joins to
@@ -386,6 +413,7 @@ class ZoteroSource:
                 notes,
                 standalone_attachments,
                 standalone_notes,
+                collections,
             ) = self._snapshot(path)
         except sqlite3.DatabaseError as error:
             raise ValueError(f"{path} could not be read as a Zotero database ({error})") from error
@@ -399,7 +427,9 @@ class ZoteroSource:
         base = _base_attachment_path(self.data_directory, self._prefs_file)
         for row in items:
             item_id = int(row["itemID"])
-            key, category, reason, record = self._record(row, values, creators, tags, unmapped)
+            key, category, reason, record = self._record(
+                row, values, creators, tags, collections, unmapped
+            )
             if record is not None:
                 files, attachment_warnings = _attachment_files(
                     attachments.get(item_id, []), self.data_directory, base, values, reported_images
@@ -424,6 +454,7 @@ class ZoteroSource:
                     values,
                     base,
                     reported_images,
+                    tuple(collections.get(item_id, ())),
                 )
                 warnings.extend(file_warnings)
                 if record is not None:
@@ -493,6 +524,7 @@ class ZoteroSource:
         dict[int, list[sqlite3.Row]],
         dict[int, sqlite3.Row],
         dict[int, sqlite3.Row],
+        dict[int, list[str]],
     ]:
         """Read every item, its metadata and its attachments in one snapshot.
 
@@ -520,6 +552,10 @@ class ZoteroSource:
             Item id to the attachment row of an attachment that hangs on no parent.
         standalone_notes : dict
             Item id to the note row of a note that hangs on no parent.
+        collections : dict
+            Item id to the full paths of the Collections it is filed in, in path order.
+            An item filed in no collection is absent, and a collection in Zotero's trash
+            contributes no path.
         """
         uri = f"file:{quote(str(path.resolve()))}?mode=ro"
         connection = sqlite3.connect(uri, uri=True)
@@ -561,6 +597,9 @@ class ZoteroSource:
             standalone_notes: dict[int, sqlite3.Row] = {}
             for row in connection.execute(_STANDALONE_NOTES):
                 standalone_notes[int(row["itemID"])] = row
+            collections: dict[int, list[str]] = {}
+            for row in connection.execute(_COLLECTIONS):
+                collections.setdefault(int(row["itemID"]), []).append(str(row["path"]))
             return (
                 items,
                 values,
@@ -570,6 +609,7 @@ class ZoteroSource:
                 notes,
                 standalone_attachments,
                 standalone_notes,
+                collections,
             )
         finally:
             connection.close()
@@ -580,6 +620,7 @@ class ZoteroSource:
         values: dict[int, dict[str, str]],
         creators: dict[int, list[_Creator]],
         tags: dict[int, list[str]],
+        collections: dict[int, list[str]],
         unmapped: set[tuple[int, str, str]],
     ) -> tuple[str, str | None, str | None, SourceRecord | None]:
         """Decide what one item becomes: a record, a reported skip, or nothing.
@@ -594,6 +635,8 @@ class ZoteroSource:
             Item id to its creator credits.
         tags : dict
             Item id to its tag names.
+        collections : dict
+            Item id to the full paths of the Collections it is filed in.
         unmapped : set
             The library-scoped names that had no CSL counterpart, which this method adds
             to; the caller reports the set once at the end of the read.
@@ -638,7 +681,17 @@ class ZoteroSource:
         if csl_type is None:
             csl_type = FALLBACK_TYPE
             unmapped.add((library_id, "item type", type_name))
-        return key, None, None, SourceRecord(fields=fields, source=self.name, type=csl_type)
+        return (
+            key,
+            None,
+            None,
+            SourceRecord(
+                fields=fields,
+                source=self.name,
+                type=csl_type,
+                collections=tuple(collections.get(item_id, ())),
+            ),
+        )
 
     def _file_record(
         self,
@@ -648,6 +701,7 @@ class ZoteroSource:
         values: dict[int, dict[str, str]],
         base_attachment_path: Path | None,
         reported_images: set[str],
+        collections: tuple[str, ...],
     ) -> tuple[SourceRecord | None, list[SourceFile], list[str], str | None, str | None]:
         """Turn a stand-alone attachment or note into a File record of its own.
 
@@ -671,6 +725,10 @@ class ZoteroSource:
             The base attachment path a relative linked file resolves against.
         reported_images : set of str
             Attachment keys whose embedded image was already reported.
+        collections : tuple of str
+            The full paths of the Collections this item is filed in. Zotero forbids a
+            child item any membership of its own, so every membership here is the
+            stand-alone item's own.
 
         Returns
         -------
@@ -703,6 +761,7 @@ class ZoteroSource:
                     source=self.name,
                     type="document",
                     file_record=True,
+                    collections=collections,
                 ),
                 note_files,
                 note_warnings,
@@ -757,6 +816,7 @@ class ZoteroSource:
                 source=self.name,
                 type="document",
                 file_record=True,
+                collections=collections,
             ),
             files,
             warnings,

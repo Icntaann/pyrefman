@@ -192,7 +192,8 @@ class Importing:
             ``added``, ``merged``, ``files``, ``warnings`` and ``file_records``. What a
             Source could not read is named in ``warnings``; ``skipped`` stays empty
             because it counts a file that carried nothing. A Source that read nothing
-            returns an empty report rather than raising.
+            returns an empty report rather than raising. An import that dropped
+            Collections names each record and the number of memberships it lost.
 
         Raises
         ------
@@ -218,9 +219,10 @@ class Importing:
 
         for record in list(records):
             reference = self._accept_source_record(record, source.name, collections, report)
-            dropped = collections == "ignore" and record.collections
-            if dropped:
-                report.warnings.append(f"{reference.citation_key}: collections dropped")
+            if collections == "ignore" and record.collections:
+                count = len(record.collections)
+                noun = "collection" if count == 1 else "collections"
+                report.warnings.append(f"{reference.citation_key}: {count} {noun} dropped")
             for source_file in record.files:
                 try:
                     attachment = self._place(source_file, reference, source.name)
