@@ -45,12 +45,22 @@ manager = ReferenceManager("library")  # finds the installed plugins
 # manager's own registry, so its importers, exporters and resolvers stay registered.
 manager.registry.register("sources", ZoteroSource("/home/me/Zotero"))
 
+# A Linked Attachment Base Directory is a pref in Zotero's profile, which modern
+# Zotero keeps apart from the data directory: name its prefs.js (or profile folder).
+manager.registry.register(
+    "sources",
+    ZoteroSource("/home/me/Zotero", prefs_file="/home/me/.zotero/zotero/abc123.default"),
+)
+
 report = manager.import_source("zotero")
 ```
 
 Installing the package is enough for the default: a Source built without an argument reads
 `~/Zotero`. The registration above is for another data directory, or for pointing at a
-`storage/` directory, which is read as the data directory around it.
+`storage/` directory, which is read as the data directory around it. A `prefs_file` is
+only needed for a relative linked attachment; without one, the Source looks for `prefs.js`
+in the data directory and then its parent, the legacy layout where the database sits in a
+profile's `zotero/` folder.
 
 A report names every item it left behind, with a closing count: `3 items skipped: 1 in the
 trash, 1 under an item in the trash, 1 without a title`.
@@ -68,6 +78,35 @@ directory; the only file a read may create is SQLite's own `-shm` companion.
 - **No network.** A read is a read: nothing is looked up or enriched.
 - **A snapshot.** Running the import again adds nothing, because the library deduplicates
 by identifier and title; the second report shows the merges.
+
+### Attachments
+
+The files arrive with their records, and Zotero's link mode decides what happens to each
+one:
+
+| `linkMode` | Zotero's name | What the import does |
+|---|---|---|
+| 0 | `imported_file` | Copies `storage/<key>/<leaf>` into the record's directory and marks it managed; `organize()` moves it with the record. |
+| 1 | `imported_url` | Copies the snapshot's entry file the same way. A snapshot is a directory, so the report names the file it copied and says its other assets were not. |
+| 2 | `linked_file` | Records the file where it lies, unmanaged, at its absolute path and with its sha256; `organize()` never moves it. |
+| 3 | `linked_url` | Creates no file and names the URL in the report. |
+| 4 | `embedded_image` | Skips the bytes and reports the attachment once. |
+
+An `attachments:<relative>` linked path resolves through the
+`extensions.zotero.baseAttachmentPath` pref in Zotero's profile `prefs.js`; without a
+pref that names it, or when the path leaves the base directory, the attachment is reported
+and no path is invented. Modern Zotero keeps the profile apart from the data directory, so
+pass `prefs_file` (the file or its profile folder); with none, `<data>/prefs.js` and then
+`<data>/../prefs.js` are tried for the legacy layout. A stored file that is gone, an empty
+stored path, a leaf containing a separator, a key outside Zotero's `[A-Z0-9]{8}` shape and
+an unknown link mode are one report line each, so every other item still imports. Zotero's
+own `.zotero*` files inside a storage directory are not attachments and are skipped. A
+trashed attachment, and one under a trashed item or a note filed under one, stays skipped
+with the rest of the trash.
+
+The same bytes reach a record once: `attach()` compares the digest, so two attachment rows
+that point at one file, or a second import of the same library, add no second copy. Two
+different records each own their own copy — that is not a duplicate.
 
 ## What it reads from RDF
 
