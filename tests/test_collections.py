@@ -7,9 +7,15 @@ tree: filing a record must not move a file.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
+
+from support import StubImporter, stub_kind, write
 
 from pyrefman import ReferenceManager
+from pyrefman.core.importing import ImportedEntry
+from pyrefman.plugins import Registry
 
 WIDGETS = {
     "title": "On Widgets",
@@ -77,3 +83,56 @@ def test_the_path_of_a_record_filed_beneath_stays_as_it_is(tmp_path: Path) -> No
     found = manager.find(collection="Konferenzen")
 
     assert [reference.collections for reference in found] == [["Konferenzen/2024"]]
+
+
+@dataclass
+class FakeResolver:
+    name: str = "arxiv"
+    schemes: tuple[str, ...] = ("arxiv",)
+    fields: dict[str, Any] | None = None
+
+    def resolve(self, identifier: str) -> tuple[dict[str, Any] | None, str | None]:
+        return dict(self.fields or WIDGETS), None
+
+
+def manager_with_resolver(tmp_path: Path, custom: dict[str, Any]) -> ReferenceManager:
+    registry = Registry()
+    registry.register("identifiers", stub_kind("arxiv"))
+    registry.register("resolvers", FakeResolver(fields=WIDGETS | {"custom": custom}))
+    return ReferenceManager(tmp_path / "library", registry=registry)
+
+
+def test_a_resolver_payload_cannot_file_a_reference(tmp_path: Path) -> None:
+    manager = manager_with_resolver(tmp_path, {"collections": ["Konferenzen/2024"]})
+
+    reference = manager.add(identifier="arXiv:2101.00001", type="article-journal")
+
+    assert reference is not None
+    assert reference.collections == []
+    assert reference.refman_extra == {}
+    assert manager.last_resolution is not None
+    assert any("collections" in note for note in manager.last_resolution.notes)
+
+
+def test_a_file_payload_cannot_file_a_reference(tmp_path: Path) -> None:
+    importer = StubImporter(
+        name="stub",
+        entries=[
+            ImportedEntry(
+                key="smith2020",
+                type="article-journal",
+                fields={"title": "On Widgets"},
+                source="stub",
+                custom={"collections": ["Konferenzen/2024"]},
+            )
+        ],
+    )
+    registry = Registry()
+    registry.register("importers", importer)
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+
+    manager.import_from(write(tmp_path, "in.pdf", "stub"), fmt="stub")
+
+    imported = manager.find("widgets")[0]
+    assert imported.collections == []
+    assert imported.refman_extra == {}
