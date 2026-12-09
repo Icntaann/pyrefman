@@ -307,6 +307,38 @@ class ZoteroSource:
     it does not, this Source checks the data directory for ``prefs.js`` and then its parent,
     which covers the legacy ``-datadir <profile>`` layout where the database sits in
     ``<profile>/zotero/``.
+
+    Examples
+    --------
+    Zotero's default data directory, through the façade, which is all an ordinary import
+    needs::
+
+        from pyrefman import ReferenceManager
+
+        manager = ReferenceManager("Library")
+        report = manager.import_source("zotero")     # reads ~/Zotero/zotero.sqlite
+        report.added, report.files, report.file_records, report.warnings
+
+    A library somewhere else, or one whose linked files resolve through a profile; the
+    Source is replaced on the manager's own registry, so its importers and exporters stay
+    registered::
+
+        from pyrefman_zotero import ZoteroSource
+
+        manager.registry.register("sources", ZoteroSource("/home/me/Zotero"))
+        manager.registry.register(
+            "sources",
+            ZoteroSource("/home/me/Zotero", prefs_file="/home/me/.zotero/zotero/abc.default"),
+        )
+
+    A one-off migration that leaves the old filing behind::
+
+        manager.import_source("zotero", collections="ignore")
+
+    A second run adds nothing, because identity and title decide::
+
+        again = manager.import_source("zotero")
+        again.added, again.merged      # (0, 7) for a seven-record library
     """
 
     name = "zotero"
