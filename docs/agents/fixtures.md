@@ -135,3 +135,26 @@ an abbreviation.
 Two envelopes: a bare `<record>` and the SRU response wrapping it, with and without the
 `marc:` prefix. Indicators carry meaning (`773 0,8`, `264 ind2=1` publishes, `ind2=4` does
 not), the page range uses `--`, and `leader`/`008` are positional rather than named.
+
+## Zotero database
+
+`sources/zotero` is the application source, not an export: there is no sample `zotero.sqlite`
+to lift, so a test builds a synthetic one from the schema.
+
+- `sources/zotero/resource/schema/userdata.sql` — the user-data tables: `items`, `itemData`,
+  `itemDataValues`, `creators`, `tags`, `collections`, `libraries`, `itemAttachments`,
+  `itemNotes`, `deletedItems`, and the `*Combined` tables Zotero actually queries.
+- `sources/zotero/resource/schema/system-107.sql` — the seed rows: item types, fields,
+  creator types and `baseFieldMappings` (a `case` stores its title in `caseName`, not `title`).
+- `sources/zotero/resource/schema/triggers.sql` — the constraints a reader relies on: a child
+  item has no collection of its own, and a membership stays in its library.
+- `sources/zotero/test/tests/data/test.sqlite` — real SQLite but a single `test` table; the
+  Mendeley fixture beside it is encrypted, not a database. Neither is a usable fixture.
+
+The data directory holds `zotero.sqlite` and `storage/<ITEMKEY>/<file>`. Zotero's profile is
+elsewhere and holds `prefs.js`; `extensions.zotero.baseAttachmentPath` there is the only way
+to resolve a linked file stored as `attachments:<rel>`. Link modes are 0 imported file,
+1 imported URL snapshot, 2 linked file, 3 linked URL, 4 embedded image
+(`sources/zotero/chrome/content/zotero/xpcom/attachments.js`). `resource/schema/global/` is an
+empty submodule in this clone, so Zotero's authoritative CSL mapping is unavailable; use the
+repo's own table.

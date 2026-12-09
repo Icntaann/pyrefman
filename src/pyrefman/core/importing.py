@@ -110,7 +110,7 @@ class ImportedEntry(FieldPayload):
     warnings: tuple[str, ...] = ()
 
 
-@dataclass
+@dataclass(kw_only=True)
 class ImportReport:
     """The account of an import: what came in, what folded, what was skipped.
 

@@ -108,9 +108,11 @@ def test_every_declared_group_maps_to_a_documented_port() -> None:
 
 def test_every_declared_group_is_listed_in_the_plugin_documentation() -> None:
     plugins_rst = (DOCS / "plugins.rst").read_text(encoding="utf-8")
+    guide = (DOCS / "guide.rst").read_text(encoding="utf-8")
 
     for group in GROUPS.values():
         assert f"``{group}``" in plugins_rst, f"docs/plugins.rst does not list {group}"
+        assert f"``{group}``" in guide, f"docs/guide.rst does not list {group}"
 
 
 def implementations() -> dict[str, list[str]]:
