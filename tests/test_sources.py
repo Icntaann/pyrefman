@@ -302,6 +302,64 @@ def test_a_linked_file_stays_where_it_lies_and_is_recorded_unmanaged(tmp_path: P
     assert external.exists(), "organising never moves a file the library does not own"
 
 
+def test_a_file_record_is_counted_separately_from_the_items_a_source_imports(
+    tmp_path: Path,
+) -> None:
+    manager = manager_for_source(
+        tmp_path,
+        FakeSource(
+            records=[
+                SourceRecord(
+                    fields=WIDGETS, source="fake", key="smith2020", type="article-journal"
+                ),
+                SourceRecord(
+                    fields={"title": "paper.pdf"},
+                    source="fake",
+                    key="",
+                    type="document",
+                    file_record=True,
+                ),
+            ]
+        ),
+    )
+
+    report = manager.import_source("fake")
+
+    (item,) = manager.find("smith2020")
+    (file_record,) = manager.find("paper.pdf")
+    assert file_record.type == "document"
+    assert file_record.citation_key == "anon"
+    assert report.added == [item.id, file_record.id]
+    assert report.file_records == [file_record.id]
+    assert report.merged == []
+
+
+def test_a_file_record_that_folds_into_a_known_one_is_not_counted_as_created(
+    tmp_path: Path,
+) -> None:
+    source = FakeSource(
+        records=[
+            SourceRecord(
+                fields={"title": "paper.pdf"},
+                source="fake",
+                key="",
+                type="document",
+                file_record=True,
+            )
+        ]
+    )
+    manager = manager_for_source(tmp_path, source)
+    first = manager.import_source("fake")
+    (created,) = manager.find("paper.pdf")
+
+    second = manager.import_source("fake")
+
+    assert first.file_records == [created.id]
+    assert second.added == []
+    assert second.merged == [created.id]
+    assert second.file_records == []
+
+
 def test_a_registry_without_a_source_lists_an_empty_group_and_warns_about_nothing(
     tmp_path: Path,
 ) -> None:

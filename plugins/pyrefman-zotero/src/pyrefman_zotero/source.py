@@ -40,10 +40,11 @@ from .mapping import (
 )
 
 #: Every note that hangs off an item, in the order its own ``itemID`` gives it. A note is
-#: an item row plus this row, so the note's key comes from ``items``; a stand-alone note has
-#: no ``parentItemID`` and is #87's, and a note in a feed library or in the trash is not an
-#: imported record's note. The text is converted, never the ``title`` column: Zotero stores
-#: the first 120 characters of the note there for its item list.
+#: an item row plus this row, so the note's key comes from ``items``; a note with no
+#: ``parentItemID`` is a stand-alone note and is read by :data:`_STANDALONE_NOTES`, and a
+#: note in a feed library or in the trash is not an imported record's note. The text is
+#: converted, never the ``title`` column: Zotero stores the first 120 characters of the
+#: note there for its item list.
 _ITEM_NOTES = """
 SELECT n.itemID AS itemID,
        n.parentItemID AS parentItemID,
@@ -138,9 +139,10 @@ SELECT it.itemID AS itemID, t.name AS name
 
 #: Every attachment that hangs off a parent, with the attachment's own key, the parent's
 #: type and the trash state of the parent and of the note-then-item chain. A stand-alone
-#: attachment has no parent and is #86's; the joins to ``items`` are what make this a
-#: child-only read without a second query. A feed library is left out here, so a feed
-#: note's image is never reported as an attachment of an imported record.
+#: attachment has no parent and is read by :data:`_STANDALONE_ATTACHMENTS`; the joins to
+#: ``items`` are what make this a child-only read without a second query. A feed library is
+#: left out here, so a feed note's image is never reported as an attachment of an imported
+#: record.
 _ATTACHMENTS = """
 SELECT a.itemID AS itemID,
        a.parentItemID AS parentItemID,
@@ -163,6 +165,43 @@ SELECT a.itemID AS itemID,
   JOIN libraries l ON l.libraryID = p.libraryID
  WHERE l.type <> 'feed'
  ORDER BY a.parentItemID, a.itemID
+"""
+
+#: Every note that hangs on no item. ``itemNotes.parentItemID`` is nullable
+#: (``userdata.sql:194-201``), and ADR-0018 turns such a note into a File record of its
+#: own instead of dropping it. A note with a parent is #86's.
+_STANDALONE_NOTES = """
+SELECT n.itemID AS itemID,
+       n.note AS note,
+       i.key AS itemKey,
+       EXISTS (SELECT 1 FROM deletedItems WHERE itemID = n.itemID) AS trashed
+  FROM itemNotes n
+  JOIN items i ON i.itemID = n.itemID
+  JOIN libraries l ON l.libraryID = i.libraryID
+ WHERE n.parentItemID IS NULL
+   AND l.type <> 'feed'
+ ORDER BY n.itemID
+"""
+
+#: Every attachment that hangs on no item, with the ``linkMode`` and ``path`` the file
+#: rules dispatch on. ``itemAttachments.parentItemID`` is nullable
+#: (``userdata.sql:205-220``); the item row already carries the trash state, so a
+#: parentless row is reported as untrashed here — it only reaches the file rules when the
+#: item itself is not in the trash.
+_STANDALONE_ATTACHMENTS = """
+SELECT a.itemID AS itemID,
+       a.linkMode AS linkMode,
+       a.path AS path,
+       i.key AS itemKey,
+       0 AS trashed,
+       0 AS parentTrashed,
+       0 AS grandparentTrashed
+  FROM itemAttachments a
+  JOIN items i ON i.itemID = a.itemID
+  JOIN libraries l ON l.libraryID = i.libraryID
+ WHERE a.parentItemID IS NULL
+   AND l.type <> 'feed'
+ ORDER BY a.itemID
 """
 
 #: Zotero's link modes (``attachments.js:35-39``). The integer is what the database
@@ -208,10 +247,11 @@ class ZoteroSource:
     which items become records, maps the bibliographic substance of each one, hands the
     files its attachments point at to the record, and puts what could not be represented
     in the report. Each note an item carries arrives as a Markdown file on that record, so
-    a note is read but is still not a record of its own: a file an attachment under the
-    note holds reaches no record, and an embedded image among them is reported once. A
-    stand-alone note is #87's. Collections are #88's and reach this Source through the
-    model's own field rather than through the CSL fields.
+    a child note is read but is still not a record of its own: a file an attachment under
+    the note holds reaches no record, and an embedded image among them is reported once. A
+    stand-alone attachment or note — one that hangs on no item — is a File record of its
+    own, of CSL type ``document`` (ADR-0018). Collections are #88's and reach this Source
+    through the model's own field rather than through the CSL fields.
 
     Attributes
     ----------
@@ -304,7 +344,11 @@ class ZoteroSource:
             handed over managed so the library copies and digests it; a linked file is
             handed over unmanaged, at its absolute path, with its digest. Each note the
             item carries is a managed Markdown file of its own, named after the item's
-            Zotero key.
+            Zotero key. A stand-alone attachment or note — one that hangs on no item — is
+            a File record of type ``document``, titled with its file name and carrying
+            that file, in the same order. It says ``file_record=True`` so the import report
+            counts it apart from the items imported; an ordinary Zotero ``document`` item
+            is not one.
         warnings : list of str
             One line per item that was skipped, naming its key and the reason: in the
             trash, under a trashed item, or without a title. One line per attachment the
@@ -333,7 +377,16 @@ class ZoteroSource:
                 f"holding {DATABASE_NAME}"
             )
         try:
-            items, values, creators, tags, attachments, notes = self._snapshot(path)
+            (
+                items,
+                values,
+                creators,
+                tags,
+                attachments,
+                notes,
+                standalone_attachments,
+                standalone_notes,
+            ) = self._snapshot(path)
         except sqlite3.DatabaseError as error:
             raise ValueError(f"{path} could not be read as a Zotero database ({error})") from error
 
@@ -361,13 +414,32 @@ class ZoteroSource:
                 warnings.extend(note_warnings)
                 continue
             if category is None or reason is None:
+                # A child item is not a record of its own; a stand-alone one is a File
+                # record. Both reach here with no category: the child stays silent, the
+                # stand-alone item is decided below.
+                record, files, file_warnings, category, reason = self._file_record(
+                    row,
+                    standalone_attachments.get(item_id),
+                    standalone_notes.get(item_id),
+                    values,
+                    base,
+                    reported_images,
+                )
+                warnings.extend(file_warnings)
+                if record is not None:
+                    if files:
+                        record = replace(record, files=tuple(files))
+                    records.append(record)
+                    continue
+            if category is None or reason is None:
                 continue
             warnings.append(f"{key}: {reason}; skipped")
             skipped[category] = skipped.get(category, 0) + 1
-        # A note becomes a file on its item's record, never a record, so an attachment
-        # under a note has no record to join: it still gets a normal line for a mode that
-        # names no file (a URL, a linked file) and is reported once when it is an embedded
-        # image.
+        # An attachment under a child note has no record to join, because #86 makes the
+        # note a file on its parent's record. A stand-alone note is a File record itself,
+        # but its own children follow the same rule: a mode that names no file still gets
+        # its normal line, an embedded image is reported once, and a trashed note's
+        # children stay silent with it.
         for parent_id, rows in attachments.items():
             if parent_id in attached_items or not rows:
                 continue
@@ -419,6 +491,8 @@ class ZoteroSource:
         dict[int, list[str]],
         dict[int, list[sqlite3.Row]],
         dict[int, list[sqlite3.Row]],
+        dict[int, sqlite3.Row],
+        dict[int, sqlite3.Row],
     ]:
         """Read every item, its metadata and its attachments in one snapshot.
 
@@ -442,6 +516,10 @@ class ZoteroSource:
             Parent item id to the attachment rows that hang off it, in item order.
         notes : dict
             Parent item id to the note rows that hang off it, in note order.
+        standalone_attachments : dict
+            Item id to the attachment row of an attachment that hangs on no parent.
+        standalone_notes : dict
+            Item id to the note row of a note that hangs on no parent.
         """
         uri = f"file:{quote(str(path.resolve()))}?mode=ro"
         connection = sqlite3.connect(uri, uri=True)
@@ -477,7 +555,22 @@ class ZoteroSource:
             notes: dict[int, list[sqlite3.Row]] = {}
             for row in connection.execute(_ITEM_NOTES):
                 notes.setdefault(int(row["parentItemID"]), []).append(row)
-            return items, values, creators, tags, attachments, notes
+            standalone_attachments: dict[int, sqlite3.Row] = {}
+            for row in connection.execute(_STANDALONE_ATTACHMENTS):
+                standalone_attachments[int(row["itemID"])] = row
+            standalone_notes: dict[int, sqlite3.Row] = {}
+            for row in connection.execute(_STANDALONE_NOTES):
+                standalone_notes[int(row["itemID"])] = row
+            return (
+                items,
+                values,
+                creators,
+                tags,
+                attachments,
+                notes,
+                standalone_attachments,
+                standalone_notes,
+            )
         finally:
             connection.close()
 
@@ -546,6 +639,166 @@ class ZoteroSource:
             csl_type = FALLBACK_TYPE
             unmapped.add((library_id, "item type", type_name))
         return key, None, None, SourceRecord(fields=fields, source=self.name, type=csl_type)
+
+    def _file_record(
+        self,
+        row: sqlite3.Row,
+        attachment_row: sqlite3.Row | None,
+        note_row: sqlite3.Row | None,
+        values: dict[int, dict[str, str]],
+        base_attachment_path: Path | None,
+        reported_images: set[str],
+    ) -> tuple[SourceRecord | None, list[SourceFile], list[str], str | None, str | None]:
+        """Turn a stand-alone attachment or note into a File record of its own.
+
+        ADR-0018: the record has the CSL type ``document``, the file name as its title and
+        no other bibliographic field, and the file it names as its Attachment. The key is
+        left to the library, so the ordinary key function and ``ensure_unique`` decide it.
+
+        Parameters
+        ----------
+        row : sqlite3.Row
+            One row of :data:`_ITEMS`, already known not to be trashed.
+        attachment_row : sqlite3.Row or None
+            The item's :data:`_STANDALONE_ATTACHMENTS` row, or ``None`` when the item is
+            not a stand-alone attachment.
+        note_row : sqlite3.Row or None
+            The item's :data:`_STANDALONE_NOTES` row, or ``None``.
+        values : dict
+            Item id to Zotero field name to value, for the title a URL-only attachment
+            falls back to.
+        base_attachment_path : pathlib.Path or None
+            The base attachment path a relative linked file resolves against.
+        reported_images : set of str
+            Attachment keys whose embedded image was already reported.
+
+        Returns
+        -------
+        record : SourceRecord or None
+            The File record, or ``None`` when the item is an embedded image, carries an
+            unknown link mode, names no title, or is a note with no text. A URL-only
+            attachment is a record with no file.
+        files : list of SourceFile
+            The one file the record carries, or an empty list when the item names none,
+            as a URL-only attachment and a note with no text do.
+        warnings : list of str
+            One line per file the item names but could not hand over, one line for a mode
+            that names no file (a URL-only attachment, an embedded image), and a note's
+            own line when it has no text. The children of a stand-alone note are reported
+            by the caller, not here.
+        category : str or None
+            The skip category the closing count uses, or ``None`` when a record was made
+            and when the item was already named in ``warnings``.
+        reason : str or None
+            Why the item is not a record, for its own line in the report.
+        """
+        key = str(row["itemKey"])
+        if note_row is not None:
+            note_files, note_warnings = _note_files([note_row], key)
+            if not note_files:
+                return None, [], note_warnings, None, None
+            return (
+                SourceRecord(
+                    fields={"title": note_files[0].name},
+                    source=self.name,
+                    type="document",
+                    file_record=True,
+                ),
+                note_files,
+                note_warnings,
+                None,
+                None,
+            )
+        if attachment_row is None:
+            return None, [], [], None, None
+
+        mode = int(attachment_row["linkMode"] or 0)
+        stored = _optional(attachment_row["path"])
+        files: list[SourceFile] = []
+        warnings: list[str] = []
+        if mode == _IMPORTED_FILE or mode == _IMPORTED_URL:
+            source_file, line = _stored_file(attachment_row, self.data_directory)
+            if source_file is not None:
+                assert source_file.path is not None
+                files.append(source_file)
+                if mode == _IMPORTED_URL and _has_snapshot_assets(source_file.path):
+                    warnings.append(
+                        f"attachment {key}: snapshot: only {source_file.path.name} copied; "
+                        f"the snapshot's other assets were not copied"
+                    )
+            elif line is not None:
+                warnings.append(line)
+        elif mode == _LINKED_FILE:
+            source_file, line = _linked_file(attachment_row, base_attachment_path)
+            if source_file is not None:
+                files.append(source_file)
+            elif line is not None:
+                warnings.append(line)
+        elif mode == _LINKED_URL:
+            warnings.append(_url_only_warning(attachment_row, values))
+        elif mode == _EMBEDDED_IMAGE:
+            line = _embedded_image_warning(attachment_row, reported_images)
+            if line is not None:
+                warnings.append(line)
+            return None, [], warnings, None, None
+        else:
+            warnings.append(f"attachment {key}: unknown link mode {mode}")
+            return None, [], warnings, None, None
+
+        title = _file_name(mode, stored)
+        if not title and mode == _LINKED_URL:
+            item_values = values.get(int(attachment_row["itemID"]), {})
+            title = (item_values.get("title") or item_values.get("url") or "").strip()
+        if not title:
+            return None, [], warnings, "untitled", "no title"
+        return (
+            SourceRecord(
+                fields={"title": title},
+                source=self.name,
+                type="document",
+                file_record=True,
+            ),
+            files,
+            warnings,
+            None,
+            None,
+        )
+
+
+def _file_name(mode: int, stored: str | None) -> str | None:
+    """The file name a stand-alone attachment's record is titled with.
+
+    Zotero's link mode says where the name sits: a stored file's ``path`` is
+    ``storage:<leaf>`` and a linked file's is the path it lies at. The attachment's own
+    ``title`` field is a description such as ``Full Text PDF``, never this name
+    (``item.js:3654-3682``).
+
+    Parameters
+    ----------
+    mode : int
+        Zotero's ``linkMode``.
+    stored : str or None
+        The attachment's ``path`` column.
+
+    Returns
+    -------
+    str or None
+        The file name, or ``None`` when the row names no readable path — which is every
+        URL-only attachment, a stored path missing its prefix or carrying a separator,
+        and an embedded image.
+    """
+    if not stored:
+        return None
+    if mode == _IMPORTED_FILE or mode == _IMPORTED_URL:
+        if not stored.startswith(_STORAGE_PREFIX):
+            return None
+        leaf = stored[len(_STORAGE_PREFIX) :]
+        if not leaf or "/" in leaf or "\\" in leaf:
+            return None
+        return leaf
+    if mode == _LINKED_FILE:
+        return Path(stored).name or None
+    return None
 
 
 def _mapped_fields(values: dict[str, str]) -> tuple[dict[str, Any], set[str]]:

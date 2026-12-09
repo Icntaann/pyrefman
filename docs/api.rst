@@ -100,7 +100,9 @@ Reports
 -------
 
 What every call returns instead of raising: the shape of an import, a merge, a reconcile, a
-conformance check, an organize run.
+conformance check, an organize run. An import from a Source counts the File records it
+created apart from the items it imported: ``added`` holds every record created, and
+``file_records`` names the stand-alone attachments and notes among them.
 
 .. autosummary::
    :toctree: generated
