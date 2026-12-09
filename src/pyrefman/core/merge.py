@@ -116,6 +116,17 @@ def _union_attachments(keep: Reference, other: Reference, report: MergeReport) -
         report.attachments_added += 1
 
 
+def _union_collections(keep: Reference, other: Reference) -> None:
+    """File the survivor into every collection either record was filed in.
+
+    Order is the survivor's, then whatever the folded record adds, so a merge reads as
+    the older filing with the newcomer's places appended.
+    """
+    for path in other.collections:
+        if path not in keep.collections:
+            keep.collections.append(path)
+
+
 def merge(keep: Reference, other: Reference) -> tuple[Reference, MergeReport]:
     """Fold ``other`` into ``keep``; the result keeps ``keep``'s identity and key.
 
@@ -135,8 +146,8 @@ def merge(keep: Reference, other: Reference) -> tuple[Reference, MergeReport]:
     -------
     merged : Reference
         A new record carrying both sets of fields, the union of both sets of files, the
-        surviving key plus the folded one as an alias, and the provenance of whichever
-        value won each field.
+        union of both sets of collections, the surviving key plus the folded one as an
+        alias, and the provenance of whichever value won each field.
     report : MergeReport
         What was decided, so a caller can show the user what a fold changed.
 
@@ -151,6 +162,7 @@ def merge(keep: Reference, other: Reference) -> tuple[Reference, MergeReport]:
         fields=dict(keep.fields),
         aliases=list(keep.aliases),
         attachments=list(keep.attachments),
+        collections=list(keep.collections),
         provenance=dict(keep.provenance),
         foreign_custom={**other.foreign_custom, **keep.foreign_custom},
         # Identifiers the other record carried — an arXiv id, say — must survive the fold,
@@ -181,6 +193,7 @@ def merge(keep: Reference, other: Reference) -> tuple[Reference, MergeReport]:
             )
 
     _union_attachments(merged, other, report)
+    _union_collections(merged, other)
 
     for alias in other.all_keys():
         if alias and alias != merged.citation_key and alias not in merged.aliases:

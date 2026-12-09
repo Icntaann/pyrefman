@@ -13,7 +13,7 @@ from typing import Any
 RESERVED = frozenset({"id", "type", "citation-key", "custom"})
 
 #: Keys inside ``custom.refman`` that belong to the model; a plugin may not set them.
-MODEL_OWNED = frozenset({"aliases", "attachments", "provenance"})
+MODEL_OWNED = frozenset({"aliases", "attachments", "collections", "provenance"})
 
 #: Schemes whose values name the same work whatever their case. A dblp key is not one of
 #: them: dblp generates it with mixed case, and two spellings are two records.
@@ -152,6 +152,10 @@ class Reference:
         Keys this reference used to answer to. A lookup tries the key, then the aliases.
     attachments : list of Attachment
         Files that belong to the work.
+    collections : list of str
+        Slash-separated paths of the places this reference is filed in, such as
+        ``Konferenzen/2024``. A place in this library, not a fact about the work: filing
+        never moves a file, and membership of a parent is not inherited.
     provenance : dict
         Per field, where the value came from and when, so a merge can prefer a better
         source and a reader can see why a value is what it is.
@@ -169,6 +173,7 @@ class Reference:
     fields: dict[str, Any] = field(default_factory=dict)
     aliases: list[str] = field(default_factory=list)
     attachments: list[Attachment] = field(default_factory=list)
+    collections: list[str] = field(default_factory=list)
     provenance: dict[str, dict[str, str]] = field(default_factory=dict)
     foreign_custom: dict[str, Any] = field(default_factory=dict)
     refman_extra: dict[str, Any] = field(default_factory=dict)
@@ -302,6 +307,7 @@ class Reference:
             {
                 "aliases": self.aliases,
                 "attachments": [asdict(attachment) for attachment in self.attachments],
+                "collections": self.collections,
                 "provenance": self.provenance,
             }
         )
@@ -342,6 +348,7 @@ class Reference:
             attachments=[
                 Attachment.from_dict(attachment) for attachment in ours.get("attachments", [])
             ],
+            collections=[str(path) for path in ours.get("collections", [])],
             provenance=dict(ours.get("provenance", {})),
             foreign_custom=custom,
             refman_extra=extra,

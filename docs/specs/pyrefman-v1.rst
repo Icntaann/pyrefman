@@ -162,6 +162,7 @@ keys there. From the prototype, because it pins the decision more precisely than
      refman:
        aliases: [smith2020]
        attachments: [{path: files/smith2020a.pdf, sha256: …, added: …, source: manual}]
+       collections: [Konferenzen/2024, Leseliste]
        provenance: {title: {source: bibtex, at: …}, DOI: {source: doi, at: …}}
 
 **Identity and aliases.** The UUID is the identity. The citation key is an alias and may
@@ -183,8 +184,16 @@ only. A key containing a separator or ``..`` is rejected rather than written out
 
 **Merge rule.** Precedence per field, not per reference: ``manual`` (0) before ``doi``/``arxiv``
 (1) before ``bibtex`` (2) before ``pdf`` (3). On a tie the existing value wins. Identity stays
-with the older reference. Attachments are united by ``sha256``, aliases collected, every
-conflict lands in the report.
+with the older reference. Attachments are united by ``sha256``, aliases collected, collections
+united without duplicates and in order, every conflict lands in the report.
+
+**Collections.** ``Reference.collections`` is a list of slash-separated paths such as
+``["Konferenzen/2024", "Leseliste"]``, model-owned like aliases and attachments: a file or a
+resolver payload cannot set it, and no foreign export writes it. Membership is not inherited
+in storage — a record filed in ``Konferenzen/2024`` is not thereby in ``Konferenzen`` — but
+``find(collection="Konferenzen")`` returns the named collection and everything beneath it,
+without matching ``Konferenzen2``. Filing never moves a file and the Layout never sees it.
+``add(..., collections=[...])`` files a new record.
 
 **Duplicate detection.** Before creating, the incoming data is compared by identifier
 (``DOI``, then ISBN/arXiv) and afterwards by normalised title. A hit resolves to the existing
@@ -261,8 +270,8 @@ copied without it reports its records once rather than losing them.
 **API contract.** Eleven methods on ``ReferenceManager``, all returning domain objects or
 reports, never raw data:
 
-``add(fields=None, *, type, key, source, identifier)`` · ``import_from(path, fmt=None)`` · ``export_to(path, fmt)`` ·
-``find(query)`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path)`` ·
+``add(fields=None, *, type, key, source, identifier, collections)`` · ``import_from(path, fmt=None)`` · ``export_to(path, fmt)`` ·
+``find(query="", *, collection=None)`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path)`` ·
 ``rename(current_key, new_key)`` · ``organize(dry_run=False)`` · ``reconcile()`` · ``check()``
 
 ``rename`` was added when the identity work showed that user stories 14–15 (rename without

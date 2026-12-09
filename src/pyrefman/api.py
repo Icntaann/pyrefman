@@ -336,6 +336,7 @@ class ReferenceManager:
         key: str | None = None,
         source: str = "manual",
         identifier: str | None = None,
+        collections: list[str] | None = None,
     ) -> Reference | None:
         """
         Create a reference, or fold it into the one that already describes the work.
@@ -352,6 +353,10 @@ class ReferenceManager:
             Where the values came from. Default ``"manual"``.
         identifier : str, optional
             A DOI, ISBN or arXiv id, resolved through the resolver stage.
+        collections : list of str, optional
+            Slash-separated paths of the places to file the reference in, such as
+            ``["Konferenzen/2024"]``. Filing never moves a file, and membership of a
+            parent collection is not implied. Defaults to none.
 
         Returns
         -------
@@ -364,23 +369,35 @@ class ReferenceManager:
         >>> manager.add({"title": "On Widgets"}, type="article-journal").citation_key
         'smith2020'
         """
-        return self._records.add(fields, type=type, key=key, source=source, identifier=identifier)
+        return self._records.add(
+            fields,
+            type=type,
+            key=key,
+            source=source,
+            identifier=identifier,
+            collections=collections,
+        )
 
-    def find(self, query: str) -> list[Reference]:
+    def find(self, query: str = "", *, collection: str | None = None) -> list[Reference]:
         """
         Search the library.
 
         Parameters
         ----------
-        query : str
-            Matched against keys, aliases, titles, authors, year and identifiers.
+        query : str, optional
+            Matched against keys, aliases, titles, authors, year and identifiers. The
+            empty default matches every record, so a collection search need name none.
+        collection : str, optional
+            A collection path. Only records filed in it or anywhere beneath it are
+            returned; ``Konferenzen`` finds ``Konferenzen/2024`` but not
+            ``Konferenzen2``. A record's own paths are never rewritten.
 
         Returns
         -------
         list of Reference
             Every reference that matches, most specific match first.
         """
-        return self._records.find(query)
+        return self._records.find(query, collection=collection)
 
     def rename(self, current_key: str, new_key: str) -> Reference:
         """
