@@ -35,6 +35,11 @@ EndNote, because a blank reference is worse than a reported omission.
 library, the publications library and every group library — straight out of Zotero's
 database. There is no export step to repeat and no need to close Zotero.
 
+The path you give `ReferenceManager` is the new library, not Zotero's. Everything lands
+under that root, one directory per record — `<root>/<id>/refman.csl.yaml` with the copied
+files beside it — while Zotero's data directory is only read. A linked file stays where it
+is and `organize()` never moves it.
+
 ```python
 from pyrefman import ReferenceManager
 from pyrefman_zotero import ZoteroSource

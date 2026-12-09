@@ -293,6 +293,13 @@ class ZoteroSource:
     ``-shm`` companion of a WAL database. Each table the mapping needs is read once for the
     whole library and grouped in memory, so an item never costs a query of its own.
 
+    The data directory is not the destination. The library the caller names is: a file this
+    Source marks managed is copied into the record's directory under that root and stored
+    relative to it, a file it only links keeps its absolute path and is recorded unmanaged,
+    and Zotero's directory is never written into. Which directory a record gets, and whether
+    a copied file keeps its name, is the Layout's decision, not this Source's — so the same
+    read lands differently in two libraries, while the Zotero side stays untouched.
+
     A relative linked attachment (``attachments:<rel>``) resolves against Zotero's
     ``extensions.zotero.baseAttachmentPath`` pref, and that pref lives in the profile's
     ``prefs.js``, not in the data directory: modern Zotero keeps the two apart, so a caller
