@@ -3,7 +3,7 @@
 All notable changes to `pyrefman` and its plugins. The core and the plugins version
 separately, so one entry per package.
 
-## pyrefman-doi 0.1.0a1 — unreleased
+## pyrefman-doi 0.1.0a1 — 2026-12-09
 
 **Added**
 
@@ -35,7 +35,7 @@ separately, so one entry per package.
   imprint holds place, volume, issue, page, publisher and year, and a URL is a `ptr`.
 - A reference without authors or a year still exports as well-formed TEI.
 
-## pyrefman-arxiv 0.1.0a3 — unreleased
+## pyrefman-arxiv 0.1.0a3 — 2026-12-09
 
 **Added**
 
@@ -52,7 +52,7 @@ separately, so one entry per package.
 
 - Needs `pyrefman` 0.1.0a9, the first release with the identifier-kind contract.
 
-## pyrefman 0.1.0a10 — unreleased
+## pyrefman 0.1.0a10 — 2026-12-09
 
 **Added**
 
@@ -97,7 +97,7 @@ separately, so one entry per package.
   prefix naming an installed kind whose validator turns the value down still reports
   `invalid <scheme>`, and the PDF text scan finds exactly what the façade can resolve.
 
-## pyrefman 0.1.0a9 — unreleased
+## pyrefman 0.1.0a9 — 2026-12-07
 
 **Added**
 
@@ -245,7 +245,7 @@ separately, so one entry per package.
   between it and `references:`, so such a file can no longer be claimed by the Hayagriva
   importer and import nothing.
 
-## pyrefman-isbn 0.1.0a1 — unreleased
+## pyrefman-isbn 0.1.0a1 — 2026-12-09
 
 **Added**
 
@@ -820,7 +820,7 @@ separately, so one entry per package.
   from an HTTP response can reuse the format work.
 - Needs `pyrefman` 0.1.0a8, which is the first release with an exporter protocol.
 
-## pyrefman-crossref 0.1.0a4 — unreleased
+## pyrefman-crossref 0.1.0a4 — 2026-12-09
 
 **Changed**
 
@@ -858,7 +858,7 @@ separately, so one entry per package.
 **Note:** this needs `pyrefman` 0.1.0a4 (below) — a resolver may return a `custom`
 payload, and the library reports what it had to ignore instead of dropping it silently.
 
-## pyrefman-pdf 0.1.0a2 — unreleased
+## pyrefman-pdf 0.1.0a2 — 2026-12-09
 
 **Added**
 
