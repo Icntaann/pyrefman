@@ -151,7 +151,9 @@ def test_an_item_without_a_title_is_reported_and_never_created(tmp_path: Path) -
     )
 
 
-def test_an_item_type_without_a_csl_type_is_reported(tmp_path: Path) -> None:
+def test_an_item_type_without_a_csl_type_becomes_an_article_and_is_reported(
+    tmp_path: Path,
+) -> None:
     data_directory = support.build_data_directory(tmp_path / "data")
     support.add_item(
         data_directory,
@@ -164,12 +166,16 @@ def test_an_item_type_without_a_csl_type_is_reported(tmp_path: Path) -> None:
 
     records, warnings = ZoteroSource(data_directory).read()
 
-    assert [record.fields["title"] for record in records] == EXPECTED_TITLES
-    assert "KKKK2222: item type 'preprint' has no CSL type; skipped" in warnings
-    assert warnings[-1] == (
-        "4 items skipped: 1 in the trash, 1 under an item in the trash, 1 without a title, "
-        "1 of an item type CSL cannot represent"
-    )
+    assert ("article", "A Preprint") in [
+        (record.type, record.fields["title"]) for record in records
+    ]
+    assert warnings == [
+        "BBBB2222: in the trash; skipped",
+        "CCCC3333: under an item in the trash; skipped",
+        "FFFF6666: no title; skipped",
+        "library 1: item type 'preprint' has no CSL type; imported as article",
+        "3 items skipped: 1 in the trash, 1 under an item in the trash, 1 without a title",
+    ]
 
 
 def test_a_note_or_attachment_under_a_living_item_is_not_a_record_and_not_reported(
@@ -298,3 +304,54 @@ def test_a_second_run_adds_nothing_and_the_report_names_the_merges(tmp_path: Pat
     assert [
         reference.title for reference in sorted(manager.find(""), key=lambda ref: ref.title)
     ] == sorted(EXPECTED_TITLES)
+
+
+def test_a_record_carries_the_bibliographic_substance_of_its_item(tmp_path: Path) -> None:
+    data_directory = support.build_data_directory(tmp_path / "data")
+    support.add_item(
+        data_directory, item_id=40, key="META0001", item_type=4, type_name="journalArticle"
+    )
+    support.add_fields(
+        data_directory,
+        40,
+        {
+            "title": "Zotero and CSL",
+            "publicationTitle": "Journal of Examples",
+            "volume": "12",
+            "issue": "3",
+            "pages": "263-274",
+            "date": "2020-05-14",
+            "DOI": "10.1000/xyz123",
+        },
+    )
+    support.add_creator(
+        data_directory, 40, creator_type="author", last_name="Smith", first_name="Jane"
+    )
+    support.add_creator(
+        data_directory,
+        40,
+        creator_type="translator",
+        last_name="Zotero Foundation",
+        field_mode=1,
+        order_index=1,
+    )
+    support.add_tags(data_directory, 40, "Zotero", "metadata")
+    support.add_collection(data_directory, 40, "Konferenzen")
+
+    records, _ = ZoteroSource(data_directory).read()
+
+    record = next(record for record in records if record.fields.get("title") == "Zotero and CSL")
+    assert record.type == "article-journal"
+    assert record.fields == {
+        "title": "Zotero and CSL",
+        "container-title": "Journal of Examples",
+        "volume": "12",
+        "issue": "3",
+        "page": "263-274",
+        "issued": {"date-parts": [[2020, 5, 14]]},
+        "DOI": "10.1000/xyz123",
+        "author": [{"family": "Smith", "given": "Jane"}],
+        "translator": [{"literal": "Zotero Foundation"}],
+        "keyword": "metadata, Zotero",
+    }
+    assert record.collections == ()

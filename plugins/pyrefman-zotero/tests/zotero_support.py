@@ -109,6 +109,58 @@ CREATE TABLE itemNotes (
     note TEXT,
     title TEXT
 );
+CREATE TABLE creatorTypes (
+    creatorTypeID INTEGER PRIMARY KEY,
+    creatorType TEXT NOT NULL
+);
+CREATE TABLE itemTypeCreatorTypes (
+    itemTypeID INT NOT NULL,
+    creatorTypeID INT NOT NULL,
+    primaryField INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (itemTypeID, creatorTypeID)
+);
+CREATE TABLE creators (
+    creatorID INTEGER PRIMARY KEY,
+    firstName TEXT,
+    lastName TEXT,
+    fieldMode INT DEFAULT 0,
+    firstNameNormalized TEXT,
+    lastNameNormalized TEXT,
+    UNIQUE (lastName, firstName, fieldMode)
+);
+CREATE TABLE itemCreators (
+    itemID INT NOT NULL,
+    creatorID INT NOT NULL,
+    creatorTypeID INT NOT NULL DEFAULT 1,
+    orderIndex INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (itemID, creatorID, creatorTypeID, orderIndex),
+    UNIQUE (itemID, orderIndex)
+);
+CREATE TABLE tags (
+    tagID INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    nameNormalized TEXT
+);
+CREATE TABLE itemTags (
+    itemID INT NOT NULL,
+    tagID INT NOT NULL,
+    type INT NOT NULL,
+    PRIMARY KEY (itemID, tagID)
+);
+CREATE TABLE collections (
+    collectionID INTEGER PRIMARY KEY,
+    collectionName TEXT NOT NULL,
+    parentCollectionID INT DEFAULT NULL,
+    libraryID INT NOT NULL,
+    key TEXT NOT NULL,
+    UNIQUE (libraryID, key)
+);
+CREATE TABLE collectionItems (
+    collectionID INT NOT NULL,
+    itemID INT NOT NULL,
+    orderIndex INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (collectionID, itemID)
+);
 """
 
 #: System item types (``system-107.sql:1,2,4,14,17,33,34``), with the ``display`` flag
@@ -410,6 +462,209 @@ def insert_item(
         "INSERT INTO itemData (itemID, fieldID, valueID) VALUES (?, ?, ?)",
         (item_id, field_id, value_id),
     )
+
+
+def add_fields(data_directory: Path, item_id: int, values: dict[str, str]) -> None:
+    """Store field values on an item, adding a field name the schema lacks.
+
+    A name the fixture's ``fieldsCombined`` table does not know is inserted with a fresh
+    id, which is what Zotero does for a user-defined field; a reader must therefore read
+    ``fieldID`` rather than assume one. The same string may not be stored twice, because
+    ``itemDataValues.value`` is ``UNIQUE``, so every value a test adds is distinctive.
+
+    Parameters
+    ----------
+    data_directory : pathlib.Path
+        The directory :func:`build_data_directory` created.
+    item_id : int
+        The item to give the values to.
+    values : dict
+        Zotero field name to value, in the order to insert them.
+    """
+    connection = sqlite3.connect(database(data_directory))
+    try:
+        for name, value in values.items():
+            field_id = _field_id(connection, name)
+            value_id = connection.execute(
+                "SELECT COALESCE(MAX(valueID), 100) + 1 FROM itemDataValues"
+            ).fetchone()[0]
+            connection.execute(
+                "INSERT INTO itemDataValues (valueID, value) VALUES (?, ?)",
+                (value_id, value),
+            )
+            connection.execute(
+                "INSERT INTO itemData (itemID, fieldID, valueID) VALUES (?, ?, ?)",
+                (item_id, field_id, value_id),
+            )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def _field_id(connection: sqlite3.Connection, name: str) -> int:
+    """The id of a field name, inserting the name when the schema lacks it."""
+    row = connection.execute(
+        "SELECT fieldID FROM fieldsCombined WHERE fieldName = ?", (name,)
+    ).fetchone()
+    if row is not None:
+        return int(row[0])
+    field_id = connection.execute("SELECT COALESCE(MAX(fieldID), 200) + 1 FROM fields").fetchone()[
+        0
+    ]
+    connection.execute("INSERT INTO fields (fieldID, fieldName) VALUES (?, ?)", (field_id, name))
+    connection.execute(
+        "INSERT INTO fieldsCombined (fieldID, fieldName, custom) VALUES (?, ?, 1)",
+        (field_id, name),
+    )
+    return int(field_id)
+
+
+def add_creator(
+    data_directory: Path,
+    item_id: int,
+    *,
+    creator_type: str,
+    last_name: str,
+    first_name: str = "",
+    field_mode: int = 0,
+    order_index: int = 0,
+) -> None:
+    """Put one creator on an item, in the order the item lists them.
+
+    Parameters
+    ----------
+    data_directory : pathlib.Path
+        The directory :func:`build_data_directory` created.
+    item_id : int
+        The item that credits the creator.
+    creator_type : str
+        The Zotero creator type name, such as ``author`` or ``translator``. A name the
+        fixture lacks is inserted as a custom type.
+    last_name : str
+        The family name, or the whole name when ``field_mode`` is ``1``.
+    first_name : str, optional
+        The given name. Empty for a single-field name.
+    field_mode : int, optional
+        Zotero's flag: ``0`` splits the name, ``1`` keeps it whole. Defaults to ``0``.
+    order_index : int, optional
+        The position among the item's creators. Defaults to ``0``.
+    """
+    connection = sqlite3.connect(database(data_directory))
+    try:
+        type_id = connection.execute(
+            "SELECT creatorTypeID FROM creatorTypes WHERE creatorType = ?", (creator_type,)
+        ).fetchone()
+        if type_id is None:
+            new_id = connection.execute(
+                "SELECT COALESCE(MAX(creatorTypeID), 0) + 1 FROM creatorTypes"
+            ).fetchone()[0]
+            connection.execute(
+                "INSERT INTO creatorTypes (creatorTypeID, creatorType) VALUES (?, ?)",
+                (new_id, creator_type),
+            )
+        else:
+            new_id = type_id[0]
+        connection.execute(
+            "INSERT OR IGNORE INTO creators (firstName, lastName, fieldMode) VALUES (?, ?, ?)",
+            (first_name, last_name, field_mode),
+        )
+        creator_id = connection.execute(
+            "SELECT creatorID FROM creators WHERE firstName = ? AND lastName = ? AND fieldMode = ?",
+            (first_name, last_name, field_mode),
+        ).fetchone()[0]
+        connection.execute(
+            "INSERT INTO itemCreators (itemID, creatorID, creatorTypeID, orderIndex)"
+            " VALUES (?, ?, ?, ?)",
+            (item_id, creator_id, new_id, order_index),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def add_tags(data_directory: Path, item_id: int, *names: str) -> None:
+    """Tag an item with every name, half of them automatic and half manual.
+
+    Zotero stores a tag's origin in ``itemTags.type`` and both kinds count as tags, so
+    one name of each kind is enough to prove a reader does not filter on it.
+
+    Parameters
+    ----------
+    data_directory : pathlib.Path
+        The directory :func:`build_data_directory` created.
+    item_id : int
+        The item to tag.
+    names : str
+        The tag names, in the order to store them.
+    """
+    connection = sqlite3.connect(database(data_directory))
+    try:
+        for position, name in enumerate(names):
+            row = connection.execute("SELECT tagID FROM tags WHERE name = ?", (name,)).fetchone()
+            if row is None:
+                tag_id = connection.execute(
+                    "SELECT COALESCE(MAX(tagID), 0) + 1 FROM tags"
+                ).fetchone()[0]
+                connection.execute("INSERT INTO tags (tagID, name) VALUES (?, ?)", (tag_id, name))
+            else:
+                tag_id = row[0]
+            connection.execute(
+                "INSERT INTO itemTags (itemID, tagID, type) VALUES (?, ?, ?)",
+                (item_id, tag_id, position % 2),
+            )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def add_collection(
+    data_directory: Path,
+    item_id: int,
+    name: str,
+    *,
+    parent_collection_id: int | None = None,
+    library_id: int = 1,
+) -> int:
+    """File an item in a named collection and return the collection id.
+
+    Parameters
+    ----------
+    data_directory : pathlib.Path
+        The directory :func:`build_data_directory` created.
+    item_id : int
+        The item to file; the item stays where it is on disk.
+    name : str
+        The collection's name, one component of its path.
+    parent_collection_id : int, optional
+        The collection this one sits inside, which makes a nested path.
+    library_id : int, optional
+        The library that owns the collection. Defaults to the personal library, ``1``.
+
+    Returns
+    -------
+    int
+        The new collection's id, for a child collection to point at.
+    """
+    connection = sqlite3.connect(database(data_directory))
+    try:
+        collection_id = connection.execute(
+            "SELECT COALESCE(MAX(collectionID), 0) + 1 FROM collections"
+        ).fetchone()[0]
+        key = f"COLL{collection_id:04d}"
+        connection.execute(
+            "INSERT INTO collections"
+            " (collectionID, collectionName, parentCollectionID, libraryID, key)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (collection_id, name, parent_collection_id, library_id, key),
+        )
+        connection.execute(
+            "INSERT INTO collectionItems (collectionID, itemID) VALUES (?, ?)",
+            (collection_id, item_id),
+        )
+        connection.commit()
+        return int(collection_id)
+    finally:
+        connection.close()
 
 
 def trash(data_directory: Path, *item_ids: int) -> None:
