@@ -24,6 +24,7 @@ from .common import (
     ref_resource,
 )
 from .graph import Graph, Literal, Ref, Resource
+from .mapping import ITEM_TYPES
 from .namespaces import (
     BIBLIO,
     BIBO,
@@ -75,47 +76,6 @@ CREATOR_LISTS = {
     qname(ZOTERO, "authors"): "author",
     qname(ZOTERO, "editors"): "editor",
     qname(ZOTERO, "translators"): "translator",
-}
-
-#: Zotero item types onto CSL types. An item type outside this table is an article.
-#: ``document`` is Zotero's own type for a work of no narrower kind, and CSL names it too,
-#: which is what a File record carries (ADR-0018).
-_CSL_TYPES = {
-    "artwork": "graphic",
-    "audioRecording": "song",
-    "bill": "legislation",
-    "blogPost": "post",
-    "book": "book",
-    "bookSection": "chapter",
-    "case": "legal_case",
-    "computerProgram": "software",
-    "conferencePaper": "paper-conference",
-    "dataset": "dataset",
-    "dictionaryEntry": "entry-dictionary",
-    "document": "document",
-    "email": "personal_communication",
-    "encyclopediaArticle": "entry-encyclopedia",
-    "film": "motion_picture",
-    "forumPost": "post",
-    "hearing": "legislation",
-    "instantMessage": "personal_communication",
-    "interview": "interview",
-    "journalArticle": "article-journal",
-    "letter": "personal_communication",
-    "magazineArticle": "article-magazine",
-    "manuscript": "manuscript",
-    "map": "map",
-    "newspaperArticle": "article-newspaper",
-    "patent": "patent",
-    "podcast": "broadcast",
-    "presentation": "speech",
-    "radioBroadcast": "broadcast",
-    "report": "report",
-    "statute": "legislation",
-    "thesis": "thesis",
-    "tvBroadcast": "broadcast",
-    "videoRecording": "motion_picture",
-    "webpage": "webpage",
 }
 
 #: The RDF class Zotero writes for each item type, and the class it gives the container
@@ -194,19 +154,24 @@ _KNOWN_PROPERTIES = frozenset(
 )
 
 #: CSL types onto the Zotero item type that names them at the start of an item. A type
-#: without a Zotero counterpart is written as an article.
+#: without a Zotero counterpart is written as an article. The rows mirror the import
+#: side so a record survives export and re-import: ``bill``, ``hearing``, ``document``
+#: and ``post-weblog`` are CSL types Zotero names as well.
 _ITEM_TYPES = {
     "article": "journalArticle",
     "article-journal": "journalArticle",
     "article-magazine": "magazineArticle",
     "article-newspaper": "newspaperArticle",
+    "bill": "bill",
     "book": "book",
     "broadcast": "podcast",
     "chapter": "bookSection",
     "dataset": "dataset",
+    "document": "document",
     "entry-dictionary": "dictionaryEntry",
     "entry-encyclopedia": "encyclopediaArticle",
     "graphic": "artwork",
+    "hearing": "hearing",
     "interview": "interview",
     "legal_case": "case",
     "legislation": "statute",
@@ -217,6 +182,7 @@ _ITEM_TYPES = {
     "patent": "patent",
     "personal_communication": "letter",
     "post": "blogPost",
+    "post-weblog": "blogPost",
     "report": "report",
     "software": "computerProgram",
     "song": "audioRecording",
@@ -420,8 +386,8 @@ def _path_text(resource: Resource) -> str:
 
 
 def _csl_type(item_type: str, resource: Resource) -> str:
-    """The CSL type an item type names, falling back to the item's RDF class."""
-    mapped = _CSL_TYPES.get(item_type)
+    """The CSL type an item type names, from the shared table or its RDF class."""
+    mapped = ITEM_TYPES.get(item_type)
     if mapped is not None:
         return mapped
     if qname(BIBLIO, "Book") in resource.types:

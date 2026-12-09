@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 from pyrefman_zotero import entries_from_text
+from pyrefman_zotero.mapping import ITEM_TYPES
 from pyrefman_zotero.namespaces import ZOTERO
 from pyrefman_zotero.zotero import (
     _CREATOR_PROPERTIES,
-    _CSL_TYPES,
     _ITEM_CLASSES,
     _ITEM_TYPES,
     _NON_RECORDS,
@@ -82,8 +82,10 @@ CREATOR_CASES = [
 ]
 
 
-@pytest.mark.parametrize("item_type,csl", sorted(_CSL_TYPES.items()))
+@pytest.mark.parametrize("item_type,csl", sorted(ITEM_TYPES.items()))
 def test_every_item_type_reads_as_its_csl_type(item_type: str, csl: str) -> None:
+    # Walking the shared table is what proves the RDF reader consults it: an item type
+    # this reader still mapped on its own would disagree on bill, hearing or blogPost.
     entries, _ = entries_from_text(item(item_type))
     assert entries[0].type == csl
 
@@ -167,3 +169,30 @@ def test_an_item_types_own_class_is_the_one_written(
         if element.get("{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about")
     }
     assert own_class in classes
+
+
+@pytest.mark.parametrize(
+    "csl,item_type",
+    [
+        ("bill", "bill"),
+        ("hearing", "hearing"),
+        ("post-weblog", "blogPost"),
+        ("document", "document"),
+    ],
+)
+def test_a_type_the_shared_table_produces_survives_export_and_reimport(
+    tmp_path: Path, csl: str, item_type: str
+) -> None:
+    # The import table gained these types; without an export row a bill or a hearing
+    # would leave as an article and come back as one, fixing only half of Zotero.
+    library = manager_at(tmp_path / "library")
+    library.add({"title": "A Work"}, type=csl, key="work")
+
+    written = library.export_to(tmp_path / "out.rdf", fmt="zotero-rdf")
+
+    root = ET.fromstring(written.read_text(encoding="utf-8"))
+    element = root.find(f".//{Z}itemType")
+    assert element is not None and element.text == item_type
+    inbox = manager_at(tmp_path / "inbox")
+    assert inbox.import_from(written).added
+    assert inbox.find("A Work")[0].type == csl
