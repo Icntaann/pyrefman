@@ -25,6 +25,7 @@ The protocols a plugin implements. A plugin depends on these, never on an adapte
    :nosignatures:
 
    pyrefman.ports.Importer
+   pyrefman.ports.Source
    pyrefman.ports.Exporter
    pyrefman.ports.Resolver
    pyrefman.ports.Layout
@@ -107,6 +108,8 @@ conformance check, an organize run.
 
    pyrefman.core.importing.ImportReport
    pyrefman.core.importing.ImportedEntry
+   pyrefman.core.importing.SourceRecord
+   pyrefman.core.importing.SourceFile
    pyrefman.core.merge.MergeReport
    pyrefman.core.reconcile.ReconcileReport
    pyrefman.core.reconcile.Finding

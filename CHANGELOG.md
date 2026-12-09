@@ -70,6 +70,14 @@ separately, so one entry per package.
   of them as a `UserWarning`, so an installation that cannot work says so when a library is
   opened instead of waiting to be asked. A healthy installation produces none, and reading
   the property twice repeats no message.
+- A whole library is a `Source`, registered under the `pyrefman.sources` entry point
+  (ADR-0016). A Source yields records that carry CSL fields, an optional key, a CSL type,
+  the files that belong to each record and the Collections it is filed in. `import_source(name,
+  collections="store")` reads it through the ordinary accept path, so duplicate detection,
+  merge, keys and the report behave as for any import; a managed file is copied in and an
+  unmanaged one is recorded where it lies with its digest. `collections="ignore"` drops
+  every membership before the record is accepted. The Source contract is separate from
+  `Importer`, which stays one file in and entries out.
 
 **Changed**
 

@@ -62,35 +62,159 @@ class Attachments:
         NotImplementedError
             If the layout in force cannot place attachments.
         """
+        reference = self._reference(key)
+        location = Path(path)
+        return self._copy(reference, location, source, location)
+
+    def attach_bytes(
+        self, key: str, name: str, content: bytes, source: str = "manual"
+    ) -> Attachment:
+        """Copy bytes the library produced into itself as an attachment.
+
+        The same rules as :meth:`attach` apply: the digest decides whether these bytes
+        are already attached, the layout names the destination, and a collision is
+        broken rather than overwritten.
+
+        Parameters
+        ----------
+        key : str
+            Citation key or alias of the reference the file belongs to.
+        name : str
+            The file name to store under, such as ``"ABCD1234-note.md"``. It supplies
+            the original name and suffix the layout renders.
+        content : bytes
+            The bytes to write. They are not on disk yet.
+        source : str, optional
+            How the file arrived, recorded in its provenance. Default ``"manual"``.
+
+        Returns
+        -------
+        Attachment
+            The new attachment, or the existing one when these bytes are already
+            attached.
+
+        Raises
+        ------
+        KeyError
+            If no reference carries ``key``.
+        ValueError
+            If the name would become a file the library keeps for itself.
+        NotImplementedError
+            If the layout in force cannot place attachments.
+        """
+        reference = self._reference(key)
+        return self._copy(reference, Path(name), source, content)
+
+    def link(
+        self, key: str, path: str | Path, source: str = "manual", *, sha256: str = ""
+    ) -> Attachment:
+        """Record a file that stays where it is as an unmanaged attachment.
+
+        The library owns no copy, so ``organize()`` and ``delete()`` leave the file
+        alone. The digest still decides whether the file is already attached to the
+        reference.
+
+        Parameters
+        ----------
+        key : str
+            Citation key or alias of the reference the file belongs to.
+        path : str or pathlib.Path
+            The file to point at. It is read for its digest and never modified.
+        source : str, optional
+            How the file arrived, recorded in its provenance. Default ``"manual"``.
+        sha256 : str, optional
+            A digest the caller already took. Computed from the file when empty.
+
+        Returns
+        -------
+        Attachment
+            The new attachment, or the existing one when these bytes are already
+            attached.
+
+        Raises
+        ------
+        KeyError
+            If no reference carries ``key``.
+        OSError
+            If the file cannot be read for its digest.
+        """
+        reference = self._reference(key)
+        location = Path(path)
+        digest = sha256 or _file_digest(location)
+        existing = self._existing(reference, digest)
+        if existing is not None:
+            return existing
+        return self._record(
+            reference,
+            Attachment(
+                path=str(location.resolve()),
+                sha256=digest,
+                added=now(),
+                source=source,
+                managed=False,
+            ),
+        )
+
+    def _reference(self, key: str) -> Reference:
+        """The stored reference a key or alias names."""
         reference = self._context.repository.find_by_key(key)
         if reference is None:
             raise KeyError(key)
-        if not isinstance(self._context.layout, AttachmentLayout):
-            raise NotImplementedError("this layout does not place attachments")
+        return reference
 
-        location = Path(path)
-        digest = _file_digest(location)
+    def _existing(self, reference: Reference, digest: str) -> Attachment | None:
+        """The attachment these bytes already are, if the reference holds one."""
         for existing in reference.attachments:
             if existing.sha256 == digest:
                 return existing
+        return None
 
-        destination = self._attachment_target(reference, location, digest)
+    def _copy(
+        self,
+        reference: Reference,
+        named: Path,
+        origin: str,
+        payload: Path | bytes,
+    ) -> Attachment:
+        """Place one managed copy, from a file on disk or from bytes."""
+        if not isinstance(self._context.layout, AttachmentLayout):
+            raise NotImplementedError("this layout does not place attachments")
+        digest = (
+            hashlib.sha256(payload).hexdigest()
+            if isinstance(payload, bytes)
+            else _file_digest(payload)
+        )
+        existing = self._existing(reference, digest)
+        if existing is not None:
+            return existing
+
+        destination = self._attachment_target(reference, named, digest)
         destination.parent.mkdir(parents=True, exist_ok=True)
         partial = destination.with_name(destination.name + ".part")
         try:
-            with location.open("rb") as source_file, partial.open("wb") as target:
-                shutil.copyfileobj(source_file, target, length=1 << 20)
+            with partial.open("wb") as target:
+                if isinstance(payload, bytes):
+                    target.write(payload)
+                else:
+                    with payload.open("rb") as source_file:
+                        shutil.copyfileobj(source_file, target, length=1 << 20)
             os.replace(partial, destination)
         finally:
             partial.unlink(missing_ok=True)
 
-        attachment = Attachment(
-            path=self._relative_to_library(destination),
-            sha256=digest,
-            added=now(),
-            source=source,
-            managed=True,
+        return self._record(
+            reference,
+            Attachment(
+                path=self._relative_to_library(destination),
+                sha256=digest,
+                added=now(),
+                source=origin,
+                managed=True,
+            ),
         )
+
+    def _record(self, reference: Reference, attachment: Attachment) -> Attachment:
+        """Store one attachment on its reference."""
         updated = replace(reference, attachments=[*reference.attachments, attachment])
         self._context.repository.save(updated)
         return attachment
