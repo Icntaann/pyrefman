@@ -1,7 +1,3 @@
----
-orphan: true
----
-
 # Design plan: checking that a library conforms to its layout
 
 Status: decided — see ADR-0006 · implemented in dd6a5f9, c1a0f2e · 2026-12-06
