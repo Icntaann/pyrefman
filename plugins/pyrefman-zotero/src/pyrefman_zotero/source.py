@@ -1052,6 +1052,7 @@ def _note_files(rows: list[sqlite3.Row], parent_key: str) -> tuple[list[SourceFi
     120 characters there for its own item list, not the note. A note with no text, such as
     the default note a new one starts as, is never written as an empty file; it is
     reported instead. A trashed note is silently absent, the way a trashed attachment is.
+    Neither consumes a number, because the number counts the notes that became a file.
 
     Parameters
     ----------
@@ -1064,22 +1065,25 @@ def _note_files(rows: list[sqlite3.Row], parent_key: str) -> tuple[list[SourceFi
     -------
     files : list of SourceFile
         One managed file per note that has text, named ``<parent_key>-note.md`` for the
-        item's first note and ``<parent_key>-note-<n>.md`` for the *n*-th. The number is
-        the note's position among all the item's notes, not the count of files so far, so
-        neither an empty note nor one whose bytes repeat another's moves it.
+        first note written and ``<parent_key>-note-<n>.md`` for the *n*-th. The number
+        counts the notes that became a file, so a trashed or empty note consumes none:
+        the first note written is always the unnumbered one, however many notes before it
+        Zotero stored without text.
     warnings : list of str
         One line per note that carried no text.
     """
     files: list[SourceFile] = []
     warnings: list[str] = []
-    for position, row in enumerate(rows, start=1):
+    written = 0
+    for row in rows:
         if row["trashed"]:
             continue
         markdown = markdownify(str(row["note"] or ""))
         if not markdown.strip():
             warnings.append(f"note {row['itemKey']}: no text; skipped")
             continue
-        name = f"{parent_key}-note.md" if position == 1 else f"{parent_key}-note-{position}.md"
+        written += 1
+        name = f"{parent_key}-note.md" if written == 1 else f"{parent_key}-note-{written}.md"
         files.append(SourceFile(name=name, content=markdown.encode()))
     return files, warnings
 

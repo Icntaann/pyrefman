@@ -667,13 +667,13 @@ separately, so one entry per package.
   this project, so paragraphs, emphasis, `*` and numbered lists, links and headings carry
   over and the wrapper `div` Zotero keeps around the text costs nothing. The file is named
   after the item's Zotero key, never the citation key: `<key>-note.md` for the first note
-  and `<key>-note-<n>.md` for the *n*-th, numbered by the note's position so an empty note
-  or one whose text repeats another's does not renumber the rest. It is a managed
-  attachment like a stored file, so `organize()` moves it with the record, and identical
-  text yields one file through the digest. A note with no text — the default note a new one
-  starts as, or whitespace alone — is reported as `note <key>: no text; skipped` and never
-  written as an empty file, and a trashed note and a note under a trashed item are not
-  converted.
+  written and `<key>-note-<n>.md` for the *n*-th, numbered by the notes that became a file,
+  so a trashed or empty note consumes no number and one whose text repeats another's does
+  not renumber the rest either. It is a managed attachment like a stored file, so
+  `organize()` moves it with the record, and identical text yields one file through the
+  digest. A note with no text — the default note a new one starts as, or whitespace alone —
+  is reported as `note <key>: no text; skipped` and never written as an empty file, and a
+  trashed note and a note under a trashed item are not converted.
 - A stand-alone attachment or note — one Zotero held without a parent item — becomes a File
   record instead of being dropped (ADR-0018). A File record carries a file, so only an item
   that yields one becomes a record: the CSL type `document`, titled with the file name and

@@ -120,14 +120,15 @@ never the source: Zotero stores the note's first 120 characters there for its ow
 
 | Note | The file |
 |---|---|
-| The item's first note | `<item key>-note.md` |
-| Its *n*-th note | `<item key>-note-<n>.md` |
+| The first note written | `<item key>-note.md` |
+| The *n*-th note written | `<item key>-note-<n>.md` |
 
 The name comes from the Zotero key of the item the note hangs on — the eight-character key
 that also names its `storage/` folder — not from the citation key: a citation key is derived
 and may be suffixed, so the same note would land under a different name on a second import.
-The number is the note's position among all the item's notes, so an empty note, or one whose
-bytes repeat another's, does not renumber the rest. A note with no text — the default note a
+The number counts the notes that became a file, so neither a trashed note nor one with no
+text consumes one: the first note written is always `<item key>-note.md`, and a note whose
+bytes repeat another's does not renumber the rest. A note with no text — the default note a
 new one starts as, or whitespace alone — is never written as an empty file; it is named in
 the report instead: `note NOTE0007: no text; skipped`.
 
