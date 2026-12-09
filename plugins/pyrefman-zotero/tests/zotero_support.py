@@ -575,14 +575,15 @@ def build_collection_data_directory(root: Path) -> Path:
     in ``deletedCollections``, a ``Leer`` holding no item, and a group ``Lesekreis``.
     ``AAAA1111`` (item 1) sits in the parent, the child, ``Leseliste`` and the trashed
     ``Alt``, so its three live memberships prove both the hierarchy and the trash filter;
-    ``GGGG7777`` (item 7) sits in the parent alone; ``DDDD4444`` (item 4, the group
-    library) sits in ``Lesekreis``.
+    ``GGGG7777`` (item 7) sits in the parent alone; ``ONLY2024`` sits in the child alone, so
+    a reader that invented the ancestor path for it would be caught; ``DDDD4444`` (item 4,
+    the group library) sits in ``Lesekreis``.
 
     A child attachment (``CHLD0001`` under item 1) is the file a child item contributes to
-    its parent's record, and a stand-alone attachment (``PDF00001``, filed in ``Leseliste``)
-    is a File record carrying a membership of its own. Neither could carry a membership
-    Zotero does not store: a child item is forbidden one by ``triggers.sql:79-94``, and a
-    stand-alone item may have one.
+    its parent's record, a stand-alone attachment (``PDF00001``, filed in ``Leseliste``) and
+    a stand-alone note (``NOTE0001``, also in ``Leseliste``) are File records carrying a
+    membership of their own. No child item can carry one Zotero does not store —
+    ``triggers.sql:79-94`` forbids it — and a stand-alone item may have one.
 
     Parameters
     ----------
@@ -615,14 +616,27 @@ def build_collection_data_directory(root: Path) -> Path:
         connection.execute(
             "INSERT INTO items (itemID, itemTypeID, libraryID, key) VALUES"
             " (40, 14, 1, 'CHLD0001'),"
-            " (41, 14, 1, 'PDF00001')"
+            " (41, 14, 1, 'PDF00001'),"
+            " (42, 4, 1, 'ONLY2024'),"
+            " (43, 1, 1, 'NOTE0001')"
         )
         connection.execute(
             "INSERT INTO itemAttachments (itemID, parentItemID, linkMode, path) VALUES"
             " (40, 1, 0, 'storage:child.pdf'),"
             " (41, NULL, 0, 'storage:paper.pdf')"
         )
-        connection.execute("INSERT INTO collectionItems (collectionID, itemID) VALUES (3, 41)")
+        connection.execute(
+            "INSERT INTO itemNotes (itemID, parentItemID, note, title) VALUES"
+            " (43, NULL, '<div class=\"zotero-note znv1\"><p>Loose thought.</p></div>', '')"
+        )
+        connection.execute(
+            "INSERT INTO itemDataValues (valueID, value) VALUES (30, 'Only in the Child')"
+        )
+        connection.execute("INSERT INTO itemData (itemID, fieldID, valueID) VALUES (42, 110, 30)")
+        connection.executemany(
+            "INSERT INTO collectionItems (collectionID, itemID) VALUES (?, ?)",
+            [(3, 41), (2, 42), (3, 43)],
+        )
         connection.commit()
     finally:
         connection.close()

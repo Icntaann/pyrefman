@@ -688,11 +688,12 @@ separately, so one entry per package.
   counts the ones an import created apart from the items it imported.
 - Zotero's collections become the record's own `collections` field (ADR-0017), one full
   slash-separated path per membership such as `Konferenzen/2024`. One recursive query
-  resolves every path for the whole library, with a depth guard for a corrupt cycle; a
-  collection in `deletedCollections` contributes no path without costing the item's other
-  memberships, and a collection holding no item is never invented as a record or a
-  directory. Membership is not inherited, so an item in a parent and its child carries both
-  paths, and a stand-alone attachment or note that becomes a File record carries its own.
+  resolves every path for the whole library, anchored at top-level collections so a corrupt
+  cycle is never entered (a chain deeper than 64 is truncated); a collection in
+  `deletedCollections` contributes no path without costing the item's other memberships, and
+  a collection holding no item is never invented as a record or a directory. Membership is
+  not inherited, so an item in a parent and its child carries both paths, and a stand-alone
+  attachment or note that becomes a File record carries its own.
   `import_source("zotero", collections="ignore")` drops them before the record is accepted,
   and the report names how many memberships each record dropped, counted from the resolved
   paths so it describes what the user actually lost. The read stays read-only, and no

@@ -142,7 +142,9 @@ SELECT it.itemID AS itemID, t.name AS name
 #: the chain of ``collectionName`` segments from the top, so ``Konferenzen/2024`` stays
 #: distinguishable from a flat ``2024``. A collection in ``deletedCollections`` is dropped
 #: from the tree with everything beneath it, which removes the membership without losing
-#: the item's other memberships; ``depth < 64`` is the cycle guard a corrupt file needs.
+#: the item's other memberships. The walk anchors at top-level collections, so a corrupt
+#: cycle — every member of which has a parent — is never entered and contributes no path;
+#: ``depth < 64`` truncates a chain deeper than that rather than recursing without bound.
 _COLLECTIONS = """
 WITH RECURSIVE tree(collectionID, path, depth) AS (
   SELECT c.collectionID, c.collectionName, 1

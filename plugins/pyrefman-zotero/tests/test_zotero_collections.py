@@ -48,6 +48,16 @@ def test_an_item_in_the_parent_collection_alone_carries_only_the_parent(
     assert records["Marbury v. Madison"].collections == ("Konferenzen",)
 
 
+def test_an_item_filed_in_the_child_alone_does_not_inherit_the_parent(
+    tmp_path: Path,
+) -> None:
+    data_directory = support.build_collection_data_directory(tmp_path / "data")
+
+    records = records_by_title(data_directory)
+
+    assert records["Only in the Child"].collections == ("Konferenzen/2024",)
+
+
 def test_a_group_item_carries_its_group_collection(tmp_path: Path) -> None:
     data_directory = support.build_collection_data_directory(tmp_path / "data")
 
@@ -63,7 +73,7 @@ def test_a_collection_in_the_trash_contributes_no_membership_and_costs_no_other(
 
     records = records_by_title(data_directory)
 
-    assert all("Alt" not in paths for record in records.values() for paths in (record.collections,))
+    assert all("Alt" not in record.collections for record in records.values())
     assert records["On the Origin of Species"].collections == (
         "Konferenzen",
         "Konferenzen/2024",
@@ -95,6 +105,17 @@ def test_a_file_record_carries_its_own_membership(tmp_path: Path) -> None:
     report = manager.import_source("zotero")
 
     (reference,) = [record for record in manager.find("") if record.title == "paper.pdf"]
+    assert reference.collections == ["Leseliste"]
+    assert reference.id in report.file_records
+
+
+def test_a_standalone_note_carries_its_own_membership(tmp_path: Path) -> None:
+    data_directory = support.build_collection_data_directory(tmp_path / "data")
+    manager = support.manager_at(tmp_path / "library", ZoteroSource(data_directory))
+
+    report = manager.import_source("zotero")
+
+    (reference,) = [record for record in manager.find("") if record.title == "NOTE0001-note.md"]
     assert reference.collections == ["Leseliste"]
     assert reference.id in report.file_records
 
@@ -139,6 +160,7 @@ def test_collections_never_reach_a_csl_bibtex_or_ris_export(tmp_path: Path) -> N
     for fmt, name in (("csl-yaml", "out.yaml"), ("bibtex", "out.bib"), ("ris", "out.ris")):
         written = manager.export_to(tmp_path / name, fmt=fmt)
         text = written.read_text(encoding="utf-8")
+        assert "On the Origin of Species" in text, fmt
         assert "Konferenzen" not in text, fmt
         assert "Leseliste" not in text, fmt
         assert "Lesekreis" not in text, fmt
