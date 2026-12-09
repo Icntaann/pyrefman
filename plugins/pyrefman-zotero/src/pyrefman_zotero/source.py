@@ -8,8 +8,8 @@ each record carries and what could not be represented — over one read-only sna
 reports what it left behind instead of raising for one item.
 
 The mapping itself is :mod:`pyrefman_zotero.mapping`, shared with the RDF importer. What
-is here is the database reading: one query per table, so a library of ten thousand items
-costs the same five queries as a library of one.
+is here is the database reading: one query per table — items, field values, creators and
+tags — so a library of ten thousand items costs the same four queries as a library of one.
 """
 
 from __future__ import annotations

@@ -15,6 +15,7 @@ share; and a blog post is ``post-weblog``, which is what CSL calls it.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 
 #: Zotero item types onto CSL types. A name outside this table is an article, and the
 #: reader names it in the report once per library instead of dropping the item.
@@ -210,6 +211,7 @@ _MONTH_NUMBERS.update(
 )
 
 _RANGE = re.compile(r"^\s*(-?\d{4})/(\d{4})\s*$")
+_DASH_RANGE = re.compile(r"^\s*(-?\d{4})-(\d{4})\s*$")
 _ISO = re.compile(r"^\s*(-?\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?")
 _MONTH = re.compile(r"\b(" + "|".join(_MONTH_NUMBERS) + r")\b", re.IGNORECASE)
 _YEAR = re.compile(r"\b(\d{4})\b")
@@ -225,19 +227,24 @@ def date_parts(text: str) -> list[list[int]]:
     in a fixed order so that a shape which carries a month name is not mistaken for one
     that only carries a year.
 
+    Two four-digit years joined by a slash or a dash are a range. Within a single date a
+    part that CSL cannot hold — a month outside 1–12, a day outside 1–31 — is not read at
+    all: the invalid part and anything that depends on it are dropped, so ``2010-13`` is
+    the year 2010 rather than the thirteenth month of it.
+
     Parameters
     ----------
     text : str
         A date as Zotero stores it: ``2020-05-14``, ``June 26, 2010``, ``26 June 2010``,
-        ``2015``, an EDTF range such as ``2021/2026``, or anything else.
+        ``2015``, an EDTF range such as ``2021/2026`` or ``2021-2026``, or anything else.
 
     Returns
     -------
     list of list of int
         CSL date parts. One ``[year, month, day]`` list with the parts the text did not
-        carry dropped, two one-part lists for an EDTF range, or an empty list when the
-        text is not a date this reads. An empty result means the record gets no date; it
-        is never a guess between, say, January 1968 and the first of January 1968.
+        carry dropped, two one-part lists for a range, or an empty list when the text is
+        not a date this reads. An empty result means the record gets no date; it is never
+        a guess between, say, January 1968 and the first of January 1968.
     """
     stripped = text.strip()
     if not stripped:
@@ -245,9 +252,12 @@ def date_parts(text: str) -> list[list[int]]:
     span = _RANGE.match(stripped)
     if span is not None:
         return [[int(span.group(1))], [int(span.group(2))]]
+    span = _DASH_RANGE.match(stripped)
+    if span is not None:
+        return [[int(span.group(1))], [int(span.group(2))]]
     iso = _ISO.match(stripped)
     if iso is not None:
-        return [[int(part) for part in iso.groups() if part is not None]]
+        return [_validated(int(part) for part in iso.groups() if part is not None)]
     month = _MONTH.search(stripped)
     if month is not None:
         year = _YEAR.search(stripped)
@@ -264,12 +274,28 @@ def date_parts(text: str) -> list[list[int]]:
     return []
 
 
+def _validated(parts: Iterator[int]) -> list[int]:
+    """A year with the month and day CSL can hold, dropping the rest."""
+    numbers = list(parts)
+    year = numbers[0]
+    if len(numbers) < 2 or not 1 <= numbers[1] <= 12:
+        return [year]
+    if len(numbers) < 3 or not 1 <= numbers[2] <= 31:
+        return [year, numbers[1]]
+    return [year, numbers[1], numbers[2]]
+
+
 def _adjacent_day(text: str, month: re.Match[str]) -> int | None:
     """The day number written next to a month name, on either side of it."""
     after = _DAY_AFTER.match(text[month.end() :])
     if after is not None:
-        return int(after.group(1))
+        return _day(int(after.group(1)))
     before = _DAY_BEFORE.search(text[: month.start()])
     if before is not None:
-        return int(before.group(1))
+        return _day(int(before.group(1)))
     return None
+
+
+def _day(number: int) -> int | None:
+    """The number as a day of the month, or ``None`` when no month has that day."""
+    return number if 1 <= number <= 31 else None

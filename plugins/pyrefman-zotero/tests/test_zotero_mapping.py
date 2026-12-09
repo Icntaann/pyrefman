@@ -83,6 +83,11 @@ CASES = [
     ("2020-05-14", [[2020, 5, 14]]),
     ("2015-04", [[2015, 4]]),
     ("2015", [[2015]]),
+    ("2021-2026", [[2021], [2026]]),
+    ("2010-13", [[2010]]),
+    ("2010-00", [[2010]]),
+    ("2010-05-40", [[2010, 5]]),
+    ("June 0, 2010", [[2010, 6]]),
     ("2016-02-27 22:00:00", [[2016, 2, 27]]),
     ("-0429~", [[-429]]),
     ("June 26, 2010", [[2010, 6, 26]]),
@@ -105,17 +110,24 @@ def test_a_zotero_date_reads_as_csl_date_parts(text: str, expected: list[list[in
 def test_every_zotero_field_reads_as_its_csl_field(
     data_directory: Path, zotero_field: str, csl_field: str
 ) -> None:
+    expected = f"value of {zotero_field}"
     if csl_field == "title":
-        add_titled_item(data_directory, f"title via {zotero_field}")
+        # A case, a statute and an email store their title in a field of their own; the
+        # value goes into that field, never into a base title the database also has.
+        support.add_item(
+            data_directory,
+            item_id=ROW_ITEM,
+            key="ROWTITLE",
+            item_type=4,
+            type_name="journalArticle",
+        )
+        support.add_fields(data_directory, ROW_ITEM, {zotero_field: expected})
     else:
         add_titled_item(data_directory, "A Work")
-        support.add_fields(data_directory, ROW_ITEM, {zotero_field: f"value of {zotero_field}"})
+        support.add_fields(data_directory, ROW_ITEM, {zotero_field: expected})
 
-    record = record_titled(
-        data_directory, f"title via {zotero_field}" if csl_field == "title" else "A Work"
-    )
+    record = record_titled(data_directory, expected if csl_field == "title" else "A Work")
 
-    expected = f"title via {zotero_field}" if csl_field == "title" else f"value of {zotero_field}"
     assert record.fields[csl_field] == expected
 
 

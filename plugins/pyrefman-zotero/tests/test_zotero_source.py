@@ -166,8 +166,12 @@ def test_an_item_type_without_a_csl_type_becomes_an_article_and_is_reported(
 
     records, warnings = ZoteroSource(data_directory).read()
 
-    assert ("article", "A Preprint") in [
-        (record.type, record.fields["title"]) for record in records
+    assert [(record.type, record.fields["title"]) for record in records] == [
+        ("article-journal", "On the Origin of Species"),
+        ("legal_case", "Marbury v. Madison"),
+        ("article", "A Preprint"),
+        ("paper-conference", "A Conference Paper"),
+        ("document", "A Datasheet"),
     ]
     assert warnings == [
         "BBBB2222: in the trash; skipped",

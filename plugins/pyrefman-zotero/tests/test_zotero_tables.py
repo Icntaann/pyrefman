@@ -169,3 +169,30 @@ def test_an_item_types_own_class_is_the_one_written(
         if element.get("{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about")
     }
     assert own_class in classes
+
+
+@pytest.mark.parametrize(
+    "csl,item_type",
+    [
+        ("bill", "bill"),
+        ("hearing", "hearing"),
+        ("post-weblog", "blogPost"),
+        ("document", "document"),
+    ],
+)
+def test_a_type_the_shared_table_produces_survives_export_and_reimport(
+    tmp_path: Path, csl: str, item_type: str
+) -> None:
+    # The import table gained these types; without an export row a bill or a hearing
+    # would leave as an article and come back as one, fixing only half of Zotero.
+    library = manager_at(tmp_path / "library")
+    library.add({"title": "A Work"}, type=csl, key="work")
+
+    written = library.export_to(tmp_path / "out.rdf", fmt="zotero-rdf")
+
+    root = ET.fromstring(written.read_text(encoding="utf-8"))
+    element = root.find(f".//{Z}itemType")
+    assert element is not None and element.text == item_type
+    inbox = manager_at(tmp_path / "inbox")
+    assert inbox.import_from(written).added
+    assert inbox.find("A Work")[0].type == csl

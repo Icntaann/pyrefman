@@ -614,24 +614,37 @@ separately, so one entry per package.
 - `ZoteroSource` under `pyrefman.sources`, answering `zotero`: a Zotero data directory is a
   Source, so `import_source("zotero")` reads the library without an export step. It reads
   every item of every non-feed library — personal, publications and group alike — and
-  carries each item's CSL type and title onto its record. Built without an argument it
-  reads `~/Zotero`; built with a path it reads that data directory, and a `storage/`
-  directory is accepted as the data directory around it. Needs `pyrefman` 0.1.0a10, the
-  first release with the Source contract.
+  carries each item's CSL type and its bibliographic substance onto its record. Built
+  without an argument it reads `~/Zotero`; built with a path it reads that data directory,
+  and a `storage/` directory is accepted as the data directory around it. Needs `pyrefman`
+  0.1.0a10, the first release with the Source contract.
+- The item's metadata reaches its record: Zotero fields become CSL fields, and its creator
+  types become `author`, `editor` and `translator` — a split name kept as family and given
+  names, a single-field name kept whole. Tags become `keyword`, deduplicated and sorted;
+  collections never do, because a collection is the record's own and not a CSL field.
+- Zotero dates are read by five ordered rules: an EDTF range, an ISO prefix, an English
+  month name with its year, a bare four-digit year, and nothing. A month outside 1–12 or a
+  day outside 1–31 is never written, so `2010-13` is the year 2010 rather than a
+  thirteenth month. The result fills CSL `issued`, and the same parser fills `accessed`.
+- A name with no CSL counterpart is reported once per library rather than once per item:
+  an item type outside the table imports as `article`, and an unmapped field or creator
+  type gets a line such as `library 1: field 'programmingLanguage' has no CSL field; not
+  imported`.
+- The item type, field, creator and date tables live in `pyrefman_zotero.mapping`, and the
+  RDF importer reads them too, so a Zotero type is spelled the same whether it arrives as
+  a database or an export.
 - Zotero's trash is skipped, and a child of a trashed item with it, because Zotero marks
   the parent only; the two are named separately in the import report. An item without a
-  title, and an item whose type has no CSL counterpart, are named there instead of
-  becoming a blank or mistyped record, so one bad item never costs the import. A closing
-  line counts the items skipped for each reason, such as `3 items skipped: 1 in the trash,
-  1 under an item in the trash, 1 without a title`; a library with nothing to skip reports
-  nothing.
+  title is named there instead of becoming a blank record, so one bad item never costs the
+  import. A closing line counts the items skipped for each reason, such as `3 items
+  skipped: 1 in the trash, 1 under an item in the trash, 1 without a title`; a library
+  with nothing to skip reports nothing.
 - The database is opened read-only through a `mode=ro` URI with `query_only` set, in one
   transaction, so the read sees a single snapshot and completes while Zotero holds the
   database open in WAL mode: an item Zotero commits is read, an open write transaction is
   neither waited for nor seen. Nothing is written to the data directory.
 - Zotero's own `document` item type maps to CSL's `document`, which is the type a File
-  record carries: the RDF item-type table gains the row rather than reporting every
-  Zotero document as unrepresentable.
+  record carries, and the RDF export writes it back as a `document` item.
 - Zotero RDF/XML in the Zotero package: `ZoteroRdfImporter` under `pyrefman.importers`,
   answering `zotero-rdf`, so a Zotero export imports without a converter. One item in the
   document becomes one reference, and the item's `<z:itemType>` decides its CSL type.
@@ -670,6 +683,10 @@ separately, so one entry per package.
   importer and exporter moved into it from a separate RDF-only package that was never
   published under the name `pyrefman-zotero-rdf`, so no install moves and both keep the
   format name `zotero-rdf`.
+- A Zotero RDF bill and hearing import as CSL `bill` and `hearing` rather than both as
+  `legislation`, and a blog post as `post-weblog` rather than `post`. The export side
+  writes `bill`, `hearing`, `post-weblog` and `document` back, so a record of one of those
+  types survives export and re-import instead of falling through to an article.
 
 ## pyrefman-csl 0.1.0a1 — 2026-12-06
 

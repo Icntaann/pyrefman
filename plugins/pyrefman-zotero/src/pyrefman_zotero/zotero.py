@@ -154,19 +154,24 @@ _KNOWN_PROPERTIES = frozenset(
 )
 
 #: CSL types onto the Zotero item type that names them at the start of an item. A type
-#: without a Zotero counterpart is written as an article.
+#: without a Zotero counterpart is written as an article. The rows mirror the import
+#: side so a record survives export and re-import: ``bill``, ``hearing``, ``document``
+#: and ``post-weblog`` are CSL types Zotero names as well.
 _ITEM_TYPES = {
     "article": "journalArticle",
     "article-journal": "journalArticle",
     "article-magazine": "magazineArticle",
     "article-newspaper": "newspaperArticle",
+    "bill": "bill",
     "book": "book",
     "broadcast": "podcast",
     "chapter": "bookSection",
     "dataset": "dataset",
+    "document": "document",
     "entry-dictionary": "dictionaryEntry",
     "entry-encyclopedia": "encyclopediaArticle",
     "graphic": "artwork",
+    "hearing": "hearing",
     "interview": "interview",
     "legal_case": "case",
     "legislation": "statute",
@@ -177,6 +182,7 @@ _ITEM_TYPES = {
     "patent": "patent",
     "personal_communication": "letter",
     "post": "blogPost",
+    "post-weblog": "blogPost",
     "report": "report",
     "software": "computerProgram",
     "song": "audioRecording",
