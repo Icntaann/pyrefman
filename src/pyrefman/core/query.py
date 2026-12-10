@@ -9,10 +9,13 @@ form of it (ADR-0020, ADR-0021).
 
 from __future__ import annotations
 
+import operator as _operator
 import re
 import unicodedata
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from pathlib import PurePosixPath
 
 from .model import Reference
 
@@ -38,9 +41,34 @@ _EQUALITY, _PREFIX, _CONTAINMENT = range(3)
 #: The rank every reference gets for :class:`MatchAll`: they all sort together.
 _EVERYTHING = (0, 0, 0)
 
-#: CSL fields whose value is a list of names, so a bare word reaches every name on a
-#: record. The register of field names will own this list.
-_NAME_FIELDS = ("author", "editor", "translator", "container-author", "collection-editor")
+# The kinds of value the register distinguishes. The kind decides how a field's value is
+# read off a reference and how a value typed in a query compares against it.
+_TEXT_KIND = "text"
+_NAME_KIND = "name"
+_DATE_KIND = "date"
+_NUMBER_KIND = "number"
+_KEY_KIND = "key"
+_COLLECTION_KIND = "collection"
+_TYPE_KIND = "type"
+_ATTACHMENT_KIND = "attachment"
+
+# The operators a value may start with, longest first so ``<=`` wins over ``<``. The empty
+# operator is the default comparison, which each kind defines for itself.
+_OPERATOR_PREFIXES = ("==", ">=", "<=", "^", "~", ">", "<")
+
+# What each kind of field admits. A bare value is compared the way the kind says; a value
+# with an operator asks for that comparison alone.
+_TEXT_OPERATORS = frozenset({"", "==", "^", "~"})
+_NUMBER_OPERATORS = frozenset({"", "==", "^", "~", ">", ">=", "<", "<="})
+_DATE_OPERATORS = frozenset({"", "==", ">", ">=", "<", "<="})
+_COLLECTION_OPERATORS = frozenset({"", "==", "^", "~"})
+
+# The comparisons an ordering operator applies. A number compares as a number and text as
+# text, so one table serves both.
+_ORDERING = {"<": _operator.lt, "<=": _operator.le, ">": _operator.gt, ">=": _operator.ge}
+
+#: A date the query may name: a year, a year and a month, or a full date.
+_DATE_PATTERN = re.compile(r"^(\d{1,4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?$")
 
 
 def fold(text: str) -> str:
@@ -114,12 +142,41 @@ class Query:
         return MATCH_ALL
 
     @classmethod
+    def field(cls, name: str, value: str, operator: str = "") -> Query:
+        """A query that names one field and compares its value.
+
+        Parameters
+        ----------
+        name : str
+            A field name the register knows, in any case. An alias resolves to the field
+            it names.
+        value : str
+            The value to compare the field's own value against, as a caller would type it.
+        operator : str, optional
+            One of the operators the field admits — ``==``, ``^``, ``~``, ``>``, ``>=``,
+            ``<`` or ``<=``. Empty, the default, compares the way the field's kind says.
+
+        Returns
+        -------
+        Query
+            A :class:`Field`.
+
+        Raises
+        ------
+        ValueError
+            If the name is not in the register, the field does not admit the operator, or
+            the value is empty.
+        """
+        return Field(name, value, operator)
+
+    @classmethod
     def from_text(cls, text: str) -> Query:
         """Read the text form of a query.
 
-        For now the whole text is one term, and empty text — nothing typed, or only
-        whitespace — is the query that matches every record. The field syntax arrives with
-        the grammar; until then a word that looks like ``author:smith`` is a term.
+        Empty text — nothing typed, or only whitespace — is the query that matches every
+        record. ``field:value`` names a field the register knows, with an operator after
+        the colon when the value carries one; a word whose head is not a register name is
+        one bare term, colon and all, so ``Nature: a review`` stays text.
 
         Parameters
         ----------
@@ -129,10 +186,22 @@ class Query:
         Returns
         -------
         Query
-            A term, or :class:`MatchAll` for empty text.
+            A :class:`Field`, a :class:`Term`, or :class:`MatchAll` for empty text.
+
+        Raises
+        ------
+        ValueError
+            If the text names a known field but carries no value.
         """
         stripped = text.strip()
-        return MATCH_ALL if not stripped else Term(stripped)
+        if not stripped:
+            return MATCH_ALL
+        name, colon, value = stripped.partition(":")
+        spec = field_spec(name) if colon else None
+        if spec is None:
+            return Term(stripped)
+        operator, comparison = _split_operator(value)
+        return Field(spec.name, comparison, operator)
 
 
 @dataclass(frozen=True)
@@ -165,9 +234,9 @@ MATCH_ALL = MatchAll()
 class Term(Query):
     """A word or phrase in a query that names no field.
 
-    A term matches when its text occurs in a reference's search text: its title, its keys
-    and aliases, the names on it and its identifiers. The text is held folded, which is
-    what makes two spellings of one word the same query (ADR-0021).
+    A term matches when its text occurs in a reference's search text: every field the
+    register names, each in the spellings its kind carries. The text is held folded, which
+    is what makes two spellings of one word the same query (ADR-0021).
 
     Attributes
     ----------
@@ -202,6 +271,334 @@ class Term(Query):
         return self.text
 
 
+@dataclass(frozen=True)
+class FieldSpec:
+    """What the register knows about one field name.
+
+    Attributes
+    ----------
+    name : str
+        The canonical spelling, which is what a query prints and what the reader of the
+        record looks for.
+    kind : str
+        ``text``, ``name``, ``date``, ``number``, ``key``, ``collection``, ``type`` or
+        ``attachment``. The kind decides how the value is read and compared.
+    operators : frozenset of str
+        The operators the field admits, the empty string included for the default
+        comparison.
+    aliases : tuple of str
+        Other names that resolve to this field.
+    default_operator : str
+        The operator a bare value is compared with. Empty means containment for text and
+        names, equality for dates and numbers, and membership for a collection.
+    """
+
+    name: str
+    kind: str
+    operators: frozenset[str]
+    aliases: tuple[str, ...] = ()
+    default_operator: str = ""
+
+
+@dataclass(frozen=True)
+class Field(Query):
+    """A query that names one field and compares its value.
+
+    The register decides whether the name exists and which operators the field's kind
+    admits, so a field query is only built for a name that can be answered (ADR-0019).
+
+    Attributes
+    ----------
+    name : str
+        The canonical field name, in the register's spelling.
+    value : str
+        The value to compare against, as typed, with its operator removed.
+    operator : str
+        ``==``, ``^``, ``~``, ``>``, ``>=``, ``<``, ``<=``, or empty for the field's
+        default comparison.
+    """
+
+    name: str
+    value: str
+    operator: str = ""
+
+    def __post_init__(self) -> None:
+        """Resolve the name and check the operator and the value.
+
+        Raises
+        ------
+        ValueError
+            If the name is not in the register, the field does not admit the operator, or
+            the value is empty.
+        """
+        spec = field_spec(self.name)
+        if spec is None:
+            raise ValueError(f"{self.name!r} is not a field a query may name")
+        if self.operator not in spec.operators:
+            raise ValueError(f"the field {spec.name!r} does not admit {self.operator!r}")
+        value = self.value.strip()
+        if not value:
+            raise ValueError("a field query needs a value")
+        object.__setattr__(self, "name", spec.name)
+        object.__setattr__(self, "value", value)
+
+    def __str__(self) -> str:
+        """The canonical text of this field query.
+
+        Returns
+        -------
+        str
+            The canonical name, a colon, the operator and the value.
+        """
+        return f"{self.name}:{self.operator}{self.value}"
+
+
+def _text_rows(*names: str) -> tuple[FieldSpec, ...]:
+    """Build text rows that compare as folded text.
+
+    Parameters
+    ----------
+    names : str
+        The canonical CSL spellings.
+
+    Returns
+    -------
+    tuple of FieldSpec
+        One row per name.
+    """
+    return tuple(FieldSpec(name, _TEXT_KIND, _TEXT_OPERATORS) for name in names)
+
+
+def _name_rows(*names: str) -> tuple[FieldSpec, ...]:
+    """Build name-list rows.
+
+    Parameters
+    ----------
+    names : str
+        The canonical CSL spellings.
+
+    Returns
+    -------
+    tuple of FieldSpec
+        One row per name.
+    """
+    return tuple(FieldSpec(name, _NAME_KIND, _TEXT_OPERATORS) for name in names)
+
+
+def _date_rows(*names: str) -> tuple[FieldSpec, ...]:
+    """Build date rows.
+
+    Parameters
+    ----------
+    names : str
+        The canonical CSL spellings.
+
+    Returns
+    -------
+    tuple of FieldSpec
+        One row per name.
+    """
+    return tuple(FieldSpec(name, _DATE_KIND, _DATE_OPERATORS) for name in names)
+
+
+def _number_rows(*names: str) -> tuple[FieldSpec, ...]:
+    """Build number rows.
+
+    Parameters
+    ----------
+    names : str
+        The canonical CSL spellings.
+
+    Returns
+    -------
+    tuple of FieldSpec
+        One row per name.
+    """
+    return tuple(FieldSpec(name, _NUMBER_KIND, _NUMBER_OPERATORS) for name in names)
+
+
+#: The field register: every name a query may use, and what the value is. CSL's 1.0.2
+#: variable set supplies the row of each field the standard spells; the model's own four —
+#: ``key``, ``collection``, ``type`` and ``attachment`` — sit beside them. A CSL field the
+#: register does not otherwise classify compares as text, which is why the full variable set
+#: is written out here rather than looked up: a field added to CSL is addressable by adding
+#: one row, and a name that is absent is not a field.
+FIELDS: dict[str, FieldSpec] = {
+    spec.name: spec
+    for spec in (
+        # CSL title variables. ``title`` leads the ranking; the rest compare as text.
+        FieldSpec("title", _TEXT_KIND, _TEXT_OPERATORS),
+        FieldSpec("container-title", _TEXT_KIND, _TEXT_OPERATORS, ("journal",)),
+        *_text_rows(
+            "collection-title",
+            "container-title-short",
+            "original-title",
+            "part-title",
+            "reviewed-title",
+            "title-short",
+            "volume-title",
+        ),
+        # CSL string variables.
+        *_text_rows(
+            "abstract",
+            "annote",
+            "archive",
+            "archive-place",
+            "archive_collection",
+            "archive_location",
+            "authority",
+            "call-number",
+            "citation-label",
+            "dimensions",
+            "division",
+            "DOI",
+            "event",
+            "event-place",
+            "event-title",
+            "genre",
+            "ISBN",
+            "ISSN",
+            "jurisdiction",
+            "keyword",
+            "language",
+            "license",
+            "medium",
+            "note",
+            "original-publisher",
+            "original-publisher-place",
+            "PMCID",
+            "PMID",
+            "publisher",
+            "publisher-place",
+            "references",
+            "reviewed-genre",
+            "scale",
+            "source",
+            "status",
+            "URL",
+            "year-suffix",
+            "arXiv",
+        ),
+        # CSL number variables that the register keeps as text, and ``page``, which is a
+        # whole label rather than a number: a bare value is the label, never a substring.
+        *_text_rows(
+            "chapter-number",
+            "citation-number",
+            "collection-number",
+            "edition",
+            "first-reference-note-number",
+            "locator",
+            "number",
+            "number-of-volumes",
+            "page-first",
+            "part-number",
+            "printing-number",
+            "section",
+            "supplement-number",
+        ),
+        FieldSpec("page", _TEXT_KIND, _TEXT_OPERATORS, (), "=="),
+        # CSL number variables the register compares as numbers.
+        *_number_rows("volume", "issue", "number-of-pages"),
+        # CSL name variables. A value matches on family, given, literal and joined form.
+        FieldSpec("author", _NAME_KIND, _TEXT_OPERATORS, ("by",)),
+        *_name_rows(
+            "chair",
+            "collection-editor",
+            "compiler",
+            "composer",
+            "container-author",
+            "contributor",
+            "curator",
+            "director",
+            "editor",
+            "editor-translator",
+            "editorial-director",
+            "executive-producer",
+            "guest",
+            "host",
+            "illustrator",
+            "interviewer",
+            "narrator",
+            "organizer",
+            "original-author",
+            "performer",
+            "producer",
+            "recipient",
+            "reviewed-author",
+            "script-writer",
+            "series-creator",
+            "translator",
+        ),
+        # CSL date variables.
+        FieldSpec("issued", _DATE_KIND, _DATE_OPERATORS, ("year",)),
+        *_date_rows("accessed", "available-date", "event-date", "original-date", "submitted"),
+        # The model's own fields.
+        FieldSpec("key", _KEY_KIND, _TEXT_OPERATORS, ("citation-key",)),
+        FieldSpec("collection", _COLLECTION_KIND, _COLLECTION_OPERATORS),
+        FieldSpec("type", _TYPE_KIND, _TEXT_OPERATORS),
+        FieldSpec("attachment", _ATTACHMENT_KIND, _TEXT_OPERATORS),
+    )
+}
+
+
+def _aliases() -> dict[str, FieldSpec]:
+    """Index the register by canonical name and by alias, case-folded.
+
+    Returns
+    -------
+    dict of (str, FieldSpec)
+        Every spelling that resolves to a row.
+    """
+    by_name: dict[str, FieldSpec] = {}
+    for spec in FIELDS.values():
+        by_name[spec.name.casefold()] = spec
+        for alias in spec.aliases:
+            by_name[alias.casefold()] = spec
+    return by_name
+
+
+_FIELD_NAMES = _aliases()
+
+
+def field_spec(name: str) -> FieldSpec | None:
+    """The register row a field name resolves to.
+
+    Parameters
+    ----------
+    name : str
+        A canonical CSL spelling or a model field name, in any case.
+
+    Returns
+    -------
+    FieldSpec or None
+        The row, or ``None`` when the name is not a field a query may name. Such a word
+        stays a :class:`Term`.
+    """
+    return _FIELD_NAMES.get(name.strip().casefold())
+
+
+def _split_operator(value: str) -> tuple[str, str]:
+    """Split a value written after a colon into its operator and its text.
+
+    Parameters
+    ----------
+    value : str
+        The text after the first colon.
+
+    Returns
+    -------
+    tuple of (str, str)
+        The operator, empty when the value carries none, and the rest of the value.
+    """
+    for operator in _OPERATOR_PREFIXES:
+        if value.startswith(operator):
+            rest = value[len(operator) :].strip()
+            if rest:
+                return operator, rest
+            break
+    return "", value.strip()
+
+
 def search_text(reference: Reference) -> str:
     """The folded text a record contributes to a search.
 
@@ -213,8 +610,8 @@ def search_text(reference: Reference) -> str:
     Returns
     -------
     str
-        The folded text: the keys and aliases, the title, the names and the identifiers,
-        folded and joined with one space each.
+        The folded text: every field the register names, in the spellings its kind
+        carries, folded and joined with one space each.
     """
     return " ".join(text for _, text in _parts(reference) if text)
 
@@ -260,6 +657,8 @@ def rank(reference: Reference, query: Query) -> tuple[int, int, int] | None:
     """
     if isinstance(query, MatchAll):
         return _EVERYTHING
+    if isinstance(query, Field):
+        return _field_rank(reference, query)
     needle = _term_text(query)
     best: tuple[int, int, int] | None = None
     for group, text in _parts(reference):
@@ -326,6 +725,469 @@ def _term_text(query: Query) -> str:
     raise TypeError(f"unknown query node: {type(query).__name__}")
 
 
+def _field_rank(reference: Reference, query: Field) -> tuple[int, int, int] | None:
+    """Where a reference sits in the order for one field query.
+
+    Parameters
+    ----------
+    reference : Reference
+        The record to place.
+    query : Field
+        The field, operator and value.
+
+    Returns
+    -------
+    tuple of (int, int, int) or None
+        The rank, or ``None`` when the field's value does not satisfy the comparison.
+    """
+    spec = field_spec(query.name)
+    if spec is None:
+        return None
+    closeness = _closeness(reference, spec, query.operator, query.value)
+    if closeness is None:
+        return None
+    group = _group_of(spec)
+    exact = group == _IDENTITY and closeness == _EQUALITY
+    return (0 if exact else 1, group, closeness)
+
+
+def _group_of(spec: FieldSpec) -> int:
+    """Which kind of text a field hit belongs to, for the rank.
+
+    Parameters
+    ----------
+    spec : FieldSpec
+        The register row that was hit.
+
+    Returns
+    -------
+    int
+        :data:`_IDENTITY`, :data:`_TITLE`, :data:`_NAME` or :data:`_OTHER`.
+    """
+    if spec.kind == _KEY_KIND or spec.name in ("DOI", "ISBN"):
+        return _IDENTITY
+    if spec.name == "title":
+        return _TITLE
+    if spec.kind == _NAME_KIND:
+        return _NAME
+    return _OTHER
+
+
+def _closeness(reference: Reference, spec: FieldSpec, operator: str, value: str) -> int | None:
+    """How closely one reference's field satisfies a comparison.
+
+    Parameters
+    ----------
+    reference : Reference
+        The record to compare.
+    spec : FieldSpec
+        The field's register row.
+    operator : str
+        The operator the query names, or empty for the field's default comparison.
+    value : str
+        The value to compare against.
+
+    Returns
+    -------
+    int or None
+        :data:`_EQUALITY`, :data:`_PREFIX`, :data:`_CONTAINMENT`, or ``None`` for no match.
+    """
+    if not operator and spec.default_operator:
+        operator = spec.default_operator
+    if spec.kind == _COLLECTION_KIND:
+        return _collection_closeness(reference.collections, operator, value)
+    if spec.kind == _DATE_KIND:
+        return _date_closeness(reference.fields.get(spec.name), operator, value)
+    atoms = _field_atoms(reference, spec)
+    if spec.kind == _NUMBER_KIND:
+        return _number_closeness(atoms, operator, value)
+    return _atoms_closeness(atoms, operator, value)
+
+
+def _atoms_closeness(atoms: Iterable[str], operator: str, value: str) -> int | None:
+    """The closest hit among one field's atoms.
+
+    Parameters
+    ----------
+    atoms : iterable of str
+        Every spelling the field carries on the record.
+    operator : str
+        The comparison to apply.
+    value : str
+        The value to compare against.
+
+    Returns
+    -------
+    int or None
+        The closest :data:`_EQUALITY`, :data:`_PREFIX` or :data:`_CONTAINMENT`, or
+        ``None`` for no hit.
+    """
+    best: int | None = None
+    for atom in atoms:
+        closeness = _text_closeness(value, operator, atom)
+        if closeness is not None and (best is None or closeness < best):
+            best = closeness
+            if best == _EQUALITY:
+                break
+    return best
+
+
+def _text_closeness(needle: str, operator: str, text: str) -> int | None:
+    """How closely a folded text value hits one folded atom.
+
+    Parameters
+    ----------
+    needle : str
+        The value from the query.
+    operator : str
+        ``==`` for equality, ``^`` for a prefix, ``~`` for a regular expression, an
+        ordering operator for a text comparison, or empty for containment.
+    text : str
+        One folded value of the field.
+
+    Returns
+    -------
+    int or None
+        The closeness, or ``None`` for no hit.
+
+    Raises
+    ------
+    ValueError
+        If the value is used as a regular expression and is not one.
+    """
+    wanted = fold(needle)
+    haystack = fold(text)
+    if operator in ("", "=="):
+        if haystack == wanted:
+            return _EQUALITY
+        if not operator and wanted in haystack:
+            return _CONTAINMENT
+        return None
+    if operator == "^":
+        return _PREFIX if haystack.startswith(wanted) else None
+    if operator == "~":
+        try:
+            matched = re.search(wanted, haystack) is not None
+        except re.error as error:
+            raise ValueError(f"{needle!r} is not a valid regular expression") from error
+        return _CONTAINMENT if matched else None
+    if operator in _ORDERING:
+        return _CONTAINMENT if _ORDERING[operator](haystack, wanted) else None
+    return None
+
+
+def _number_closeness(atoms: Iterable[str], operator: str, value: str) -> int | None:
+    """How closely one number field satisfies a comparison.
+
+    A value that parses as a number compares numerically; one that does not falls back to
+    text, so ``volume:9`` is not ``volume:10`` and ``volume:unpaginated`` still matches.
+
+    Parameters
+    ----------
+    atoms : iterable of str
+        The field's stored value, as text.
+    operator : str
+        The comparison to apply.
+    value : str
+        The value to compare against.
+
+    Returns
+    -------
+    int or None
+        The closeness, or ``None`` for no hit.
+    """
+    wanted = _decimal(value)
+    best: int | None = None
+    for atom in atoms:
+        actual = _decimal(atom)
+        closeness: int | None
+        if operator in ("", "=="):
+            if wanted is not None and actual is not None:
+                closeness = _EQUALITY if actual == wanted else None
+            else:
+                closeness = _text_closeness(value, operator, atom)
+        elif operator in _ORDERING:
+            if wanted is not None and actual is not None:
+                hit = _ORDERING[operator](actual, wanted)
+            else:
+                hit = _ORDERING[operator](fold(atom), fold(value))
+            closeness = _CONTAINMENT if hit else None
+        else:
+            closeness = _text_closeness(value, operator, atom)
+        if closeness is not None and (best is None or closeness < best):
+            best = closeness
+            if best == _EQUALITY:
+                break
+    return best
+
+
+def _date_closeness(field_value: object, operator: str, value: str) -> int | None:
+    """How closely one date field satisfies a comparison.
+
+    The record's date is truncated to the granularity the query value names, so ``year:2020``
+    matches ``2020-03-04`` and ``year:<=1999`` includes ``1999-12-31``.
+
+    Parameters
+    ----------
+    field_value : object
+        The stored CSL date value, normally a dict with ``date-parts``.
+    operator : str
+        The comparison to apply, or empty for equality.
+    value : str
+        The date the query names, such as ``2020``, ``2020-03`` or ``2020-03-04``.
+
+    Returns
+    -------
+    int or None
+        The closeness, or ``None`` for no hit.
+    """
+    wanted = _date_parts(value)
+    if wanted is None:
+        return _atoms_closeness(_date_forms(field_value), operator, value)
+    best: int | None = None
+    for parts in _record_dates(field_value):
+        truncated = parts[: len(wanted)]
+        if operator in ("", "=="):
+            closeness = _EQUALITY if truncated == wanted else None
+        elif operator in _ORDERING:
+            hit = _ORDERING[operator](truncated, wanted)
+            closeness = _CONTAINMENT if hit else None
+        else:
+            closeness = None
+        if closeness is not None and (best is None or closeness < best):
+            best = closeness
+            if best == _EQUALITY:
+                break
+    return best
+
+
+def _collection_closeness(paths: Iterable[str], operator: str, value: str) -> int | None:
+    """How closely a record's collection paths satisfy a comparison.
+
+    The separator is part of the prefix, so ``Konferenzen`` covers ``Konferenzen/2024``
+    but not ``Konferenzen2``.
+
+    Parameters
+    ----------
+    paths : iterable of str
+        The paths the record is filed under.
+    operator : str
+        ``==`` for one exact path, ``~`` for a regular expression, or empty or ``^`` for
+        the named path and everything beneath it.
+    value : str
+        The path the query names.
+
+    Returns
+    -------
+    int or None
+        The closeness, or ``None`` for no hit.
+    """
+    wanted = fold(value.strip().rstrip("/"))
+    if not wanted:
+        return None
+    beneath = wanted + "/"
+    best: int | None = None
+    for path in paths:
+        haystack = fold(path)
+        if operator in ("", "^"):
+            if haystack == wanted:
+                closeness = _EQUALITY
+            elif haystack.startswith(beneath):
+                closeness = _PREFIX
+            else:
+                closeness = None
+        elif operator == "==":
+            closeness = _EQUALITY if haystack == wanted else None
+        elif operator == "~":
+            try:
+                matched = re.search(wanted, haystack) is not None
+            except re.error as error:
+                raise ValueError(f"{value!r} is not a valid regular expression") from error
+            closeness = _CONTAINMENT if matched else None
+        else:
+            closeness = None
+        if closeness is not None and (best is None or closeness < best):
+            best = closeness
+            if best == _EQUALITY:
+                break
+    return best
+
+
+def _field_atoms(reference: Reference, spec: FieldSpec) -> Iterator[str]:
+    """Every spelling of one field's value on a reference.
+
+    Parameters
+    ----------
+    reference : Reference
+        The record to read.
+    spec : FieldSpec
+        The field's register row.
+
+    Yields
+    ------
+    str
+        One spelling at a time, in the form the comparison reads.
+    """
+    if spec.kind == _KEY_KIND:
+        yield from reference.all_keys()
+    elif spec.kind == _TYPE_KIND:
+        yield reference.type
+    elif spec.kind == _COLLECTION_KIND:
+        yield from reference.collections
+    elif spec.kind == _ATTACHMENT_KIND:
+        for attachment in reference.attachments:
+            if not attachment.path:
+                continue
+            yield attachment.path
+            name = PurePosixPath(attachment.path).name
+            if name != attachment.path:
+                yield name
+    elif spec.kind == _NAME_KIND:
+        yield from _name_forms(reference.fields.get(spec.name))
+    elif spec.kind == _DATE_KIND:
+        yield from _date_forms(reference.fields.get(spec.name))
+    else:
+        value = reference.fields.get(spec.name)
+        if isinstance(value, str):
+            if value.strip():
+                yield value
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            yield str(value)
+        elif isinstance(value, list):
+            for item in value:
+                if isinstance(item, (str, int, float)) and not isinstance(item, bool):
+                    yield str(item)
+
+
+def _name_forms(entries: object) -> Iterator[str]:
+    """Every way one name-list field spells each of its names.
+
+    Parameters
+    ----------
+    entries : object
+        The stored value, normally a list of dicts.
+
+    Yields
+    ------
+    str
+        The family, given, literal, joined given-family and display family-given form,
+        each only when it is there.
+    """
+    if not isinstance(entries, list):
+        return
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        family = str(entry.get("family") or "")
+        given = str(entry.get("given") or "")
+        literal = str(entry.get("literal") or "")
+        joined = " ".join(part for part in (given, family) if part) or literal
+        display = f"{family}, {given}" if family and given else (family or given or literal)
+        for text in (family, given, literal, joined, display):
+            if text:
+                yield text
+
+
+def _date_forms(value: object) -> Iterator[str]:
+    """The text spellings of one stored date.
+
+    Parameters
+    ----------
+    value : object
+        The stored CSL date value, normally a dict with ``date-parts``.
+
+    Yields
+    ------
+    str
+        The literal form when there is one, then the year and each longer granularity.
+    """
+    if not isinstance(value, dict):
+        return
+    literal = value.get("literal")
+    if isinstance(literal, str) and literal.strip():
+        yield literal
+    for parts in _record_dates(value):
+        yield str(parts[0])
+        if len(parts) >= 2:
+            yield f"{parts[0]}-{parts[1]:02d}"
+        if len(parts) >= 3:
+            yield f"{parts[0]}-{parts[1]:02d}-{parts[2]:02d}"
+
+
+def _record_dates(value: object) -> list[tuple[int, ...]]:
+    """The date-part tuples a stored CSL date carries.
+
+    Parameters
+    ----------
+    value : object
+        The stored value. Anything that is not a date dict yields nothing.
+
+    Returns
+    -------
+    list of tuple of int
+        One tuple per date, empty when the value carries no readable parts.
+    """
+    if not isinstance(value, dict):
+        return []
+    parts = value.get("date-parts")
+    if not isinstance(parts, list):
+        return []
+    dates: list[tuple[int, ...]] = []
+    for entry in parts:
+        if not isinstance(entry, list) or not entry:
+            continue
+        try:
+            dates.append(tuple(int(part) for part in entry if part is not None))
+        except (TypeError, ValueError):
+            continue
+    return dates
+
+
+def _date_parts(value: str) -> tuple[int, ...] | None:
+    """Read a date the query names.
+
+    Parameters
+    ----------
+    value : str
+        ``2020``, ``2020-03`` or ``2020-03-04``.
+
+    Returns
+    -------
+    tuple of int or None
+        The parts at the granularity the value names, or ``None`` when the value is not a
+        date and compares as text instead.
+    """
+    match = _DATE_PATTERN.match(value.strip())
+    if match is None:
+        return None
+    parts = tuple(int(part) for part in match.groups() if part is not None)
+    if len(parts) >= 2 and not 1 <= parts[1] <= 12:
+        return None
+    if len(parts) >= 3 and not 1 <= parts[2] <= 31:
+        return None
+    return parts
+
+
+def _decimal(value: str) -> Decimal | None:
+    """Read a number, when the text is one.
+
+    Parameters
+    ----------
+    value : str
+        The text to read.
+
+    Returns
+    -------
+    Decimal or None
+        The number, or ``None`` when the text is not a finite number.
+    """
+    try:
+        number = Decimal(value.strip())
+    except (InvalidOperation, ValueError):
+        return None
+    return number if number.is_finite() else None
+
+
 def _kind_of(needle: str, text: str) -> int | None:
     """How closely a folded term hit a folded piece of text.
 
@@ -353,6 +1215,9 @@ def _kind_of(needle: str, text: str) -> int | None:
 def _parts(reference: Reference) -> Iterator[tuple[int, str]]:
     """Every folded piece of text a term can reach, with the kind of text it is.
 
+    The register is the list: every field it names contributes the spellings its kind
+    carries, so a word the register can address is also a word a bare term can find.
+
     Parameters
     ----------
     reference : Reference
@@ -364,41 +1229,12 @@ def _parts(reference: Reference) -> Iterator[tuple[int, str]]:
         One of :data:`_IDENTITY`, :data:`_TITLE`, :data:`_NAME` or :data:`_OTHER`, and the
         folded text.
     """
-    for key in reference.all_keys():
-        yield _IDENTITY, fold(key)
-    yield _TITLE, fold(reference.title)
-    for name in _names(reference):
-        yield _NAME, fold(name)
+    for spec in FIELDS.values():
+        group = _group_of(spec)
+        for atom in _field_atoms(reference, spec):
+            folded = fold(atom)
+            if folded:
+                yield group, folded
     for scheme, value in reference.identifiers():
-        yield _OTHER, fold(scheme)
         yield _IDENTITY, fold(value)
-
-
-def _names(reference: Reference) -> Iterator[str]:
-    """Every name on a record, one spelling at a time.
-
-    Parameters
-    ----------
-    reference : Reference
-        The record to read.
-
-    Yields
-    ------
-    str
-        The family name, the given name, the literal form of a corporate author and the
-        joined given-family form, each only when it is there.
-    """
-    for field_name in _NAME_FIELDS:
-        entries = reference.fields.get(field_name) or []
-        if not isinstance(entries, list):
-            continue
-        for entry in entries:
-            if not isinstance(entry, dict):
-                continue
-            family = str(entry.get("family") or "")
-            given = str(entry.get("given") or "")
-            literal = str(entry.get("literal") or "")
-            joined = " ".join(part for part in (given, family) if part) or literal
-            for text in (family, given, literal, joined):
-                if text:
-                    yield text
+        yield _OTHER, fold(scheme)

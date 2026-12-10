@@ -2,6 +2,14 @@
 
 from .api import ReferenceManager
 from .core.model import Attachment, Reference
-from .core.query import MatchAll, Query, Term
+from .core.query import Field, MatchAll, Query, Term
 
-__all__ = ["Attachment", "MatchAll", "Query", "Reference", "ReferenceManager", "Term"]
+__all__ = [
+    "Attachment",
+    "Field",
+    "MatchAll",
+    "Query",
+    "Reference",
+    "ReferenceManager",
+    "Term",
+]

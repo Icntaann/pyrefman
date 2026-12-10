@@ -18,12 +18,14 @@ The façade
 Query
 -----
 
-What ``find`` asks. A Query is a value, not an action: a bare term, the query that matches
-everything, and later the field query and the operators that combine queries (ADR-0019).
-Every text a query touches goes through one fold, in the core, before anything is stored,
-compared or indexed (ADR-0021); ``FOLD_VERSION`` names the rule, and the text a record
-contributes — its search text — is built from it. A Searcher may narrow the candidates but
-never decides: ``matches`` and ``rank`` are the one answer every path shares (ADR-0020).
+What ``find`` asks. A Query is a value, not an action: a bare term, a field query, the
+query that matches everything, and later the operators that combine queries (ADR-0019).
+The field register decides which names exist, what kind of value each one holds and which
+operators it admits; a word whose head is not a register name stays a term. Every text a
+query touches goes through one fold, in the core, before anything is stored, compared or
+indexed (ADR-0021); ``FOLD_VERSION`` names the rule, and the text a record contributes —
+its search text — is built from it. A Searcher may narrow the candidates but never
+decides: ``matches`` and ``rank`` are the one answer every path shares (ADR-0020).
 
 .. autosummary::
    :toctree: generated
@@ -33,6 +35,10 @@ never decides: ``matches`` and ``rank`` are the one answer every path shares (AD
    pyrefman.core.query.MatchAll
    pyrefman.core.query.MATCH_ALL
    pyrefman.core.query.Term
+   pyrefman.core.query.Field
+   pyrefman.core.query.FieldSpec
+   pyrefman.core.query.FIELDS
+   pyrefman.core.query.field_spec
    pyrefman.core.query.fold
    pyrefman.core.query.search_text
    pyrefman.core.query.matches
