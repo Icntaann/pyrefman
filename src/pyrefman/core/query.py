@@ -70,6 +70,24 @@ _ORDERING = {"<": _operator.lt, "<=": _operator.le, ">": _operator.gt, ">=": _op
 #: A date the query may name: a year, a year and a month, or a full date.
 _DATE_PATTERN = re.compile(r"^(\d{1,4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?$")
 
+#: The words the grammar reserves for itself. A term that spells one prints quoted, so that
+#: printing a query and reading it back stays inverse.
+_RESERVED = frozenset({"and", "or", "not"})
+
+
+class QuerySyntaxError(ValueError):
+    """A query's text does not form a query.
+
+    The text was read as a query and broke it: a parenthesis or a quote was left open, a
+    connective or an operator lost its word, or a field name was followed by nothing. The
+    message names the part that was wrong, so the caller can say what to fix.
+
+    Notes
+    -----
+    A word that merely looks like a field — ``Nature: a review``, ``10.1234/x`` — is a
+    term, not an error. Only text that cannot be read as any query raises.
+    """
+
 
 def fold(text: str) -> str:
     """Reduce text to the form two spellings compare equal in.
@@ -95,17 +113,97 @@ def fold(text: str) -> str:
     return _WHITESPACE.sub(" ", folded).strip()
 
 
+def _escaped(text: str) -> str:
+    """Write text between quotes, so that reading it back gives it unchanged.
+
+    Parameters
+    ----------
+    text : str
+        The text to write.
+
+    Returns
+    -------
+    str
+        The text with ``\\`` and ``"`` escaped, without the surrounding quotes.
+    """
+    return text.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _is_plain(text: str) -> bool:
+    """Whether one value can be written without quotes.
+
+    A value written bare ends at whitespace, a parenthesis or the end, and a parenthesis,
+    a quote or a backslash would be read as the grammar's own; so those need quotes.
+
+    Parameters
+    ----------
+    text : str
+        The value to write.
+
+    Returns
+    -------
+    bool
+        ``True`` when the value may be written as one bare word.
+    """
+    return bool(text) and not any(char.isspace() or char in '"\\()' for char in text)
+
+
+def _printed_term(text: str) -> str:
+    """Write a term so that reading it back builds the same term.
+
+    Parameters
+    ----------
+    text : str
+        The folded text of the term.
+
+    Returns
+    -------
+    str
+        The text bare, or quoted with its escapes, whichever reads back unchanged.
+    """
+    head, colon, _ = text.partition(":")
+    looks_like_a_field = bool(colon) and field_spec(head) is not None
+    plain = _is_plain(text) and text not in _RESERVED and not text.startswith("-")
+    if plain and not looks_like_a_field:
+        return text
+    return f'"{_escaped(text)}"'
+
+
+def _printed_value(operator: str, value: str) -> str:
+    """Write a field's value so that reading it back builds the same field query.
+
+    Parameters
+    ----------
+    operator : str
+        The operator written in front of the value, empty for the default comparison.
+    value : str
+        The value to write.
+
+    Returns
+    -------
+    str
+        The value bare, or quoted with its escapes, whichever reads back unchanged. A
+        value joins the operator written before it, so ``>`` followed by ``=x`` would read
+        back as ``>=`` and has to be quoted.
+    """
+    written = _split_written_value((_Chunk(operator + value, False),))
+    if _is_plain(value) and written == (operator, value):
+        return value
+    return f'"{_escaped(value)}"'
+
+
 class Query:
     """A question about which references match.
 
-    The set of nodes is closed: a query that matches everything, a bare term, and later the
-    field query and the three ways to combine queries (ADR-0019). Every node is immutable
-    and hashable, so a query can be compared, reused and printed back as text.
+    The set of nodes is closed: a query that matches everything, a bare term, a field query
+    and a conjunction of queries, with the two other connectives still to come
+    (ADR-0019). Every node is immutable and hashable, so a query can be compared, reused
+    and printed back as text.
 
     Notes
     -----
-    Build one through :meth:`term`, :meth:`match_all` or :meth:`from_text`; the text form
-    is the serialisation of the value, not the value itself.
+    Build one through :meth:`term`, :meth:`field`, :meth:`match_all` or :meth:`from_text`;
+    the text form is the serialisation of the value, not the value itself.
     """
 
     @classmethod
@@ -116,7 +214,8 @@ class Query:
         ----------
         text : str
             The text to look for. It is folded as the term is built, so two spellings of
-            one word build the same term.
+            one word build the same term. A term prints quoted when its text would
+            otherwise read as a field query or a connective.
 
         Returns
         -------
@@ -163,7 +262,7 @@ class Query:
 
         Raises
         ------
-        ValueError
+        QuerySyntaxError
             If the name is not in the register, the field does not admit the operator, or
             the value is empty.
         """
@@ -175,8 +274,10 @@ class Query:
 
         Empty text — nothing typed, or only whitespace — is the query that matches every
         record. ``field:value`` names a field the register knows, with an operator after
-        the colon when the value carries one; a word whose head is not a register name is
-        one bare term, colon and all, so ``Nature: a review`` stays text.
+        the colon when the value carries one; a word whose head is not a register name is a
+        bare term, colon and all, so ``Nature: a review`` searches for its three words.
+        Adjacent words are conjoined, ``and`` joins them the same way, and parentheses
+        group.
 
         Parameters
         ----------
@@ -186,22 +287,14 @@ class Query:
         Returns
         -------
         Query
-            A :class:`Field`, a :class:`Term`, or :class:`MatchAll` for empty text.
+            The value the text stands for.
 
         Raises
         ------
-        ValueError
-            If the text names a known field but carries no value.
+        QuerySyntaxError
+            If the text does not form a query.
         """
-        stripped = text.strip()
-        if not stripped:
-            return MATCH_ALL
-        name, colon, value = stripped.partition(":")
-        spec = field_spec(name) if colon else None
-        if spec is None:
-            return Term(stripped)
-        operator, comparison = _split_operator(value)
-        return Field(spec.name, comparison, operator)
+        return parse(text)
 
 
 @dataclass(frozen=True)
@@ -266,9 +359,9 @@ class Term(Query):
         Returns
         -------
         str
-            The folded text, which is the value the term holds.
+            The folded text, bare where it reads back unchanged and quoted otherwise.
         """
-        return self.text
+        return _printed_term(self.text)
 
 
 @dataclass(frozen=True)
@@ -327,18 +420,18 @@ class Field(Query):
 
         Raises
         ------
-        ValueError
+        QuerySyntaxError
             If the name is not in the register, the field does not admit the operator, or
             the value is empty.
         """
         spec = field_spec(self.name)
         if spec is None:
-            raise ValueError(f"{self.name!r} is not a field a query may name")
+            raise QuerySyntaxError(f"{self.name!r} is not a field a query may name")
         if self.operator not in spec.operators:
-            raise ValueError(f"the field {spec.name!r} does not admit {self.operator!r}")
+            raise QuerySyntaxError(f"the field {spec.name!r} does not admit {self.operator!r}")
         value = self.value.strip()
         if not value:
-            raise ValueError("a field query needs a value")
+            raise QuerySyntaxError(f"the field {spec.name!r} needs a value")
         object.__setattr__(self, "name", spec.name)
         object.__setattr__(self, "value", value)
 
@@ -348,9 +441,56 @@ class Field(Query):
         Returns
         -------
         str
-            The canonical name, a colon, the operator and the value.
+            The canonical name, a colon, the operator and the value, quoted where the
+            value would otherwise read as something else.
         """
-        return f"{self.name}:{self.operator}{self.value}"
+        return f"{self.name}:{self.operator}{_printed_value(self.operator, self.value)}"
+
+
+@dataclass(frozen=True)
+class And(Query):
+    """Queries that all have to match.
+
+    Adjacent words in the text form are conjoined, so ``smith jane`` and ``smith and jane``
+    build the same value. A reference matches when every child does; its rank is the closest
+    of the children's ranks, because one exact hit among them is what the record is found
+    by.
+
+    Attributes
+    ----------
+    children : tuple of Query
+        The queries that all have to hold, never fewer than two. A nested :class:`And` is
+        flattened, so one set of conjoined queries has one value however it was built.
+    """
+
+    children: tuple[Query, ...]
+
+    def __post_init__(self) -> None:
+        """Flatten nested conjunctions and refuse one that conjoins too little.
+
+        Raises
+        ------
+        ValueError
+            If fewer than two queries remain, or a child matches everything.
+        """
+        flattened: list[Query] = []
+        for child in self.children:
+            flattened.extend(child.children if isinstance(child, And) else (child,))
+        if len(flattened) < 2:
+            raise ValueError("a conjunction needs at least two queries")
+        if any(isinstance(child, MatchAll) for child in flattened):
+            raise ValueError("a conjunction cannot include the query that matches everything")
+        object.__setattr__(self, "children", tuple(flattened))
+
+    def __str__(self) -> str:
+        """The canonical text of this conjunction.
+
+        Returns
+        -------
+        str
+            The children's text, one space apart, which reads back as the same conjunction.
+        """
+        return " ".join(str(child) for child in self.children)
 
 
 def _text_rows(*names: str) -> tuple[FieldSpec, ...]:
@@ -577,26 +717,382 @@ def field_spec(name: str) -> FieldSpec | None:
     return _FIELD_NAMES.get(name.strip().casefold())
 
 
-def _split_operator(value: str) -> tuple[str, str]:
-    """Split a value written after a colon into its operator and its text.
+# The kinds of token the text form splits into.
+_OPEN = "("
+_CLOSE = ")"
+_AND = "and"
+_WORD = "word"
+
+
+@dataclass(frozen=True)
+class _Chunk:
+    """One run of a word, and whether it was written quoted.
+
+    Attributes
+    ----------
+    text : str
+        The characters, with the escapes of a quoted run already resolved.
+    quoted : bool
+        Whether the run sits between quotes.
+    """
+
+    text: str
+    quoted: bool
+
+
+@dataclass(frozen=True)
+class _Token:
+    """One piece of the text form, ready for the reader.
+
+    Attributes
+    ----------
+    kind : str
+        ``(``, ``)``, ``and`` or ``word``.
+    parts : tuple of _Chunk
+        A word's runs in the order written; empty for the other kinds.
+    """
+
+    kind: str
+    parts: tuple[_Chunk, ...] = ()
+
+    @property
+    def text(self) -> str:
+        """The word as written, with quoting resolved.
+
+        Returns
+        -------
+        str
+            The runs' characters, joined.
+        """
+        return "".join(part.text for part in self.parts)
+
+
+def _quoted(text: str, start: int) -> tuple[str, int]:
+    """Read the quoted run that opens at ``start``.
 
     Parameters
     ----------
-    value : str
-        The text after the first colon.
+    text : str
+        The whole text.
+    start : int
+        Where the opening quote sits.
+
+    Returns
+    -------
+    tuple of (str, int)
+        The run's characters, with ``\\"`` and ``\\\\`` resolved, and where reading goes on.
+
+    Raises
+    ------
+    QuerySyntaxError
+        If the quote is never closed.
+    """
+    written: list[str] = []
+    position = start + 1
+    while position < len(text):
+        char = text[position]
+        if char == "\\" and position + 1 < len(text) and text[position + 1] in '"\\':
+            written.append(text[position + 1])
+            position += 2
+            continue
+        if char == '"':
+            return "".join(written), position + 1
+        written.append(char)
+        position += 1
+    raise QuerySyntaxError(f"the quote opened at column {start + 1} is never closed")
+
+
+def _tokenize(text: str) -> list[_Token]:
+    """Split the text form into words, grouping marks and the ``and`` connective.
+
+    Parameters
+    ----------
+    text : str
+        The text a caller typed.
+
+    Returns
+    -------
+    list of _Token
+        The tokens in the order written. A word is one token even when a quoted run inside
+        it holds spaces.
+
+    Raises
+    ------
+    QuerySyntaxError
+        If a quote is never closed.
+    """
+    tokens: list[_Token] = []
+    position = 0
+    while position < len(text):
+        char = text[position]
+        if char.isspace():
+            position += 1
+            continue
+        if char in "()":
+            tokens.append(_Token(char))
+            position += 1
+            continue
+        parts: list[_Chunk] = []
+        while position < len(text):
+            char = text[position]
+            if char.isspace() or char in "()":
+                break
+            if char == '"':
+                content, position = _quoted(text, position)
+                parts.append(_Chunk(content, True))
+                continue
+            start = position
+            while (
+                position < len(text)
+                and not text[position].isspace()
+                and text[position] not in '()"'
+            ):
+                position += 1
+            parts.append(_Chunk(text[start:position], False))
+        word = _Token(_WORD, tuple(parts))
+        bare = len(parts) == 1 and not parts[0].quoted
+        tokens.append(_Token(_AND) if bare and word.text.casefold() == _AND else word)
+    return tokens
+
+
+def _field_colon(parts: tuple[_Chunk, ...]) -> tuple[int, int] | None:
+    """Where a word's field name ends, when the word may name a field.
+
+    Parameters
+    ----------
+    parts : tuple of _Chunk
+        The runs of one word, in the order written.
+
+    Returns
+    -------
+    tuple of (int, int) or None
+        The index of the run that holds the colon and the colon's offset in it, or
+        ``None`` when no colon sits outside quotes or a quoted run opens the word.
+    """
+    for index, part in enumerate(parts):
+        if part.quoted:
+            return None
+        offset = part.text.find(":")
+        if offset != -1:
+            return index, offset
+    return None
+
+
+def _split_written_value(parts: tuple[_Chunk, ...]) -> tuple[str, str]:
+    """Split the runs after a field's colon into the operator and the value.
+
+    Parameters
+    ----------
+    parts : tuple of _Chunk
+        The runs after the colon, in the order written.
 
     Returns
     -------
     tuple of (str, str)
-        The operator, empty when the value carries none, and the rest of the value.
+        The operator, empty when the value carries none, and the value it compares. An
+        operator is only read where it is written bare, so ``\"==x\"`` is a value.
     """
-    for operator in _OPERATOR_PREFIXES:
-        if value.startswith(operator):
-            rest = value[len(operator) :].strip()
-            if rest:
-                return operator, rest
-            break
-    return "", value.strip()
+    if parts and not parts[0].quoted:
+        written = parts[0].text
+        for candidate in _OPERATOR_PREFIXES:
+            if written.startswith(candidate):
+                rest = written[len(candidate) :]
+                parts = ((_Chunk(rest, False),) if rest else ()) + parts[1:]
+                return candidate, "".join(part.text for part in parts)
+    return "", "".join(part.text for part in parts)
+
+
+def _word_query(token: _Token) -> Query:
+    """Build the query one word names.
+
+    Parameters
+    ----------
+    token : _Token
+        A word, its runs still telling quoted text from bare text.
+
+    Returns
+    -------
+    Query
+        A :class:`Field` when the name before the colon is in the register, and a
+        :class:`Term` holding the whole word otherwise.
+
+    Raises
+    ------
+    QuerySyntaxError
+        If the word names a field or an operator and carries no value.
+    """
+    colon = _field_colon(token.parts)
+    if colon is None:
+        return _term(token.text)
+    index, offset = colon
+    name = "".join(part.text for part in token.parts[:index]) + token.parts[index].text[:offset]
+    spec = field_spec(name)
+    if spec is None:
+        return _term(token.text)
+    rest = token.parts[index].text[offset + 1 :]
+    tail: tuple[_Chunk, ...] = (_Chunk(rest, False),) if rest else ()
+    operator, value = _split_written_value(tail + token.parts[index + 1 :])
+    if not value.strip():
+        if operator:
+            raise QuerySyntaxError(f"the operator {operator!r} needs a value")
+        raise QuerySyntaxError(f"the field {spec.name!r} needs a value")
+    return Field(spec.name, value, operator)
+
+
+def _term(text: str) -> Query:
+    """Build the term a word that names no field stands for.
+
+    Parameters
+    ----------
+    text : str
+        The word, with quoting resolved.
+
+    Returns
+    -------
+    Query
+        A :class:`Term` holding the text.
+
+    Raises
+    ------
+    QuerySyntaxError
+        If nothing in the word survives the fold.
+    """
+    if not fold(text):
+        raise QuerySyntaxError("a query word has nothing to look for")
+    return Term(text)
+
+
+class _Parser:
+    """Reads the text form, one word, group and connective at a time.
+
+    Attributes
+    ----------
+    tokens : list of _Token
+        What the text split into.
+    at : int
+        How many tokens have been read.
+    """
+
+    def __init__(self, text: str) -> None:
+        self.tokens = _tokenize(text)
+        self.at = 0
+
+    def parse(self) -> Query:
+        """Read the whole text.
+
+        Returns
+        -------
+        Query
+            The value the text stands for.
+
+        Raises
+        ------
+        QuerySyntaxError
+            If a parenthesis or a connective has nothing to attach to.
+        """
+        if not self.tokens:
+            return MATCH_ALL
+        return self._sequence(in_group=False)
+
+    def _sequence(self, *, in_group: bool) -> Query:
+        """Read words and groups up to the end or a group's closing parenthesis.
+
+        Parameters
+        ----------
+        in_group : bool
+            Whether a closing parenthesis ends the sequence instead of being an error.
+
+        Returns
+        -------
+        Query
+            The one query the words name, or the conjunction of them.
+
+        Raises
+        ------
+        QuerySyntaxError
+            If a group holds no query, or the connective has nothing to join.
+        """
+        items: list[Query] = []
+        while True:
+            token = self._peek()
+            if token is None:
+                break
+            if token.kind == _CLOSE:
+                if in_group:
+                    break
+                raise QuerySyntaxError("a closing parenthesis has no opening parenthesis")
+            if token.kind == _AND:
+                raise QuerySyntaxError("'and' needs a query on both sides")
+            items.append(self._primary())
+            token = self._peek()
+            if token is not None and token.kind == _AND:
+                self._take()
+                following = self._peek()
+                if following is None or following.kind in (_CLOSE, _AND):
+                    raise QuerySyntaxError("'and' needs a query after it")
+        if in_group and not items:
+            raise QuerySyntaxError("a parenthesis pair holds no query")
+        return items[0] if len(items) == 1 else And(tuple(items))
+
+    def _primary(self) -> Query:
+        """Read one word or one parenthesised group.
+
+        Returns
+        -------
+        Query
+            The word's query, or the group's inner query.
+
+        Raises
+        ------
+        QuerySyntaxError
+            If a parenthesis is never closed.
+        """
+        token = self._take()
+        if token.kind == _OPEN:
+            inner = self._sequence(in_group=True)
+            closing = self._peek()
+            if closing is None or closing.kind != _CLOSE:
+                raise QuerySyntaxError("a parenthesis is never closed")
+            self._take()
+            return inner
+        return _word_query(token)
+
+    def _peek(self) -> _Token | None:
+        return self.tokens[self.at] if self.at < len(self.tokens) else None
+
+    def _take(self) -> _Token:
+        token = self.tokens[self.at]
+        self.at += 1
+        return token
+
+
+def parse(text: str) -> Query:
+    """Read the text form of a query.
+
+    Words are conjoined, whether they sit next to each other or an explicit ``and`` joins
+    them; parentheses group, and a group is that same conjunction. A word is a field query
+    when the name before its colon is in the register, so ``Nature: a review`` stays text
+    and only ``author:smith`` names a field. A quoted run holds spaces and turns ``\\"`` and
+    ``\\\\`` into the characters they escape.
+
+    Parameters
+    ----------
+    text : str
+        The text a caller typed. Empty text, or text of whitespace only, is the query that
+        matches every record.
+
+    Returns
+    -------
+    Query
+        The value the text stands for, which :func:`str` writes back as canonical text.
+
+    Raises
+    ------
+    QuerySyntaxError
+        If the text does not form a query: a quote or a parenthesis is left open, ``and``
+        has a query on one side only, or a field name or operator is followed by nothing.
+    """
+    return _Parser(text).parse()
 
 
 def search_text(reference: Reference) -> str:
@@ -657,6 +1153,15 @@ def rank(reference: Reference, query: Query) -> tuple[int, int, int] | None:
     """
     if isinstance(query, MatchAll):
         return _EVERYTHING
+    if isinstance(query, And):
+        closest: tuple[int, int, int] | None = None
+        for child in query.children:
+            placement = rank(reference, child)
+            if placement is None:
+                return None
+            if closest is None or placement < closest:
+                closest = placement
+        return closest
     if isinstance(query, Field):
         return _field_rank(reference, query)
     needle = _term_text(query)

@@ -436,14 +436,21 @@ class ReferenceManager:
         query : str or Query, optional
             The question. Text is read as a query: a bare word is folded and looked for in
             what the record carries, and ``field:value`` names one field and compares its
-            value. A :class:`Query <pyrefman.core.query.Query>` value is taken as it is.
-            The empty default matches every record, so a collection search names
+            value, with an operator after the colon where it names one. Adjacent words are
+            conjoined and ``"…"`` holds a value with spaces. A
+            :class:`Query <pyrefman.core.query.Query>` value is taken as it is. The empty
+            default matches every record, so a collection search names
             ``collection:Konferenzen`` like any other field.
 
         Returns
         -------
         list of Reference
             Every reference that matches, most specific match first.
+
+        Raises
+        ------
+        QuerySyntaxError
+            If the text does not form a query.
         """
         return self._records.find(query)
 
