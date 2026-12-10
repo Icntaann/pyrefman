@@ -170,3 +170,38 @@ A value that names a work in a registry outside the Library — a DOI, an ISBN, 
 as opposed to the Citation key, which is ours. An Identifier has a Scheme and a canonical
 form, survives a Merge, and a Reference may carry several; the Library recognises only those
 whose Scheme an installed plugin owns.
+
+## Query
+
+The form of a question about which References match. A Query is a value, not an action: it
+can be written down, compared with another Query, combined with one, and printed back as the
+text a reader typed.
+
+## Term
+
+A word or phrase in a Query that names no field. A Term asks whether the text occurs in what
+makes a Reference recognisable — its title, its keys and aliases, its names, its identifiers.
+
+## Field query
+
+A Query that names a field, an operator and a value, such as `year:>=2020`. Which operators a
+field admits follows from the field's type, not from its name. A word that looks like a field
+name but is not one is a Term, not an error.
+
+## Searcher
+
+The part of the system that narrows which References a Query is evaluated against. A Searcher
+may return too many and must never return too few; whether a Reference matches is decided
+once, for every Searcher alike.
+
+## Search text
+
+The folded form of everything in a Record that a Query can name, kept beside the Record so a
+Searcher can compare against it without reading the Record. It is derived: the same Record
+must always produce the same Search text for the same Fold.
+
+## Fold
+
+The reduction of text to a form in which two spellings compare equal in a search: case,
+accent and typographic variant disappear, the script does not. Folding happens before any
+index sees the text, so no index folds on its own.
