@@ -314,6 +314,17 @@ which is how a program names a collection without quoting it. An empty query mat
 record. A structurally broken query raises ``QuerySyntaxError``; text that merely looks like a
 field — ``Nature: a review``, ``10.1234/x`` — stays text.
 
+**Fields a query may name.** Every CSL field in a record is addressable and compares as text
+unless the register says otherwise: ``title``, ``container-title``, ``publisher``,
+``publisher-place``, ``abstract``, ``note``, ``URL``, ``DOI``, ``ISBN``, ``ISSN``, ``arXiv``
+and ``edition`` are text; ``author``, ``editor``, ``translator``, ``container-author`` and
+``collection-editor`` are name lists; ``issued``, ``accessed`` and ``event-date`` are dates;
+``volume``, ``issue`` and ``number-of-pages`` are numbers; ``page`` stays text. The model's own
+fields are addressable too: ``key`` (the citation key and every alias), ``collection``,
+``type`` and ``attachment``, which matches any attachment's file name or stored path.
+``by``, ``year`` and ``journal`` are aliases for ``author``, ``issued`` and
+``container-title``.
+
 **Ranking.** Results come back most specific first: an exact hit on a key, an alias, a DOI or
 an ISBN before everything else, then title before names before other fields, then equality
 before prefix before containment, and the citation key breaks a tie. The order is fixed and

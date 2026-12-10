@@ -182,11 +182,18 @@ text a reader typed.
 A word or phrase in a Query that names no field. A Term asks whether the text occurs in what
 makes a Reference recognisable — its title, its keys and aliases, its names, its identifiers.
 
+## Field
+
+A named value a Reference carries. CSL spells its own; keys, aliases, collections,
+attachments, provenance and the type belong to the model and live beside them. Which fields a
+Query may name is the register's decision, not a property of the field.
+
 ## Field query
 
-A Query that names a field, an operator and a value, such as `year:>=2020`. Which operators a
-field admits follows from the field's type, not from its name. A word that looks like a field
-name but is not one is a Term, not an error.
+A Query that names a field of a Reference, an operator and a value, such as `year:>=2020`. The
+field may be one CSL spells or one the model owns; the register decides which names exist and
+which operators a field's type admits. A word that looks like a field but is not one is a
+Term, not an error.
 
 ## Searcher
 
