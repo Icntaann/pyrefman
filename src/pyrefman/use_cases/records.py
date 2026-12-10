@@ -11,6 +11,7 @@ from ..core.merge import MergeReport
 from ..core.merge import merge as merge_references
 from ..core.model import KEY_PATTERN, Reference, validate_key
 from ..core.payload import FieldPayload, reference_from
+from ..core.query import MATCH_ALL, Query, matching
 from ..core.resolution import ResolutionReport, resolve
 from .context import LibraryContext
 
@@ -159,14 +160,18 @@ class Records:
         self._context.index(incoming)
         return incoming
 
-    def find(self, query: str = "", *, collection: str | None = None) -> list[Reference]:
+    def find(
+        self, query: str | Query = MATCH_ALL, *, collection: str | None = None
+    ) -> list[Reference]:
         """Search the library.
 
         Parameters
         ----------
-        query : str, optional
-            Matched against keys, aliases, titles, authors, year and identifiers. The
-            empty default matches every record, so a collection search need name none.
+        query : str or Query, optional
+            The question. Text is read as a term: it is folded and looked for in the
+            title, the keys and aliases, the names and the identifiers of each record. A
+            :class:`Query <pyrefman.core.query.Query>` value is taken as it is. The empty
+            default matches every record, so a collection search need name none.
         collection : str, optional
             A collection path. Only records filed in it or anywhere beneath it are
             returned; ``Konferenzen`` finds ``Konferenzen/2024`` but not
@@ -177,12 +182,13 @@ class Records:
         list of Reference
             Every reference that matches, most specific match first.
         """
-        return [
+        parsed = Query.from_text(query) if isinstance(query, str) else query
+        candidates = (
             reference
             for reference in self._context.repository.all()
-            if reference.matches(query)
-            and (collection is None or _in_collection(reference, collection))
-        ]
+            if collection is None or _in_collection(reference, collection)
+        )
+        return matching(candidates, parsed)
 
     def rename(self, current_key: str, new_key: str) -> Reference:
         """Give a reference a new citation key, keeping the old one as an alias.

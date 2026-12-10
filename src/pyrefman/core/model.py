@@ -394,24 +394,3 @@ class Reference:
             if isinstance(name, dict):
                 names.append(str(name.get("family") or name.get("literal") or ""))
         return [name for name in names if name]
-
-    def matches(self, query: str) -> bool:
-        """Whether a search term occurs in this reference.
-
-        Parameters
-        ----------
-        query : str
-            Case-insensitive substring, matched against the title, every key and every
-            author name. Not a word search: a fragment is enough.
-
-        Returns
-        -------
-        bool
-            ``True`` on the first hit.
-        """
-        needle = query.lower()
-        return (
-            needle in self.title.lower()
-            or any(needle in key.lower() for key in self.all_keys())
-            or any(needle in author.lower() for author in self.authors())
-        )

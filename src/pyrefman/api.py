@@ -15,6 +15,7 @@ from .core.merge import MergeReport
 from .core.model import Attachment, Reference
 from .core.organize import OrganizeReport
 from .core.patterns import render
+from .core.query import MATCH_ALL, Query
 from .core.reconcile import ReconcileReport
 from .core.resolution import ResolutionReport
 from .plugins import Registry, default_registry
@@ -426,15 +427,19 @@ class ReferenceManager:
             collections=collections,
         )
 
-    def find(self, query: str = "", *, collection: str | None = None) -> list[Reference]:
+    def find(
+        self, query: str | Query = MATCH_ALL, *, collection: str | None = None
+    ) -> list[Reference]:
         """
         Search the library.
 
         Parameters
         ----------
-        query : str, optional
-            Matched against keys, aliases, titles, authors, year and identifiers. The
-            empty default matches every record, so a collection search need name none.
+        query : str or Query, optional
+            The question. Text is read as a term: it is folded and looked for in the
+            title, the keys and aliases, the names and the identifiers of each record. A
+            :class:`Query <pyrefman.core.query.Query>` value is taken as it is. The empty
+            default matches every record, so a collection search need name none.
         collection : str, optional
             A collection path. Only records filed in it or anywhere beneath it are
             returned; ``Konferenzen`` finds ``Konferenzen/2024`` but not
