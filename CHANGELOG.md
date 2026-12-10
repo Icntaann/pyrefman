@@ -26,6 +26,17 @@ separately, so one entry per package.
 - The register holds CSL 1.0.2's whole variable set beside the model's `key`, `collection`,
   `type` and `attachment`, with `by`, `year`, `journal` and `citation-key` as aliases. Its
   rows and their kinds are a frozen contract, so a changed meaning fails a test.
+- A query has a text form that reads back to the value it stands for. `parse` (and
+  `Query.from_text`) read the seven operators after a field's colon, a `"…"` value that
+  holds spaces and keeps `\"` and `\\`, and a field name that resolves case-insensitively
+  through an alias, so `by:smith` prints as `author:smith`. Adjacent words are conjoined and
+  an explicit `and` says the same, so `Nature: a review` searches for its three words rather
+  than raising; `And` is the node that holds them, and `str` joins its children with one
+  space. `str(parse(text))` is the canonical text and `parse(str(query))` the value it came
+  from; a value is written bare where it reads back unchanged and quoted where it would not.
+  Text that cannot be a query — a quote or a parenthesis left open, `and` with a query on
+  one side, `author:` with nothing after it, an operator a field does not admit — raises
+  `QuerySyntaxError`, a `ValueError` that names the part that was wrong.
 - `pyrefman.core.query` holds the one fold, and `FOLD_VERSION` names the rule. It drops
   case, accents and typographic variants but keeps the script, so `か` and `が` stay apart
   (ADR-0021). `search_text` builds the folded text a record contributes, `matches` and

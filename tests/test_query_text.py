@@ -9,12 +9,13 @@ library rather than what they build.
 
 from __future__ import annotations
 
+import random
 from pathlib import Path
 
 import pytest
 
 from pyrefman import Query, ReferenceManager
-from pyrefman.core.query import And, QuerySyntaxError, parse
+from pyrefman.core.query import FIELDS, And, MatchAll, QuerySyntaxError, fold, parse
 from pyrefman.plugins import Registry
 
 
@@ -42,6 +43,13 @@ def test_a_dangling_operator_after_a_field_name_is_a_syntax_error() -> None:
         Query.from_text("volume:>=")
 
     assert ">=" in str(raised.value)
+
+
+def test_an_empty_quoted_value_is_a_syntax_error() -> None:
+    with pytest.raises(QuerySyntaxError) as raised:
+        Query.from_text('author:""')
+
+    assert "author" in str(raised.value)
 
 
 def test_a_quoted_value_is_one_value(tmp_path: Path) -> None:
@@ -92,3 +100,209 @@ def test_an_unbalanced_parenthesis_is_a_syntax_error(text: str) -> None:
         Query.from_text(text)
 
     assert "parenthes" in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("operator", "value"),
+    [
+        ("", "9"),
+        ("==", "10"),
+        ("^", "9"),
+        ("~", "^9$"),
+        (">=", "10"),
+        ("<=", "9"),
+        (">", "9"),
+        ("<", "10"),
+    ],
+)
+def test_each_operator_written_in_text_finds_what_the_value_finds(
+    tmp_path: Path, operator: str, value: str
+) -> None:
+    manager = library(tmp_path)
+    manager.add({"title": "Nine", "volume": "9"}, key="nine")
+    manager.add({"title": "Ten", "volume": "10"}, key="ten")
+    manager.add({"title": "Ninety", "volume": "90"}, key="ninety")
+
+    query = Query.field("volume", value, operator)
+    from_text = manager.find(str(query))
+
+    assert keys(from_text) == keys(manager.find(query)) != []
+
+
+def test_equality_matches_one_name_and_a_prefix_matches_its_start(tmp_path: Path) -> None:
+    manager = library(tmp_path)
+    manager.add({"title": "A", "author": [{"family": "Smith"}]}, key="smith")
+    manager.add({"title": "B", "author": [{"family": "Smithson"}]}, key="smithson")
+
+    assert keys(manager.find("author:==smith")) == ["smith"]
+    assert keys(manager.find("author:^smi")) == ["smith", "smithson"]
+
+
+def test_text_that_only_looks_like_a_field_searches_for_itself(tmp_path: Path) -> None:
+    manager = library(tmp_path)
+    manager.add({"title": "Nature: a review"}, key="nature")
+    manager.add({"title": "C++ in practice"}, key="cpp")
+    manager.add({"title": "Unrelated", "DOI": "10.1234/x"}, key="doi-record")
+
+    assert keys(manager.find("Nature: a review")) == ["nature"]
+    assert keys(manager.find("C++")) == ["cpp"]
+    assert keys(manager.find("10.1234/x")) == ["doi-record"]
+
+
+def test_an_operator_a_field_does_not_admit_is_a_syntax_error() -> None:
+    with pytest.raises(QuerySyntaxError) as raised:
+        Query.from_text("title:>=2020")
+
+    assert "title" in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("text", "canonical"),
+    [
+        ("", ""),
+        ("  smith  ", "smith"),
+        ("SMITH", "smith"),
+        ("author:smith", "author:smith"),
+        ("by:smith", "author:smith"),
+        ("year:2020", "issued:2020"),
+        ("journal:widgets", "container-title:widgets"),
+        ("author:==smith", "author:==smith"),
+        ("volume:>=10", "volume:>=10"),
+        ('title:"climate change"', 'title:"climate change"'),
+        ("author:^smi", "author:^smi"),
+        ('"climate change"', '"climate change"'),
+        ("(title:smith)", "title:smith"),
+        ("smith jane", "smith jane"),
+        ("smith and jane", "smith jane"),
+        ("(smith jane)", "smith jane"),
+        ("nature:", "nature:"),
+    ],
+)
+def test_the_canonical_text_is_what_the_parser_reads_back(text: str, canonical: str) -> None:
+    query = parse(text)
+
+    assert str(query) == canonical
+    assert parse(canonical) == query
+
+
+def test_a_generated_value_that_looks_like_a_field_is_written_quoted() -> None:
+    assert str(Query.term("title:smith")) == '"title:smith"'
+    assert str(Query.field("volume", ">=9")) == 'volume:">=9"'
+    assert str(Query.term("and")) == '"and"'
+
+
+def test_a_quoted_connective_stays_a_term() -> None:
+    assert parse('"and"') == Query.term("and")
+    assert parse('"and" smith') == And((Query.term("and"), Query.term("smith")))
+
+
+def test_parsing_a_printed_query_gives_the_same_value() -> None:
+    queries = [
+        Query.term("muller"),
+        Query.term("climate change"),
+        Query.term("nature:"),
+        Query.term("title:smith"),
+        Query.term('a "quoted" word'),
+        Query.term("back\\slash"),
+        Query.term("one and all"),
+        Query.field("author", "smith"),
+        Query.field("title", "climate change"),
+        Query.field("title", 'a "quoted" word'),
+        Query.field("title", "back\\slash"),
+        Query.field("volume", "9", ">="),
+        Query.field("volume", ">=9"),
+        And((Query.term("smith"), Query.field("year", "2020", ">="))),
+    ]
+
+    for query in queries:
+        assert parse(str(query)) == query, str(query)
+
+
+def test_an_empty_text_and_an_empty_query_are_the_same_query(tmp_path: Path) -> None:
+    manager = library(tmp_path)
+    manager.add({"title": "One"}, key="one")
+    manager.add({"title": "Two"}, key="two")
+
+    assert Query.from_text("") == MatchAll()
+    assert keys(manager.find("")) == ["one", "two"]
+    assert manager.find("") == manager.find(MatchAll())
+
+
+#: The characters a generated query's text is drawn from: the letters a word uses, and every
+#: character the grammar itself gives a meaning to.
+_ALPHABET = 'abc01Müller andor-:()"\\^~<>= \t\n'
+
+
+def generated_text(rng: random.Random, *, as_term: bool) -> str:
+    """Draw a piece of query-looking text that a query may hold.
+
+    Parameters
+    ----------
+    rng : random.Random
+        The seeded source of the choices.
+    as_term : bool
+        Whether the text has to survive the fold, as a term's text must, rather than only
+        strip to something a field can compare.
+
+    Returns
+    -------
+    str
+        Text built from the characters the grammar gives a meaning to.
+    """
+    while True:
+        text = "".join(rng.choice(_ALPHABET) for _ in range(rng.randint(1, 6)))
+        kept = fold(text) if as_term else text.strip()
+        if kept:
+            return text
+
+
+def generated_leaf(rng: random.Random) -> Query:
+    """Build a random term or field query, the way a program would build it.
+
+    Parameters
+    ----------
+    rng : random.Random
+        The seeded source of the choices.
+
+    Returns
+    -------
+    Query
+        A :class:`Term` or a :class:`Field`.
+    """
+    if rng.random() < 0.5:
+        return Query.term(generated_text(rng, as_term=True))
+    spec = FIELDS[sorted(FIELDS)[rng.randrange(len(FIELDS))]]
+    operators = sorted(spec.operators)
+    operator = operators[rng.randrange(len(operators))]
+    return Query.field(spec.name, generated_text(rng, as_term=False), operator)
+
+
+def generated_query(rng: random.Random, depth: int) -> Query:
+    """Build a random query tree: a leaf, or up to three queries conjoined.
+
+    Parameters
+    ----------
+    rng : random.Random
+        The seeded source of the choices.
+    depth : int
+        How many conjunctions may still be nested below this one.
+
+    Returns
+    -------
+    Query
+        The generated query.
+    """
+    if depth == 0 or rng.random() < 0.4:
+        return generated_leaf(rng)
+    return And(tuple(generated_query(rng, depth - 1) for _ in range(rng.randint(2, 3))))
+
+
+def test_a_generated_query_survives_being_printed_and_read() -> None:
+    rng = random.Random(20251210)
+
+    for _ in range(300):
+        query = generated_query(rng, 2)
+        printed = str(query)
+
+        assert parse(printed) == query, printed
+        assert parse(str(parse(printed))) == parse(printed), printed

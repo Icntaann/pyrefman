@@ -19,23 +19,30 @@ Query
 -----
 
 What ``find`` asks. A Query is a value, not an action: a bare term, a field query, the
-query that matches everything, and later the operators that combine queries (ADR-0019).
-The field register decides which names exist, what kind of value each one holds and which
-operators it admits; a word whose head is not a register name stays a term. Every text a
-query touches goes through one fold, in the core, before anything is stored, compared or
-indexed (ADR-0021); ``FOLD_VERSION`` names the rule, and the text a record contributes —
-its search text — is built from it. A Searcher may narrow the candidates but never
-decides: ``matches`` and ``rank`` are the one answer every path shares (ADR-0020).
+query that matches everything, and the conjunction of queries (ADR-0019). The field
+register decides which names exist, what kind of value each one holds and which operators
+it admits; a word whose head is not a register name stays a term. ``parse`` reads the text
+form into a value and ``str`` writes it back, so ``field:value`` with an operator after the
+colon names the same query ``Query.field(...)`` builds, a quoted run holds spaces, and a
+value is quoted wherever writing it bare would read as something else. Text that cannot be
+a query raises ``QuerySyntaxError``. Every text a query touches goes through one fold, in
+the core, before anything is stored, compared or indexed (ADR-0021); ``FOLD_VERSION`` names
+the rule, and the text a record contributes — its search text — is built from it. A
+Searcher may narrow the candidates but never decides: ``matches`` and ``rank`` are the one
+answer every path shares (ADR-0020).
 
 .. autosummary::
    :toctree: generated
    :nosignatures:
 
    pyrefman.core.query.Query
+   pyrefman.core.query.QuerySyntaxError
+   pyrefman.core.query.parse
    pyrefman.core.query.MatchAll
    pyrefman.core.query.MATCH_ALL
    pyrefman.core.query.Term
    pyrefman.core.query.Field
+   pyrefman.core.query.And
    pyrefman.core.query.FieldSpec
    pyrefman.core.query.FIELDS
    pyrefman.core.query.field_spec

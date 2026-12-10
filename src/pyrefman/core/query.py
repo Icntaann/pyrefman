@@ -169,35 +169,41 @@ def _printed_term(text: str) -> str:
     return f'"{_escaped(text)}"'
 
 
-def _printed_value(text: str) -> str:
+def _printed_value(operator: str, value: str) -> str:
     """Write a field's value so that reading it back builds the same field query.
 
     Parameters
     ----------
-    text : str
+    operator : str
+        The operator written in front of the value, empty for the default comparison.
+    value : str
         The value to write.
 
     Returns
     -------
     str
-        The value bare, or quoted with its escapes, whichever reads back unchanged.
+        The value bare, or quoted with its escapes, whichever reads back unchanged. A
+        value joins the operator written before it, so ``>`` followed by ``=x`` would read
+        back as ``>=`` and has to be quoted.
     """
-    if _is_plain(text) and not text.startswith(_OPERATOR_PREFIXES):
-        return text
-    return f'"{_escaped(text)}"'
+    written = _split_written_value((_Chunk(operator + value, False),))
+    if _is_plain(value) and written == (operator, value):
+        return value
+    return f'"{_escaped(value)}"'
 
 
 class Query:
     """A question about which references match.
 
-    The set of nodes is closed: a query that matches everything, a bare term, and later the
-    field query and the three ways to combine queries (ADR-0019). Every node is immutable
-    and hashable, so a query can be compared, reused and printed back as text.
+    The set of nodes is closed: a query that matches everything, a bare term, a field query
+    and a conjunction of queries, with the two other connectives still to come
+    (ADR-0019). Every node is immutable and hashable, so a query can be compared, reused
+    and printed back as text.
 
     Notes
     -----
-    Build one through :meth:`term`, :meth:`match_all` or :meth:`from_text`; the text form
-    is the serialisation of the value, not the value itself.
+    Build one through :meth:`term`, :meth:`field`, :meth:`match_all` or :meth:`from_text`;
+    the text form is the serialisation of the value, not the value itself.
     """
 
     @classmethod
@@ -208,7 +214,8 @@ class Query:
         ----------
         text : str
             The text to look for. It is folded as the term is built, so two spellings of
-            one word build the same term.
+            one word build the same term. A term prints quoted when its text would
+            otherwise read as a field query or a connective.
 
         Returns
         -------
@@ -255,7 +262,7 @@ class Query:
 
         Raises
         ------
-        ValueError
+        QuerySyntaxError
             If the name is not in the register, the field does not admit the operator, or
             the value is empty.
         """
@@ -267,8 +274,10 @@ class Query:
 
         Empty text — nothing typed, or only whitespace — is the query that matches every
         record. ``field:value`` names a field the register knows, with an operator after
-        the colon when the value carries one; a word whose head is not a register name is
-        one bare term, colon and all, so ``Nature: a review`` stays text.
+        the colon when the value carries one; a word whose head is not a register name is a
+        bare term, colon and all, so ``Nature: a review`` searches for its three words.
+        Adjacent words are conjoined, ``and`` joins them the same way, and parentheses
+        group.
 
         Parameters
         ----------
@@ -435,7 +444,7 @@ class Field(Query):
             The canonical name, a colon, the operator and the value, quoted where the
             value would otherwise read as something else.
         """
-        return f"{self.name}:{self.operator}{_printed_value(self.value)}"
+        return f"{self.name}:{self.operator}{_printed_value(self.operator, self.value)}"
 
 
 @dataclass(frozen=True)
@@ -841,7 +850,8 @@ def _tokenize(text: str) -> list[_Token]:
                 position += 1
             parts.append(_Chunk(text[start:position], False))
         word = _Token(_WORD, tuple(parts))
-        tokens.append(_Token(_AND) if word.text.casefold() == _AND else word)
+        bare = len(parts) == 1 and not parts[0].quoted
+        tokens.append(_Token(_AND) if bare and word.text.casefold() == _AND else word)
     return tokens
 
 
