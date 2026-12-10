@@ -22,8 +22,9 @@ Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
 - A plugin's whole source is one 200–400 line `__init__.py`. A ticket that touches several
   packages is worked one package at a time, committing between them; the seven resolvers
   together are 2,000 lines of code and do not fit in one read.
-- Long files: write a skeleton under 40 lines, then extend it with `edit` in blocks under
-  150. A single `write` carrying a few hundred lines fails at the provider and costs a turn.
+- Long files: one `write` carries a few hundred lines at the current output budget. Above
+  roughly a thousand, write a skeleton and extend it with `edit` in blocks under 400: a
+  `write` that hits the provider's cap costs a turn.
 - **Text with quotes or backticks goes into a file under `.tmp/`, not into `python3 -c`.** A
   single `'` in the payload ends the shell string; a backtick runs a command. Both have
   silently mangled a script here.
