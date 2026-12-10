@@ -11,7 +11,7 @@ its files.
 `["Konferenzen/2024", "Leseliste"]`, and the field is model-owned like aliases and
 attachments.** The slash keeps Zotero's hierarchy readable without a second data structure.
 Membership is not inherited: an item in `Konferenzen/2024` is not thereby in
-`Konferenzen`. `find(collection="Konferenzen")` matches that collection and everything beneath
+`Konferenzen`. `find("collection:Konferenzen")` matches that collection and everything beneath
 it, because a caller asking for a tree means the tree; an exact hit remains possible by naming
 the full path. A merge takes the union of both records' collections, so folding two copies
 loses no filing. Collections never leave the library: CSL and BibTeX have no field for them,

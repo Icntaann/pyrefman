@@ -193,7 +193,7 @@ united without duplicates and in order, every conflict lands in the report.
 ``["Konferenzen/2024", "Leseliste"]``, model-owned like aliases and attachments: a file or a
 resolver payload cannot set it, and no foreign export writes it. Membership is not inherited
 in storage — a record filed in ``Konferenzen/2024`` is not thereby in ``Konferenzen`` — but
-``find(collection="Konferenzen")`` returns the named collection and everything beneath it,
+``find("collection:Konferenzen")`` returns the named collection and everything beneath it,
 without matching ``Konferenzen2``. Filing never moves a file and the Layout never sees it.
 ``add(..., collections=[...])`` files a new record.
 
@@ -292,7 +292,7 @@ copied without it reports its records once rather than losing them.
 reports, never raw data:
 
 ``add(fields=None, *, type, key, source, identifier, collections)`` · ``import_from(path, fmt=None)`` · ``import_source(source, collections="store")`` · ``export_to(path, fmt)`` ·
-``find(query=MatchAll(), *, collection=None)`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path)`` ·
+``find(query=MatchAll())`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path)`` ·
 ``rename(current_key, new_key)`` · ``organize(dry_run=False)`` · ``reconcile()`` · ``check()``
 
 ``rename`` was added when the identity work showed that user stories 14–15 (rename without
@@ -307,10 +307,12 @@ has its own operator. A bare word is a term and matches the title, every key and
 names, and the identifiers. Field names are case-insensitive, and aliases such as ``by``,
 ``year`` and ``journal`` resolve before the value is built. A date compares by the
 granularity the value names: ``year:<=2020`` compares the year alone. ``collection`` is a
-field with ``in`` semantics, matching the named path and everything beneath it;
-``find(collection=…)`` is sugar for it. An empty query matches every record. A structurally
-broken query raises ``QuerySyntaxError``; text that merely looks like a field —
-``Nature: a review``, ``10.1234/x`` — stays text.
+field with ``in`` semantics, matching the named path and everything beneath it. A ``Query``
+can also be built without text — ``Query.term(...)``, ``Query.field(...)`` and
+``Query.collection(...)`` take the parts directly, and ``&``, ``|`` and ``~`` combine them —
+which is how a program names a collection without quoting it. An empty query matches every
+record. A structurally broken query raises ``QuerySyntaxError``; text that merely looks like a
+field — ``Nature: a review``, ``10.1234/x`` — stays text.
 
 **Ranking.** Results come back most specific first: an exact hit on a key, an alias, a DOI or
 an ISBN before everything else, then title before names before other fields, then equality
