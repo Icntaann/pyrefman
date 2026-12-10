@@ -5,6 +5,22 @@ separately, so one entry per package.
 
 ## pyrefman 0.1.0a11 — unreleased
 
+**Added**
+
+- `find` takes a query value as well as text. `Query.term("muller")`, `Query.match_all()`
+  and `Query.from_text("…")` build the closed set of immutable nodes ADR-0019 describes, and
+  `&`-style combination arrives with the grammar slice; `MatchAll()` matches every record,
+  so `find("")` needs no special case and returns the library's own order. `Query`, `Term`
+  and `MatchAll` are exported from the package.
+- A bare word is a `Term` and reaches the title, every citation key and alias, every name on
+  the record — family, given, literal and the joined form — and every identifier, scheme
+  and value. `find("muller")` and `find("MÜLLER")` both find a record titled `Müller`.
+- `pyrefman.core.query` holds the one fold, and `FOLD_VERSION` names the rule. It drops
+  case, accents and typographic variants but keeps the script, so `か` and `が` stay apart
+  (ADR-0021). `search_text` builds the folded text a record contributes, `matches` and
+  `rank` answer a query over it, and `matching` returns the matches most specific first, so
+  a Searcher added later can only narrow the candidates (ADR-0020).
+
 **Changed**
 
 - A Source returns its reading instead of yielding records: `Source.read()` returns a
@@ -24,6 +40,16 @@ separately, so one entry per package.
   about a record — a file that could not be placed, a dropped `collections="ignore"`
   membership, a key that had to be generated — is indexed there too. A warning about an
   identifier keeps its identifier prefix and stays in `warnings` alone.
+- `Reference.matches` is gone: a reference is a value, and whether it matches is the core's
+  decision. `find` no longer promises fields it does not search — a bare word reaches the
+  title, the keys and aliases, the names and the identifiers, and nothing besides.
+- Search results come back most specific first: an exact hit on a key, an alias or an
+  identifier leads, then a title hit, then a name, then other text, and equality before
+  prefix before containment. Equal ranks keep the library's order, so two calls agree; the
+  citation key breaks a tie when the grammar slice finishes the tuple.
+- A query and the stored text are compared folded, so `10.1000/XYZ` finds `10.1000/xyz`,
+  `jane` finds the given name it belongs to, and identifiers are reachable by a bare word
+  where before only the title, the keys and the family names were.
 
 ## pyrefman-doi 0.1.0a1 — 2026-12-09
 
