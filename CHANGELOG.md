@@ -12,9 +12,20 @@ separately, so one entry per package.
   `&`-style combination arrives with the grammar slice; `MatchAll()` matches every record,
   so `find("")` needs no special case and returns the library's own order. `Query`, `Term`
   and `MatchAll` are exported from the package.
-- A bare word is a `Term` and reaches the title, every citation key and alias, every name on
-  the record — family, given, literal and the joined form — and every identifier, scheme
-  and value. `find("muller")` and `find("MÜLLER")` both find a record titled `Müller`.
+- A bare word is a `Term` and reaches every field the register names. `find("muller")` and
+  `find("MÜLLER")` both find a record titled `Müller`; a name matches by family, given,
+  literal and the joined form, and an identifier by scheme and value.
+- `find` reads `field:value`: the field name resolves case-insensitively through a register
+  that records what kind of value the field holds, which operators it admits and which
+  aliases name it. `Field`, `FieldSpec`, `FIELDS` and `field_spec` expose the node and the
+  table; `Query.field("author", "smith")` builds one without text. A date compares at the
+  granularity the value names, so `year:2020` matches `2020-03-04` and `year:<=1999`
+  includes `1999-12-31`; a number compares numerically before it falls back to text; a
+  name matches family, given, literal and the joined form; a page stays a whole label; and
+  a collection matches its tree and not a longer name.
+- The register holds CSL 1.0.2's whole variable set beside the model's `key`, `collection`,
+  `type` and `attachment`, with `by`, `year`, `journal` and `citation-key` as aliases. Its
+  rows and their kinds are a frozen contract, so a changed meaning fails a test.
 - `pyrefman.core.query` holds the one fold, and `FOLD_VERSION` names the rule. It drops
   case, accents and typographic variants but keeps the script, so `か` and `が` stay apart
   (ADR-0021). `search_text` builds the folded text a record contributes, `matches` and
@@ -41,8 +52,10 @@ separately, so one entry per package.
   membership, a key that had to be generated — is indexed there too. A warning about an
   identifier keeps its identifier prefix and stays in `warnings` alone.
 - `Reference.matches` is gone: a reference is a value, and whether it matches is the core's
-  decision. `find` no longer promises fields it does not search — a bare word reaches the
-  title, the keys and aliases, the names and the identifiers, and nothing besides.
+  decision.
+- `find` takes no `collection` keyword any more: a collection is a field like any other, so
+  `find("collection:Konferenzen")` names one, and it still matches `Konferenzen/2024` but
+  not `Konferenzen2`.
 - Search results come back most specific first: an exact hit on a key, an alias or an
   identifier leads, then a title hit, then a name, then other text, and equality before
   prefix before containment. Equal ranks keep the library's order, so two calls agree; the
