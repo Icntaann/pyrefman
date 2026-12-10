@@ -77,6 +77,10 @@ class SourceRecord(FieldPayload):
     collections : tuple of str
         Slash-separated paths of the Collections the record is filed in. The core stores
         them unless the caller passed ``collections="ignore"``.
+    warnings : tuple of str
+        What the Source could not read about this one record, such as a file whose bytes
+        are gone. The import prefixes each line with the key the record was accepted under,
+        so a reader can tell which record a line is about without the Source naming it.
     """
 
     key: str = ""
@@ -84,6 +88,30 @@ class SourceRecord(FieldPayload):
     file_record: bool = False
     files: tuple[SourceFile, ...] = ()
     collections: tuple[str, ...] = ()
+    warnings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
+class SourceReading:
+    """What one read of a Source returned: the records, and what could not be read.
+
+    A Source returns its reading whole instead of yielding records as it goes. The core
+    takes the value before it writes anything, so a Source that raises costs the import and
+    leaves no record and no attachment behind (ADR-0016).
+
+    Attributes
+    ----------
+    records : tuple of SourceRecord
+        One per record found, in the order the library lists them. Empty when the library
+        held nothing importable.
+    warnings : tuple of str
+        What was skipped and has no record to belong to: an item in the trash, a library
+        name with no CSL counterpart, the closing count of what was left behind. A warning
+        about one record travels on that record, in :attr:`SourceRecord.warnings`.
+    """
+
+    records: tuple[SourceRecord, ...] = ()
+    warnings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -137,6 +165,13 @@ class ImportReport:
         and notes a Source turned into records of their own. A File record that folded
         into one the library already held is in :attr:`merged` instead, because this
         import created nothing. Empty for a file import.
+    record_warnings : dict
+        Citation key to the lines in :attr:`warnings` that are about that one record, in
+        the order they were reported. An index into :attr:`warnings`, not a second
+        narrative: the sentences are the same ones. A warning that belongs to no single
+        record — a skipped file, a library name with no CSL counterpart — is in
+        :attr:`warnings` alone. Keeps insertion order, so the records read first list
+        first.
     """
 
     source: Path | None = None
@@ -151,6 +186,8 @@ class ImportReport:
     #: File records created by this import, a subset of ``added``. Appended last so every
     #: positional construction that predates it keeps its binding.
     file_records: list[str] = field(default_factory=list)
+    #: Citation key to the ``warnings`` lines about that record, in report order.
+    record_warnings: dict[str, list[str]] = field(default_factory=dict)
 
     @property
     def total(self) -> int:

@@ -142,6 +142,15 @@ A library outside pyrefman from which records are imported, such as a Zotero lib
 Source is read once into a Library; it is not a Service and it is not an Importer, because
 it brings records and their files rather than one document.
 
+## Reading
+
+The value a Source returns: the records it found, and the warnings that belong to no single
+record — an item it skipped, a name it could not map, the count of what it left behind. It
+is a value rather than an iterator, so the whole library is read before the import writes
+anything and a Source that raises costs no record. A warning that is about one record is
+not here: it travels on that record, and the import prefixes it with the key the record was
+accepted under.
+
 ## Collection
 
 A named place a Reference is filed in, such as `Konferenzen/2024`. A Reference may belong to
@@ -161,3 +170,45 @@ A value that names a work in a registry outside the Library — a DOI, an ISBN, 
 as opposed to the Citation key, which is ours. An Identifier has a Scheme and a canonical
 form, survives a Merge, and a Reference may carry several; the Library recognises only those
 whose Scheme an installed plugin owns.
+
+## Query
+
+The form of a question about which References match. A Query is a value, not an action: it
+can be written down, compared with another Query, combined with one, and printed back as the
+text a reader typed.
+
+## Term
+
+A word or phrase in a Query that names no field. A Term asks whether the text occurs in what
+makes a Reference recognisable — its title, its keys and aliases, its names, its identifiers.
+
+## Field
+
+A named value a Reference carries. CSL spells its own; keys, aliases, collections,
+attachments, provenance and the type belong to the model and live beside them. Which fields a
+Query may name is the register's decision, not a property of the field.
+
+## Field query
+
+A Query that names a field of a Reference, an operator and a value, such as `year:>=2020`. The
+field may be one CSL spells or one the model owns; the register decides which names exist and
+which operators a field's type admits. A word that looks like a field but is not one is a
+Term, not an error.
+
+## Searcher
+
+The part of the system that narrows which References a Query is evaluated against. A Searcher
+may return too many and must never return too few; whether a Reference matches is decided
+once, for every Searcher alike.
+
+## Search text
+
+The folded form of everything in a Record that a Query can name, kept beside the Record so a
+Searcher can compare against it without reading the Record. It is derived: the same Record
+must always produce the same Search text for the same Fold.
+
+## Fold
+
+The reduction of text to a form in which two spellings compare equal in a search: case,
+accent and typographic variant disappear, the script does not. Folding happens before any
+index sees the text, so no index folds on its own.

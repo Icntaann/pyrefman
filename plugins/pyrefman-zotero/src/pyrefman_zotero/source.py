@@ -25,7 +25,7 @@ from urllib.parse import quote
 
 from markdownify import markdownify
 
-from pyrefman.core.importing import SourceFile, SourceRecord
+from pyrefman.core.importing import SourceFile, SourceReading, SourceRecord
 
 from .mapping import (
     ACCESS_DATE,
@@ -398,34 +398,39 @@ class ZoteroSource:
         """
         return self.data_directory / DATABASE_NAME
 
-    def read(self) -> tuple[list[SourceRecord], list[str]]:
+    def read(self) -> SourceReading:
         """Read the whole library.
 
         Returns
         -------
-        records : list of SourceRecord
-            One per ordinary item that carries a title, in library and item order. A record
-            carries the item's CSL type, the bibliographic substance its fields, creators
-            and tags give it, and the files its attachments point at. A stored file is
-            handed over managed so the library copies and digests it; a linked file is
-            handed over unmanaged, at its absolute path, with its digest. Each note the
-            item carries is a managed Markdown file of its own, named after the item's
-            Zotero key. A stand-alone attachment or note — one that hangs on no item — is
-            a File record of type ``document``, titled with its file name and carrying
-            that file, in the same order. It says ``file_record=True`` so the import report
-            counts it apart from the items imported; an ordinary Zotero ``document`` item
-            is not one.
-        warnings : list of str
-            One line per item that was skipped, naming its key and the reason: in the
-            trash, under a trashed item, or without a title. One line per attachment the
-            import could not represent — a URL-only attachment, an embedded image, a
-            stored file that is gone, a linked file that cannot be resolved or read — so
-            one bad attachment never costs its item. One line per note that carried no
-            text, so an empty note is reported rather than attached as an empty file. Then
-            one line per name that had no CSL counterpart, once per library however many
-            items carried it. When anything was skipped, how many items each reason cost
-            follows as one closing line. Empty when every item became a record, every file
-            arrived, every note had text and every name was mapped.
+        SourceReading
+            ``records`` holds one entry per ordinary item that carries a title, in library
+            and item order. A record carries the item's CSL type, the bibliographic
+            substance its fields, creators and tags give it, and the files its attachments
+            point at. A stored file is handed over managed so the library copies and
+            digests it; a linked file is handed over unmanaged, at its absolute path, with
+            its digest. Each note the item carries is a managed Markdown file of its own,
+            named after the item's Zotero key. A stand-alone attachment or note — one that
+            hangs on no item — is a File record of type ``document``, titled with its file
+            name and carrying that file, in the same order. It says ``file_record=True``
+            so the import report counts it apart from the items imported; an ordinary
+            Zotero ``document`` item is not one.
+
+            ``warnings`` on the reading holds what belongs to no single record: one line
+            per item that was skipped, naming its key and the reason — in the trash, under
+            a trashed item, or without a title — one line per name that had no CSL
+            counterpart, once per library however many items carried it, and, when
+            anything was skipped, how many items each reason cost as one closing line. It
+            is empty when every item became a record and every name was mapped.
+
+            A warning that is about one record travels on that record's ``warnings``
+            instead, naming only the attachment or note it is about and never the item's
+            key: the import adds the key it accepts the record under. That covers one line
+            per attachment the import could not represent — a URL-only attachment, an
+            embedded image, a stored file that is gone, a linked file that cannot be
+            resolved or read — so one bad attachment never costs its item, and one line per
+            note that carried no text, so an empty note is reported rather than attached as
+            an empty file.
 
         Raises
         ------
@@ -475,12 +480,14 @@ class ZoteroSource:
                 )
                 note_files, note_warnings = _note_files(notes.get(item_id, []), key)
                 files.extend(note_files)
-                if files:
-                    record = replace(record, files=tuple(files))
-                records.append(record)
+                records.append(
+                    replace(
+                        record,
+                        files=tuple(files),
+                        warnings=(*attachment_warnings, *note_warnings),
+                    )
+                )
                 attached_items.add(item_id)
-                warnings.extend(attachment_warnings)
-                warnings.extend(note_warnings)
                 continue
             if category is None or reason is None:
                 # A child item is not a record of its own; a stand-alone one is a File
@@ -495,9 +502,12 @@ class ZoteroSource:
                     reported_images,
                     tuple(collections.get(item_id, ())),
                 )
-                warnings.extend(file_warnings)
-                if record is not None:
-                    records.append(record)
+                if record is None:
+                    # An item that names no file it could hand over: no record to carry
+                    # the line, so the reading keeps it.
+                    warnings.extend(file_warnings)
+                else:
+                    records.append(replace(record, warnings=tuple(file_warnings)))
                 continue
             warnings.append(f"{key}: {reason}; skipped")
             skipped[category] = skipped.get(category, 0) + 1
@@ -524,7 +534,7 @@ class ZoteroSource:
         )
         if skipped:
             warnings.append(self._summary(skipped))
-        return records, warnings
+        return SourceReading(records=tuple(records), warnings=tuple(warnings))
 
     def _summary(self, skipped: dict[str, int]) -> str:
         """Count what a read left behind, one phrase per reason it left it for.

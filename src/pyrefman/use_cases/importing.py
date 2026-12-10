@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import replace
 from pathlib import Path
 from typing import Literal
@@ -55,6 +56,47 @@ def _supplied_identifiers(entry: ImportedEntry, registry: Registry) -> list[str]
             if isinstance(value, str) and value.strip():
                 found.append(spelling(scheme, value.strip()))
     return list(dict.fromkeys(found))
+
+
+def _report_record_warnings(report: ImportReport, key: str, warnings: Iterable[str]) -> None:
+    """Report lines about one record, prefixed with the key it was filed under.
+
+    The key is the accepted one, so a record whose requested key collided reads under the
+    name the library chose. The same sentence goes into the flat list and into the index,
+    which is why :attr:`ImportReport.record_warnings` is an index and not a second account.
+
+    Parameters
+    ----------
+    report : ImportReport
+        The report the lines are added to.
+    key : str
+        The citation key the record was accepted under.
+    warnings : iterable of str
+        What the Source or the importer said about the record, unprefixed.
+    """
+    for warning in warnings:
+        line = f"{key}: {warning}"
+        report.warnings.append(line)
+        report.record_warnings.setdefault(key, []).append(line)
+
+
+def _unusable_key_note(key: str, error: ValueError) -> str:
+    """What to report when the key a record asked for cannot be a directory name.
+
+    Parameters
+    ----------
+    key : str
+        The key the Source or the importer asked for.
+    error : ValueError
+        What the store raised when it tried the key.
+
+    Returns
+    -------
+    str
+        The line, without the prefix the report puts in front: it names the key that was
+        refused, because the prefix already carries the key the record ended up with.
+    """
+    return f"key {key!r} unusable ({error}); a key was generated instead"
 
 
 def _with_memberships(
@@ -164,7 +206,6 @@ class Importing:
             return report
 
         for entry in entries:
-            report.warnings.extend(entry.warnings)
             payload = entry if entry.source else replace(entry, source=importer.name)
             try:
                 reference = self._records.accept(
@@ -173,10 +214,12 @@ class Importing:
                 )
             except ValueError as error:
                 # A key that cannot be a directory name costs the key, not the entry.
-                report.warnings.append(f"{entry.key}: {error}; key generated instead")
+                note = _unusable_key_note(entry.key, error)
                 reference = self._records.accept(
                     reference_from(payload, key="", type=entry.type), requested_key=None
                 )
+                _report_record_warnings(report, reference.citation_key, [note])
+            _report_record_warnings(report, reference.citation_key, entry.warnings)
             if self._context.last_merge is not None:
                 report.merged.append(reference.id)
             else:
@@ -212,10 +255,12 @@ class Importing:
         Returns
         -------
         ImportReport
-            ``added``, ``merged``, ``files``, ``warnings`` and ``file_records``. What a
-            Source could not read is named in ``warnings``; ``skipped`` stays empty
-            because it counts a file that carried nothing. A Source that read nothing
-            returns an empty report rather than raising. An import that dropped
+            ``added``, ``merged``, ``files``, ``warnings``, ``file_records`` and
+            ``record_warnings``. What a Source could not read is named in ``warnings``;
+            ``skipped`` stays empty because it counts a file that carried nothing. A
+            Source that read nothing returns an empty report rather than raising. A
+            warning about one record follows the key the record was accepted under and is
+            also in ``record_warnings`` under that key; an import that dropped
             Collections names each record and the number of memberships it lost.
 
         Raises
@@ -236,21 +281,24 @@ class Importing:
 
         # Read the whole library before anything is written: a Source that raises costs
         # the import, never a half-written record. Materialising the records means a
-        # Source that hands back a generator raises here, before any record is accepted.
-        records, warnings = source.read()
-        report = ImportReport(source_name=name, warnings=list(warnings))
+        # Source that hands back a generator raises here, before any record is accepted —
+        # the promise does not depend on a plugin honouring its own annotation.
+        reading = source.read()
+        records = tuple(reading.records)
+        report = ImportReport(source_name=name, warnings=list(reading.warnings))
 
-        for record in list(records):
+        for record in records:
             reference = self._accept_source_record(record, source.name, collections, report)
+            _report_record_warnings(report, reference.citation_key, record.warnings)
             if collections == "ignore" and record.collections:
                 count = len(record.collections)
                 noun = "collection" if count == 1 else "collections"
-                report.warnings.append(f"{reference.citation_key}: {count} {noun} dropped")
+                _report_record_warnings(report, reference.citation_key, [f"{count} {noun} dropped"])
             for source_file in record.files:
                 try:
                     attachment = self._place(source_file, reference, source.name)
                 except (OSError, ValueError) as error:
-                    report.warnings.append(f"{record.key or reference.citation_key}: {error}")
+                    _report_record_warnings(report, reference.citation_key, [str(error)])
                     continue
                 if attachment.path not in report.files:
                     report.files.append(attachment.path)
@@ -272,11 +320,12 @@ class Importing:
             reference = self._records.accept(incoming, requested_key=record.key)
         except ValueError as error:
             # A key that cannot be a directory name costs the key, not the record.
-            report.warnings.append(f"{record.key}: {error}; key generated instead")
+            note = _unusable_key_note(record.key, error)
             incoming = _with_memberships(
                 reference_from(payload, key="", type=record.type), record, collections
             )
             reference = self._records.accept(incoming, requested_key=None)
+            _report_record_warnings(report, reference.citation_key, [note])
         if self._context.last_merge is not None:
             report.merged.append(reference.id)
         else:

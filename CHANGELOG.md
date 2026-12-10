@@ -3,6 +3,28 @@
 All notable changes to `pyrefman` and its plugins. The core and the plugins version
 separately, so one entry per package.
 
+## pyrefman 0.1.0a11 — unreleased
+
+**Changed**
+
+- A Source returns its reading instead of yielding records: `Source.read()` returns a
+  `SourceReading` carrying `records` and `warnings`, and the core takes that value whole
+  before it writes anything, so a Source that raises still costs the import and leaves no
+  record and no attachment behind (ADR-0016). The core materialises the records itself, so
+  a plugin that hands back a generator raises before the first record is accepted rather
+  than halfway through an import.
+- Warnings have two levels. What a Source could not read about one record travels on
+  `SourceRecord.warnings`; what belongs to no record — an item in the trash, a library name
+  with no CSL counterpart, the closing count — stays on `SourceReading.warnings`.
+- `ImportReport.record_warnings` indexes the report's warnings by the citation key they are
+  about, so a caller can file them without reading the flat list; the same sentences are in
+  `warnings`, which stays complete and ordered. A record warning is prefixed with the key
+  the record was accepted under, after any collision rename, and `import_from` prefixes an
+  importer's entry warnings the same way so both channels read alike. A core-generated line
+  about a record — a file that could not be placed, a dropped `collections="ignore"`
+  membership, a key that had to be generated — is indexed there too. A warning about an
+  identifier keeps its identifier prefix and stays in `warnings` alone.
+
 ## pyrefman-doi 0.1.0a1 — 2026-12-09
 
 **Added**
@@ -623,7 +645,7 @@ separately, so one entry per package.
   carries each item's CSL type and its bibliographic substance onto its record. Built
   without an argument it reads `~/Zotero`; built with a path it reads that data directory,
   and a `storage/` directory is accepted as the data directory around it. Needs `pyrefman`
-  0.1.0a10, the first release with the Source contract.
+  0.1.0a11, the first release with the Source contract as it returns its reading.
 - The item's metadata reaches its record: Zotero fields become CSL fields, and its creator
   types become `author`, `editor` and `translator` — a split name kept as family and given
   names, a single-field name kept whole. Tags become `keyword`, deduplicated and sorted;
@@ -745,6 +767,14 @@ separately, so one entry per package.
   importer and exporter moved into it from a separate RDF-only package that was never
   published under the name `pyrefman-zotero-rdf`, so no install moves and both keep the
   format name `zotero-rdf`.
+- The Source returns its records as a `SourceReading` instead of a `(records, warnings)`
+  tuple, and every warning that is about one record now travels on that record:
+  `SourceRecord.warnings` carries the attachment and note lines, unprefixed, so the import
+  files them under the key it accepts the record under and `ImportReport.record_warnings`
+  answers for one record. What belongs to no record — an item in the trash, an unmapped
+  name, the closing count, an attachment under a child note — stays on the reading. The
+  sentence itself is unchanged, so a line still names the attachment or note it is about.
+  Needs `pyrefman` 0.1.0a11, the first release with the returning Source.
 - A Zotero RDF bill and hearing import as CSL `bill` and `hearing` rather than both as
   `legislation`, and a blog post as `post-weblog` rather than `post`. The export side
   writes `bill`, `hearing`, `post-weblog` and `document` back, so a record of one of those

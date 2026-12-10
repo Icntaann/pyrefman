@@ -27,4 +27,7 @@ rejected alternative.
    0016-a-live-library-is-a-source
    0017-collections-are-a-model-field
    0018-a-file-record-carries-a-file
+   0019-a-query-is-a-value
+   0020-the-index-narrows-the-core-decides
+   0021-one-fold-before-the-index
 

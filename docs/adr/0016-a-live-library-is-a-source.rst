@@ -2,7 +2,7 @@ A live library is a Source, not an Importer
 ===========================================
 
 A Zotero library is a SQLite database plus a directory of stored files. It is not a
-document: one read yields thousands of records, each with its own files, and the database
+document: one read returns thousands of records, each with its own files, and the database
 also holds items pyrefman has no record for. The `Importer` contract — one file in, entries
 out — cannot carry the files or say what to do with an item that has no bibliography. The
 term `Source` was already used for the service a resolver asks; that meaning moves to
@@ -26,6 +26,21 @@ named in the report. Notes are HTML in the database, not files; they are convert
 `markdownify` (MIT) and attached as `<key>-note.md`, numbered when an item has several. An
 attachment or note without a parent item becomes a File record (ADR-0018). Identical bytes
 are attached once, because `attach()` decides by digest.
+
+**Returns, not yields.** This ADR first said a Source "yields" records, while the shipped
+contract returned `(records, warnings)`. The tuple existed for one reason: the whole library
+is read before anything is written, so a Source that raises costs the import instead of
+leaving a half-written record. That reason is the contract, not an accident of one
+implementation, so the contract now says so. `read()` returns a `SourceReading` — the
+records, and the warnings that belong to no single record — rather than an iterator,
+because an iterator defers the reading until records have already been accepted: a Source
+that raised on its thousandth item would leave nine hundred and ninety-nine records and
+their files behind. The core materialises `reading.records` before the first accept, so the
+promise does not rest on a plugin honouring its own annotation. Warnings have two levels:
+what the Source could not read about one record travels on `SourceRecord.warnings` and the
+import prefixes it with the key the record was accepted under, while an item that produced
+no record at all stays on the reading. `ImportReport.record_warnings` indexes the first
+kind by key, pointing at the same sentences `warnings` holds.
 
 **Metadata.** Zotero tags become `keyword`; collections become the model's `collections`
 field (ADR-0017); collections and notes that cannot be represented are counted in the

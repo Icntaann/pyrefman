@@ -41,12 +41,26 @@ def listing(data_directory: Path) -> list[str]:
     return sorted(path.name for path in Path(data_directory).iterdir())
 
 
+def record_line(report, needle: str, expected: str) -> None:
+    """Prove the report carries one line naming this key, prefixed and indexed.
+
+    ``expected`` is the sentence the Source itself wrote. The import puts the citation key
+    the record was accepted under in front of it and files the same line under that key in
+    ``record_warnings``, so a caller can answer for one record without the flat list.
+    """
+    matches = [line for line in report.warnings if needle in line]
+    assert len(matches) == 1, matches
+    key, separator, rest = matches[0].partition(": ")
+    assert separator and rest == expected, matches[0]
+    assert matches[0] in report.record_warnings[key], "the line is indexed under its record"
+
+
 def test_a_personal_group_and_publications_library_are_read_and_a_feed_is_not(
     tmp_path: Path,
 ) -> None:
     data_directory = support.build_data_directory(tmp_path / "data")
 
-    records, _ = ZoteroSource(data_directory).read()
+    records = ZoteroSource(data_directory).read().records
 
     assert [record.fields["title"] for record in records] == EXPECTED_TITLES
     assert "A Nature Article" not in [record.fields["title"] for record in records]
@@ -55,7 +69,7 @@ def test_a_personal_group_and_publications_library_are_read_and_a_feed_is_not(
 def test_a_record_carries_the_csl_type_and_the_title_of_its_item(tmp_path: Path) -> None:
     data_directory = support.build_data_directory(tmp_path / "data")
 
-    records, _ = ZoteroSource(data_directory).read()
+    records = ZoteroSource(data_directory).read().records
 
     assert [(record.type, record.fields["title"]) for record in records] == [
         ("article-journal", "On the Origin of Species"),
@@ -76,7 +90,7 @@ def test_a_title_stored_in_the_types_own_field_is_read_and_trimmed(tmp_path: Pat
         title="  Roe v. Wade  ",
     )
 
-    records, _ = ZoteroSource(data_directory).read()
+    records = ZoteroSource(data_directory).read().records
 
     assert ("legal_case", "Roe v. Wade") in [
         (record.type, record.fields["title"]) for record in records
@@ -92,7 +106,7 @@ def test_a_read_leaves_the_database_byte_identical_and_creates_no_file_of_its_ow
     # No write permission on the file, so the read can only succeed by opening it read-only.
     support.database(data_directory).chmod(0o444)
 
-    records, _ = ZoteroSource(data_directory).read()
+    records = ZoteroSource(data_directory).read().records
 
     assert [record.fields["title"] for record in records] == EXPECTED_TITLES
     assert database_bytes(data_directory) == before
@@ -114,9 +128,9 @@ def test_a_trashed_item_and_an_item_under_a_trashed_one_are_reported_separately(
 ) -> None:
     data_directory = support.build_data_directory(tmp_path / "data")
 
-    _, warnings = ZoteroSource(data_directory).read()
+    warnings = ZoteroSource(data_directory).read().warnings
 
-    assert warnings == [
+    assert list(warnings) == [
         "BBBB2222: in the trash; skipped",
         "CCCC3333: under an item in the trash; skipped",
         "FFFF6666: no title; skipped",
@@ -127,9 +141,10 @@ def test_a_trashed_item_and_an_item_under_a_trashed_one_are_reported_separately(
 def test_a_library_with_nothing_skipped_reports_no_count(tmp_path: Path) -> None:
     data_directory = support.create_database(tmp_path / "data")
 
-    records, warnings = ZoteroSource(data_directory).read()
+    reading = ZoteroSource(data_directory).read()
+    records, warnings = reading.records, reading.warnings
 
-    assert (records, warnings) == ([], [])
+    assert (records, warnings) == ((), ())
 
 
 def test_an_item_without_a_title_is_reported_and_never_created(tmp_path: Path) -> None:
@@ -143,7 +158,8 @@ def test_an_item_without_a_title_is_reported_and_never_created(tmp_path: Path) -
         title="   ",
     )
 
-    records, warnings = ZoteroSource(data_directory).read()
+    reading = ZoteroSource(data_directory).read()
+    records, warnings = reading.records, reading.warnings
 
     assert [record.fields["title"] for record in records] == EXPECTED_TITLES
     assert "JJJJ2121: no title; skipped" in warnings
@@ -166,7 +182,8 @@ def test_an_item_type_without_a_csl_type_becomes_an_article_and_is_reported(
         title="A Preprint",
     )
 
-    records, warnings = ZoteroSource(data_directory).read()
+    reading = ZoteroSource(data_directory).read()
+    records, warnings = reading.records, reading.warnings
 
     assert [(record.type, record.fields["title"]) for record in records] == [
         ("article-journal", "On the Origin of Species"),
@@ -175,7 +192,7 @@ def test_an_item_type_without_a_csl_type_becomes_an_article_and_is_reported(
         ("paper-conference", "A Conference Paper"),
         ("document", "A Datasheet"),
     ]
-    assert warnings == [
+    assert list(warnings) == [
         "BBBB2222: in the trash; skipped",
         "CCCC3333: under an item in the trash; skipped",
         "FFFF6666: no title; skipped",
@@ -201,10 +218,11 @@ def test_a_note_or_attachment_under_a_living_item_is_not_a_record_and_not_report
         b"%PDF attached"
     )
 
-    records, warnings = ZoteroSource(data_directory).read()
+    reading = ZoteroSource(data_directory).read()
+    records, warnings = reading.records, reading.warnings
 
     assert [record.fields["title"] for record in records] == EXPECTED_TITLES
-    assert warnings == [
+    assert list(warnings) == [
         "BBBB2222: in the trash; skipped",
         "CCCC3333: under an item in the trash; skipped",
         "FFFF6666: no title; skipped",
@@ -219,7 +237,7 @@ def test_a_read_sees_a_row_a_wal_writer_committed(tmp_path: Path) -> None:
         support.insert_item(writer, item_id=30, key="QQQQ3030", title="A Fresh Article")
         writer.commit()
 
-        records, _ = ZoteroSource(data_directory).read()
+        records = ZoteroSource(data_directory).read().records
     finally:
         writer.close()
 
@@ -233,10 +251,10 @@ def test_a_read_of_a_live_wal_database_returns_the_committed_state(tmp_path: Pat
         writer.execute("BEGIN IMMEDIATE")
         support.insert_item(writer, item_id=31, key="RRRR3131", title="A Held Article")
 
-        during, _ = ZoteroSource(data_directory).read()
+        during = ZoteroSource(data_directory).read().records
 
         writer.commit()
-        after, _ = ZoteroSource(data_directory).read()
+        after = ZoteroSource(data_directory).read().records
     finally:
         writer.close()
 
@@ -273,7 +291,7 @@ def test_the_default_data_directory_is_resolved_when_the_library_is_read(
     monkeypatch.setenv("HOME", str(home))
     source = ZoteroSource()
 
-    records, _ = source.read()
+    records = source.read().records
 
     assert [record.fields["title"] for record in records] == EXPECTED_TITLES
 
@@ -281,7 +299,7 @@ def test_the_default_data_directory_is_resolved_when_the_library_is_read(
 def test_a_storage_directory_reads_the_data_directory_around_it(tmp_path: Path) -> None:
     data_directory = support.build_data_directory(tmp_path / "data")
 
-    records, _ = ZoteroSource(data_directory / "storage").read()
+    records = ZoteroSource(data_directory / "storage").read().records
 
     assert [record.fields["title"] for record in records] == EXPECTED_TITLES
 
@@ -348,7 +366,7 @@ def test_a_record_carries_the_bibliographic_substance_of_its_item(tmp_path: Path
     support.add_tags(data_directory, 40, "Zotero", "metadata")
     support.add_collection(data_directory, 40, "Konferenzen")
 
-    records, _ = ZoteroSource(data_directory).read()
+    records = ZoteroSource(data_directory).read().records
 
     record = next(record for record in records if record.fields.get("title") == "Zotero and CSL")
     assert record.type == "article-journal"
@@ -447,7 +465,8 @@ def test_an_explicit_prefs_file_resolves_a_modern_profile(tmp_path: Path) -> Non
     profile.mkdir()
     (Path(data_directory).parent / "prefs.js").rename(profile / "prefs.js")
 
-    records, warnings = ZoteroSource(data_directory, prefs_file=profile).read()
+    reading = ZoteroSource(data_directory, prefs_file=profile).read()
+    records, warnings = reading.records, reading.warnings
 
     assert not any("RELA0001" in line for line in warnings)
     record = next(record for record in records if record.fields["title"] == EXPECTED_TITLES[0])
@@ -465,12 +484,13 @@ def test_a_relative_linked_path_without_the_pref_is_reported_not_invented(
     data_directory = support.build_attachment_data_directory(tmp_path / "data")
     (Path(data_directory).parent / "prefs.js").unlink()
 
-    records, warnings = ZoteroSource(data_directory).read()
+    records = ZoteroSource(data_directory).read().records
 
-    assert (
-        "attachment RELA0001: linked file not found (attachments:papers/relative.pdf)" in warnings
-    )
     record = next(record for record in records if record.fields["title"] == EXPECTED_TITLES[0])
+    assert (
+        "attachment RELA0001: linked file not found (attachments:papers/relative.pdf)"
+        in record.warnings
+    )
     assert all(Path(source_file.path or "").name != "relative.pdf" for source_file in record.files)
 
 
@@ -482,7 +502,7 @@ def test_a_url_only_attachment_creates_no_file_and_is_named_in_the_report(
 
     report = manager.import_source("zotero")
 
-    assert "attachment URL00001: URL only (https://example.org/article)" in report.warnings
+    record_line(report, "URL00001", "attachment URL00001: URL only (https://example.org/article)")
     reference = reference_titled(manager, "On the Origin of Species")
     assert all("example.org" not in attachment.path for attachment in reference.attachments)
 
@@ -492,7 +512,8 @@ def test_an_embedded_image_is_skipped_and_reported_once_per_attachment_key(
 ) -> None:
     data_directory = support.build_attachment_data_directory(tmp_path / "data")
 
-    records, warnings = ZoteroSource(data_directory).read()
+    reading = ZoteroSource(data_directory).read()
+    records, warnings = reading.records, reading.warnings
 
     assert [line for line in warnings if "embedded image" in line] == [
         "attachment IMG00001: embedded image skipped",
@@ -550,9 +571,7 @@ def test_a_stored_file_missing_from_disk_is_one_warning_and_every_item_still_imp
 
     report = manager.import_source("zotero")
 
-    assert [line for line in report.warnings if "GONE0001" in line] == [
-        "attachment GONE0001: file missing (gone.pdf)"
-    ]
+    record_line(report, "GONE0001", "attachment GONE0001: file missing (gone.pdf)")
     assert sorted(reference.title for reference in manager.find("")) == sorted(EXPECTED_TITLES)
     reference = reference_titled(manager, "On the Origin of Species")
     assert all(Path(attachment.path).name != "gone.pdf" for attachment in reference.attachments)
@@ -569,7 +588,7 @@ def test_an_unknown_link_mode_is_one_warning_and_the_rest_of_the_item_still_impo
         "zotero"
     )
 
-    assert "attachment URL00001: unknown link mode 9" in report.warnings
+    record_line(report, "URL00001", "attachment URL00001: unknown link mode 9")
     assert not any("URL only" in line for line in report.warnings)
     assert len(report.added) == 4
 
@@ -577,13 +596,13 @@ def test_an_unknown_link_mode_is_one_warning_and_the_rest_of_the_item_still_impo
 def test_a_stored_url_snapshot_copies_only_the_named_file_and_says_so(tmp_path: Path) -> None:
     data_directory = support.build_attachment_data_directory(tmp_path / "data")
 
-    records, warnings = ZoteroSource(data_directory).read()
+    records = ZoteroSource(data_directory).read().records
 
+    record = next(record for record in records if record.fields["title"] == EXPECTED_TITLES[0])
     assert (
         "attachment SNAP0001: snapshot: only index.html copied; the snapshot's other "
-        "assets were not copied" in warnings
+        "assets were not copied" in record.warnings
     )
-    record = next(record for record in records if record.fields["title"] == EXPECTED_TITLES[0])
     names = {Path(source_file.path or "").name for source_file in record.files}
     assert "index.html" in names
     assert "snapshot.css" not in names
@@ -593,7 +612,7 @@ def test_a_snapshot_with_no_other_assets_is_not_reported(tmp_path: Path) -> None
     data_directory = support.build_attachment_data_directory(tmp_path / "data")
     (Path(data_directory) / "storage" / "SNAP0001" / "snapshot.css").unlink()
 
-    _, warnings = ZoteroSource(data_directory).read()
+    warnings = ZoteroSource(data_directory).read().warnings
 
     assert not any("SNAP0001" in line for line in warnings)
 
@@ -606,7 +625,7 @@ def test_an_attachment_key_outside_the_storage_pattern_is_refused(tmp_path: Path
         "zotero"
     )
 
-    assert "attachment badkey01: invalid key" in report.warnings
+    record_line(report, "badkey01", "attachment badkey01: invalid key")
     assert all("paper.pdf" not in path for path in report.files)
     assert len(report.added) == 4
 
@@ -621,9 +640,7 @@ def test_a_separator_in_a_stored_leaf_is_one_warning_and_never_escapes(
         "zotero"
     )
 
-    assert [line for line in report.warnings if "STOR0001" in line] == [
-        "attachment STOR0001: invalid stored path (../escaped.pdf)"
-    ]
+    record_line(report, "STOR0001", "attachment STOR0001: invalid stored path (../escaped.pdf)")
     assert all("escaped.pdf" not in path for path in report.files)
     assert len(report.added) == 4
 
@@ -636,9 +653,7 @@ def test_an_empty_stored_path_is_one_warning_and_attaches_nothing(tmp_path: Path
         "zotero"
     )
 
-    assert [line for line in report.warnings if "STOR0002" in line] == [
-        "attachment STOR0002: no stored path"
-    ]
+    record_line(report, "STOR0002", "attachment STOR0002: no stored path")
     assert len(report.added) == 4
 
 
@@ -646,7 +661,8 @@ def test_a_zotero_leftover_leaf_is_skipped_without_a_report_line(tmp_path: Path)
     data_directory = support.build_attachment_data_directory(tmp_path / "data")
     support.add_attachment(data_directory, 41, link_mode=0, path="storage:.zotero-ft-cache")
 
-    records, warnings = ZoteroSource(data_directory).read()
+    reading = ZoteroSource(data_directory).read()
+    records, warnings = reading.records, reading.warnings
 
     assert not any("STOR0002" in line for line in warnings)
     record = next(record for record in records if record.fields["title"] == EXPECTED_TITLES[0])
@@ -668,7 +684,7 @@ def test_a_url_only_child_of_a_note_gets_its_normal_report_line(tmp_path: Path) 
     support.add_attachment(data_directory, 52, link_mode=3, path=None)
     support.add_fields(data_directory, 52, {"url": "https://example.org/note-child"})
 
-    _, warnings = ZoteroSource(data_directory).read()
+    warnings = ZoteroSource(data_directory).read().warnings
 
     assert "attachment NURL0001: URL only (https://example.org/note-child)" in warnings
     assert not any("NURL0001: embedded" in line for line in warnings)
@@ -703,7 +719,7 @@ def test_an_embedded_image_in_a_feed_library_is_not_reported(tmp_path: Path) -> 
         support.IMAGE_BYTES
     )
 
-    _, warnings = ZoteroSource(data_directory).read()
+    warnings = ZoteroSource(data_directory).read().warnings
 
     assert not any("FIMG0001" in line for line in warnings)
 
@@ -712,6 +728,6 @@ def test_a_note_under_a_trashed_item_does_not_report_its_images(tmp_path: Path) 
     data_directory = support.build_attachment_data_directory(tmp_path / "data")
     support.trash(data_directory, 1)
 
-    _, warnings = ZoteroSource(data_directory).read()
+    warnings = ZoteroSource(data_directory).read().warnings
 
     assert not any("embedded image" in line for line in warnings)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
-from .core.importing import ImportedEntry, SourceRecord
+from .core.importing import ImportedEntry, SourceReading
 from .core.model import Reference
 from .core.reconcile import ReconcileReport
 
@@ -82,9 +82,9 @@ class Importer(Protocol):
 class Source(Protocol):
     """A library outside pyrefman, read whole rather than one file at a time.
 
-    A Source is not an :class:`Importer`: one read yields many records, each with the
+    A Source is not an :class:`Importer`: one read returns many records, each with the
     files that belong to it, and the library may hold items that have no bibliography.
-    The core takes what a Source yields through the ordinary accept path, so duplicate
+    The core takes what a Source returns through the ordinary accept path, so duplicate
     detection, merge, keys and the import report behave as for any other import.
 
     A Source reads the other library and never writes to it. It reports what it could
@@ -112,17 +112,21 @@ class Source(Protocol):
 
     name: str
 
-    def read(self) -> tuple[list[SourceRecord], list[str]]:
+    def read(self) -> SourceReading:
         """Read the whole library.
+
+        A Source returns its reading whole rather than yielding records as it goes: the
+        core holds the value before it writes anything, so a Source that raises costs the
+        import and leaves no record and no attachment behind (ADR-0016).
 
         Returns
         -------
-        records : list of SourceRecord
-            One per record found, in the order the library lists them. An empty list
-            means the library held nothing importable.
-        warnings : list of str
-            Human-readable reasons for what was skipped or cannot be represented. An
-            empty list means everything was understood.
+        SourceReading
+            The records the library held, in the order it lists them, and the warnings
+            that belong to no single record. An empty reading means the library held
+            nothing importable. A warning about one record travels on that record's
+            ``warnings``; the core prefixes it with the key the record was accepted
+            under.
         """
 
         ...

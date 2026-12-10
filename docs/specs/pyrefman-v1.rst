@@ -193,7 +193,7 @@ united without duplicates and in order, every conflict lands in the report.
 ``["Konferenzen/2024", "Leseliste"]``, model-owned like aliases and attachments: a file or a
 resolver payload cannot set it, and no foreign export writes it. Membership is not inherited
 in storage — a record filed in ``Konferenzen/2024`` is not thereby in ``Konferenzen`` — but
-``find(collection="Konferenzen")`` returns the named collection and everything beneath it,
+``find("collection:Konferenzen")`` returns the named collection and everything beneath it,
 without matching ``Konferenzen2``. Filing never moves a file and the Layout never sees it.
 ``add(..., collections=[...])`` files a new record.
 
@@ -260,18 +260,23 @@ scan sees exactly the installed kinds. Importers themselves read local files —
 belongs to Resolvers.
 
 **Sources.** A Source is a whole library read at once: it registers under
-``pyrefman.sources`` and is reached with ``import_source(name, collections="store")``. Each
-record it yields carries CSL fields, an optional key, a CSL type, the files that belong to
-it and the Collections it is filed in; a record that is a File record — a file the Source
-held without a bibliography — says so, so ``ImportReport.file_records`` can name the ones
-this import created apart from the items ``added`` holds. The files are placed by the same
-rules as ``attach()``, so a managed file is copied in and an unmanaged one is recorded where
-it lies with its digest. The records go through the ordinary accept path, so a second run adds
-nothing because identity and title decide. ``collections="ignore"`` drops every membership
-before the record is accepted; ``collections="store"`` keeps what the Source supplied. A
-Source that raises while reading leaves no record behind, because the whole library is read
-before anything is written. The Source contract is separate from ``Importer``: one file in
-and entries out cannot carry files or an item without a bibliography (ADR-0016).
+``pyrefman.sources`` and is reached with ``import_source(name, collections="store")``.
+``read()`` returns a ``SourceReading``: the records, and the warnings that belong to no
+single record. Each record it returns carries CSL fields, an optional key, a CSL type, the
+files that belong to it and the Collections it is filed in; a record that is a File record —
+a file the Source held without a bibliography — says so, so ``ImportReport.file_records`` can
+name the ones this import created apart from the items ``added`` holds. What the Source could
+not read about one record travels on ``SourceRecord.warnings``; the import prefixes each such
+line with the key the record was accepted under and indexes it in
+``ImportReport.record_warnings``, which points at the same sentences ``warnings`` holds. The
+files are placed by the same rules as ``attach()``, so a managed file is copied in and an
+unmanaged one is recorded where it lies with its digest. The records go through the ordinary
+accept path, so a second run adds nothing because identity and title decide.
+``collections="ignore"`` drops every membership before the record is accepted;
+``collections="store"`` keeps what the Source supplied. A Source that raises while reading
+leaves no record and no attachment behind, because the whole library is read before anything
+is written. The Source contract is separate from ``Importer``: one file in and entries out
+cannot carry files or an item without a bibliography (ADR-0016).
 
 **Reconcile semantics.** ``missing`` (index knows a reference, file is gone), ``changed`` (file
 modified outside the tool), ``adopted`` (file with valid metadata unknown to the index),
@@ -287,11 +292,48 @@ copied without it reports its records once rather than losing them.
 reports, never raw data:
 
 ``add(fields=None, *, type, key, source, identifier, collections)`` · ``import_from(path, fmt=None)`` · ``import_source(source, collections="store")`` · ``export_to(path, fmt)`` ·
-``find(query="", *, collection=None)`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path)`` ·
+``find(query=MatchAll())`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path)`` ·
 ``rename(current_key, new_key)`` · ``organize(dry_run=False)`` · ``reconcile()`` · ``check()``
 
 ``rename`` was added when the identity work showed that user stories 14–15 (rename without
 losing identity, old key still findable) had no entry point in the API.
+
+**Query.** ``find`` takes text or a ``Query`` value. The text form is ``field:value`` with the
+operator after the colon — ``==`` for equality, ``^`` for a prefix, ``~`` for a regular
+expression, ``>=``, ``<=``, ``>`` and ``<`` for comparison — plus ``and``, ``or``, ``not`` and
+a leading ``-`` for negation; words without an operator are combined with ``and``, and quotes
+hold a value that contains spaces. Values are literal: there are no wildcards, and a prefix
+has its own operator. A bare word is a term and matches the title, every key and alias, the
+names, and the identifiers. Field names are case-insensitive, and aliases such as ``by``,
+``year`` and ``journal`` resolve before the value is built. A date compares by the
+granularity the value names: ``year:<=2020`` compares the year alone. ``collection`` is a
+field with ``in`` semantics, matching the named path and everything beneath it. A ``Query``
+can also be built without text — ``Query.term(...)``, ``Query.field(...)`` and
+``Query.collection(...)`` take the parts directly, and ``&``, ``|`` and ``~`` combine them —
+which is how a program names a collection without quoting it. An empty query matches every
+record. A structurally broken query raises ``QuerySyntaxError``; text that merely looks like a
+field — ``Nature: a review``, ``10.1234/x`` — stays text.
+
+**Fields a query may name.** Every CSL field in a record is addressable and compares as text
+unless the register says otherwise: ``title``, ``container-title``, ``publisher``,
+``publisher-place``, ``abstract``, ``note``, ``URL``, ``DOI``, ``ISBN``, ``ISSN``, ``arXiv``
+and ``edition`` are text; ``author``, ``editor``, ``translator``, ``container-author`` and
+``collection-editor`` are name lists; ``issued``, ``accessed`` and ``event-date`` are dates;
+``volume``, ``issue`` and ``number-of-pages`` are numbers; ``page`` stays text. The model's own
+fields are addressable too: ``key`` (the citation key and every alias), ``collection``,
+``type`` and ``attachment``, which matches any attachment's file name or stored path.
+``by``, ``year`` and ``journal`` are aliases for ``author``, ``issued`` and
+``container-title``.
+
+**Ranking.** Results come back most specific first: an exact hit on a key, an alias, a DOI or
+an ISBN before everything else, then title before names before other fields, then equality
+before prefix before containment, and the citation key breaks a tie. The order is fixed and
+visible; there is no score to explain.
+
+**Search execution.** The core evaluates the query over the stored records. An index, where
+the environment provides one, only narrows the candidates and never decides; a term it cannot
+answer is compared over the same stored text. Both paths return the same references in the
+same order.
 
 **Type mapping.** BibTeX types map to CSL types through a table; unknown types fall back to
 ``article`` and produce a warning in the import report, not an abort.
@@ -317,6 +359,11 @@ domain.
 **Prior art.** The prototype’s nine steps are the behavioural cases of the first test
 generation; they cover the happy path, duplicate, conflict, collision, rename, layout change
 and data loss. There is no prior art in the repo — this is the first test suite.
+
+**Two property tests.** The round trip of a query — parse, print, parse again — and the
+parity of the two searchers: the same query over the same library must yield the same
+references in the same order. Both are generated rather than written out, because their
+subject is every query, not the ones we thought of.
 
 What plugins solve
 ------------------

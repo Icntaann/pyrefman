@@ -609,9 +609,11 @@ class ReferenceManager:
         Returns
         -------
         ImportReport
-            ``added``, ``merged``, ``skipped``, ``duplicates`` and ``warnings``. A file that
-            is empty under a contested suffix appears in ``skipped`` with the reason in
-            ``warnings``; no importer is called for it.
+            ``added``, ``merged``, ``skipped`` and ``warnings``. A file that is empty under
+            a contested suffix appears in ``skipped`` with the reason in ``warnings``; no
+            importer is called for it. A warning about one entry is prefixed with the key
+            the entry was accepted under and is indexed in ``record_warnings`` under that
+            key.
         """
         return self._importing.import_from(path, fmt=fmt, enrich=enrich)
 
@@ -641,11 +643,13 @@ class ReferenceManager:
         Returns
         -------
         ImportReport
-            ``added``, ``merged``, ``files`` and ``warnings``. What a Source could not
-            read is named in ``warnings``; ``skipped`` stays empty, because it counts a
-            file that carried nothing and a Source reads no file. A second run of the
-            same Source adds nothing: identity and title decide, and the records it
-            recognises are counted in ``merged``.
+            ``added``, ``merged``, ``files``, ``file_records``, ``warnings`` and
+            ``record_warnings``. What a Source could not read is named in ``warnings``;
+            ``skipped`` stays empty, because it counts a file that carried nothing and a
+            Source reads no file. A warning the Source reported about one record follows
+            the key that record was accepted under and is indexed in ``record_warnings``
+            under that key. A second run of the same Source adds nothing: identity and
+            title decide, and the records it recognises are counted in ``merged``.
 
         Raises
         ------

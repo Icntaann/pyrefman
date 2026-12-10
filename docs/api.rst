@@ -102,7 +102,10 @@ Reports
 What every call returns instead of raising: the shape of an import, a merge, a reconcile, a
 conformance check, an organize run. An import from a Source counts the File records it
 created apart from the items it imported: ``added`` holds every record created, and
-``file_records`` names the stand-alone attachments and notes among them.
+``file_records`` names the stand-alone attachments and notes among them. A warning about
+one record follows the citation key the record was accepted under, and ``record_warnings``
+indexes those lines by that key so a caller can answer for a single record without reading
+the whole list; the flat ``warnings`` stays complete and ordered.
 
 .. autosummary::
    :toctree: generated
@@ -110,6 +113,7 @@ created apart from the items it imported: ``added`` holds every record created, 
 
    pyrefman.core.importing.ImportReport
    pyrefman.core.importing.ImportedEntry
+   pyrefman.core.importing.SourceReading
    pyrefman.core.importing.SourceRecord
    pyrefman.core.importing.SourceFile
    pyrefman.core.merge.MergeReport

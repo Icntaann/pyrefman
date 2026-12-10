@@ -20,7 +20,7 @@ from pyrefman.plugins import default_registry
 
 def records_by_title(data_directory: Path):
     """The records a read made, keyed by title."""
-    records, _ = ZoteroSource(data_directory).read()
+    records = ZoteroSource(data_directory).read().records
     return {record.fields["title"]: record for record in records}
 
 

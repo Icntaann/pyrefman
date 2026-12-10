@@ -48,7 +48,7 @@ def note_files(record) -> dict[str, bytes]:
 def test_a_note_with_two_paragraphs_becomes_a_markdown_file(tmp_path: Path) -> None:
     data_directory = support.build_note_data_directory(tmp_path / "data")
 
-    records, _ = ZoteroSource(data_directory).read()
+    records = ZoteroSource(data_directory).read().records
 
     record = record_titled(records, "On the Origin of Species")
     assert note_files(record)["AAAA1111-note.md"] == b"First line.\n\nSecond line."
@@ -58,7 +58,7 @@ def test_a_notes_emphasis_lists_and_link_keep_their_markdown_markup(tmp_path: Pa
     """Each shape Zotero writes converts to the Markdown a reader expects."""
     data_directory = support.build_note_data_directory(tmp_path / "data")
 
-    records, _ = ZoteroSource(data_directory).read()
+    records = ZoteroSource(data_directory).read().records
 
     files = note_files(record_titled(records, "On the Origin of Species"))
     assert files["AAAA1111-note-2.md"] == b"A *slanted* word and a **bold** one."
@@ -72,7 +72,7 @@ def test_a_notes_emphasis_lists_and_link_keep_their_markdown_markup(tmp_path: Pa
 def test_every_note_of_one_item_gets_its_own_numbered_file(tmp_path: Path) -> None:
     data_directory = support.build_note_data_directory(tmp_path / "data")
 
-    records, _ = ZoteroSource(data_directory).read()
+    records = ZoteroSource(data_directory).read().records
 
     names = list(note_files(record_titled(records, "On the Origin of Species")))
     assert names == [
@@ -92,10 +92,14 @@ def test_a_note_with_no_text_is_skipped_and_reported_not_written(tmp_path: Path)
 
     report = manager.import_source("zotero")
 
-    assert [line for line in report.warnings if "NOTE0007" in line] == [
-        "note NOTE0007: no text; skipped"
-    ]
     reference = reference_titled(manager, "On the Origin of Species")
+
+    assert [line for line in report.warnings if "NOTE0007" in line] == [
+        f"{reference.citation_key}: note NOTE0007: no text; skipped"
+    ]
+    assert report.record_warnings[reference.citation_key] == [
+        f"{reference.citation_key}: note NOTE0007: no text; skipped"
+    ]
     assert "AAAA1111-note-7.md" not in {
         Path(attachment.path).name for attachment in reference.attachments
     }
@@ -160,7 +164,8 @@ def test_a_trashed_note_is_not_written_and_not_reported(tmp_path: Path) -> None:
     data_directory = support.build_note_data_directory(tmp_path / "data")
     support.trash(data_directory, 50)
 
-    records, warnings = ZoteroSource(data_directory).read()
+    reading = ZoteroSource(data_directory).read()
+    records, warnings = reading.records, reading.warnings
 
     files = note_files(record_titled(records, "On the Origin of Species"))
     # A trashed note occupies no position, so the next note written is still the first.
@@ -169,7 +174,10 @@ def test_a_trashed_note_is_not_written_and_not_reported(tmp_path: Path) -> None:
     assert "AAAA1111-note-6.md" not in files
     # A trashed child is reported like any trashed item, and the note is not converted.
     assert "NOTE0001: in the trash; skipped" in warnings
-    assert warnings[0] == "note NOTE0007: no text; skipped"
+    record = record_titled(records, "On the Origin of Species")
+    assert record.warnings == ("note NOTE0007: no text; skipped",), (
+        "a note's own line travels on its record, not on the reading"
+    )
 
 
 def test_an_empty_note_consumes_no_number(tmp_path: Path) -> None:
@@ -183,13 +191,16 @@ def test_an_empty_note_consumes_no_number(tmp_path: Path) -> None:
         note='<div class="zotero-note znv1"></div>',
     )
 
-    records, warnings = ZoteroSource(data_directory).read()
+    records = ZoteroSource(data_directory).read().records
 
     files = note_files(record_titled(records, "On the Origin of Species"))
     assert files["AAAA1111-note.md"] == b"First line.\n\nSecond line."
     assert files["AAAA1111-note-2.md"] == b"A *slanted* word and a **bold** one."
     assert "AAAA1111-note-7.md" not in files
-    assert "note NOTE0000: no text; skipped" in warnings
+    assert (
+        "note NOTE0000: no text; skipped"
+        in record_titled(records, "On the Origin of Species").warnings
+    )
 
 
 def test_the_converter_is_a_declared_dependency_under_a_compatible_licence() -> None:

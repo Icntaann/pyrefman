@@ -68,7 +68,10 @@ in the data directory and then its parent, the legacy layout where the database 
 profile's `zotero/` folder.
 
 A report names every item it left behind, with a closing count: `3 items skipped: 1 in the
-trash, 1 under an item in the trash, 1 without a title`.
+trash, 1 under an item in the trash, 1 without a title`. A line about one record — an
+attachment whose file is gone, a note with no text — carries the citation key the record was
+accepted under and is also in `report.record_warnings` under that key, so a caller can show
+what a single record lost without reading the whole list.
 
 - **Which items.** An ordinary item becomes a record carrying its CSL item type and its
 title. A note or attachment that hangs on no item becomes a File record of its own — a
