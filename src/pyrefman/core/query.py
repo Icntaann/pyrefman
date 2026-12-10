@@ -310,7 +310,7 @@ class Query:
         -------
         Query
             The canonical conjunction: nested conjunctions flattened, a repeated child kept
-            once, and a single child standing for itself.
+            once, children in their canonical order, and a single child standing for itself.
 
         Raises
         ------
@@ -508,9 +508,9 @@ class Field(Query):
 def _canonical_children(kind: type[And | Or], children: Iterable[Query]) -> list[Query]:
     """Reduce the children of one connective to their canonical order.
 
-    Nested connectives of the same kind are flattened and a child that appears twice is
-    kept once, so that one set of combined queries has one value however its children were
-    written.
+    Nested connectives of the same kind are flattened, a child that appears twice is kept
+    once, and the children are sorted by their printed form, so that one set of combined
+    queries has one value however its children were written: ``a and b`` is ``b and a``.
 
     Parameters
     ----------
@@ -523,7 +523,7 @@ def _canonical_children(kind: type[And | Or], children: Iterable[Query]) -> list
     Returns
     -------
     list of Query
-        The distinct children, in the order they were given.
+        The distinct children, in their canonical order.
     """
     flattened: list[Query] = []
     for child in children:
@@ -532,7 +532,7 @@ def _canonical_children(kind: type[And | Or], children: Iterable[Query]) -> list
     for child in flattened:
         if child not in unique:
             unique.append(child)
-    return unique
+    return sorted(unique, key=str)
 
 
 def _refuse_everything(children: Iterable[Query], message: str) -> None:
@@ -632,8 +632,8 @@ class And(Query):
     ----------
     children : tuple of Query
         The queries that all have to hold, never fewer than two and never the same value
-        twice. A nested :class:`And` is flattened, so one set of conjoined queries has one
-        value however it was built.
+        twice. A nested :class:`And` is flattened and the children are ordered by their
+        printed form, so one set of conjoined queries has one value however it was built.
     """
 
     children: tuple[Query, ...]
@@ -694,8 +694,8 @@ class Or(Query):
     ----------
     children : tuple of Query
         The queries of which at least one has to hold, never fewer than two and never the
-        same value twice. A nested :class:`Or` is flattened, as a conjunction's children
-        are.
+        same value twice. A nested :class:`Or` is flattened and the children are ordered by
+        their printed form, as a conjunction's are.
     """
 
     children: tuple[Query, ...]

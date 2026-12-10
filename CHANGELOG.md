@@ -43,10 +43,11 @@ separately, so one entry per package.
   same `Not`, and `~` is the complement a program applies. `Or` and `Not` are the two new
   nodes and join `And` as exported values; `&`, `|` and `~` build every one of them without
   text, and each combinator leaves the node canonical — a nested conjunction or disjunction
-  is flattened, a child that appears twice is kept once, a connective left with one child
-  stands for that child, and two negations cancel. A conjunction, a disjunction or a
-  negation that would swallow the query matching everything is refused rather than kept as
-  a value that means nothing.
+  is flattened, a child that appears twice is kept once, the children are ordered by their
+  printed form so `a and b` is `b and a`, a connective left with one child stands for that
+  child, and two negations cancel. A conjunction, a disjunction or a negation that would
+  swallow the query matching everything is refused rather than kept as a value that means
+  nothing.
 - `pyrefman.core.query` holds the one fold, and `FOLD_VERSION` names the rule. It drops
   case, accents and typographic variants but keeps the script, so `か` and `が` stay apart
   (ADR-0021). `search_text` builds the folded text a record contributes, `matches` and

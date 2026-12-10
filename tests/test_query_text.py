@@ -172,18 +172,18 @@ def test_an_operator_a_field_does_not_admit_is_a_syntax_error() -> None:
         ("author:^smi", "author:^smi"),
         ('"climate change"', '"climate change"'),
         ("(title:smith)", "title:smith"),
-        ("smith jane", "smith jane"),
-        ("smith and jane", "smith jane"),
-        ("(smith jane)", "smith jane"),
+        ("smith jane", "jane smith"),
+        ("smith and jane", "jane smith"),
+        ("(smith jane)", "jane smith"),
         ("nature:", "nature:"),
-        ("smith or jane", "smith or jane"),
-        ("(smith jane) or brown", "(smith jane) or brown"),
+        ("smith or jane", "jane or smith"),
+        ("(smith jane) or brown", "brown or (jane smith)"),
         ("not author:smith", "not author:smith"),
         ("-author:smith", "not author:smith"),
-        ("not (smith or jane)", "not (smith or jane)"),
+        ("not (smith or jane)", "not (jane or smith)"),
         ("not a not b", "not a not b"),
         ("not not smith", "smith"),
-        ("smith not jane", "smith not jane"),
+        ("smith not jane", "not jane smith"),
     ],
 )
 def test_the_canonical_text_is_what_the_parser_reads_back(text: str, canonical: str) -> None:
@@ -191,6 +191,17 @@ def test_the_canonical_text_is_what_the_parser_reads_back(text: str, canonical: 
 
     assert str(query) == canonical
     assert parse(canonical) == query
+
+
+def test_the_children_of_a_connective_sit_in_their_canonical_order() -> None:
+    smith, jane = Query.term("smith"), Query.term("jane")
+
+    assert smith & jane == jane & smith
+    assert smith | jane == jane | smith
+    assert parse("smith jane") == parse("jane smith")
+    assert parse("smith or jane") == parse("jane or smith")
+    assert str(smith & jane) == "jane smith"
+    assert str(smith | jane) == "jane or smith"
 
 
 def test_a_generated_value_that_looks_like_a_field_is_written_quoted() -> None:
