@@ -8,9 +8,8 @@ separately, so one entry per package.
 **Added**
 
 - `find` takes a query value as well as text. `Query.term("muller")`, `Query.match_all()`
-  and `Query.from_text("…")` build the closed set of immutable nodes ADR-0019 describes, and
-  `&`-style combination arrives with the grammar slice; `MatchAll()` matches every record,
-  so `find("")` needs no special case and returns the library's own order. `Query`, `Term`
+  and `Query.from_text("…")` build the closed set of immutable nodes ADR-0019 describes;
+  `MatchAll()` matches every record, so `find("")` needs no special case. `Query`, `Term`
   and `MatchAll` are exported from the package.
 - A bare word is a `Term` and reaches every field the register names. `find("muller")` and
   `find("MÜLLER")` both find a record titled `Müller`; a name matches by family, given,
@@ -37,6 +36,17 @@ separately, so one entry per package.
   Text that cannot be a query — a quote or a parenthesis left open, `and` with a query on
   one side, `author:` with nothing after it, an operator a field does not admit — raises
   `QuerySyntaxError`, a `ValueError` that names the part that was wrong.
+- A query is an algebra. `or` disjoins and binds looser than `and`, `not` and a leading `-`
+  negate the primary they stand in front of, and parentheses group, so
+  `(author:smith or author:jones) and year:>=2010` means what its parentheses say. Negation
+  has exactly one spelling in the value: `not author:smith` and `-author:smith` build the
+  same `Not`, and `~` is the complement a program applies. `Or` and `Not` are the two new
+  nodes and join `And` as exported values; `&`, `|` and `~` build every one of them without
+  text, and each combinator leaves the node canonical — a nested conjunction or disjunction
+  is flattened, a child that appears twice is kept once, a connective left with one child
+  stands for that child, and two negations cancel. A conjunction, a disjunction or a
+  negation that would swallow the query matching everything is refused rather than kept as
+  a value that means nothing.
 - `pyrefman.core.query` holds the one fold, and `FOLD_VERSION` names the rule. It drops
   case, accents and typographic variants but keeps the script, so `か` and `が` stay apart
   (ADR-0021). `search_text` builds the folded text a record contributes, `matches` and

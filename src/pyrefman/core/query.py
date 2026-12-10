@@ -195,15 +195,17 @@ def _printed_value(operator: str, value: str) -> str:
 class Query:
     """A question about which references match.
 
-    The set of nodes is closed: a query that matches everything, a bare term, a field query
-    and a conjunction of queries, with the two other connectives still to come
+    The set of nodes is closed: a query that matches everything, a bare term, a field query,
+    and the three ways to combine them — :class:`And`, :class:`Or` and :class:`Not`
     (ADR-0019). Every node is immutable and hashable, so a query can be compared, reused
-    and printed back as text.
+    and printed back as text. ``&`` conjoins, ``|`` disjoins and ``~`` negates, and each
+    one canonicalises the node it builds.
 
     Notes
     -----
     Build one through :meth:`term`, :meth:`field`, :meth:`match_all` or :meth:`from_text`;
-    the text form is the serialisation of the value, not the value itself.
+    the text form is the serialisation of the value, not the value itself. Negation has one
+    spelling in the value: ``not term`` and ``-term`` build the same :class:`Not`.
     """
 
     @classmethod
@@ -295,6 +297,62 @@ class Query:
             If the text does not form a query.
         """
         return parse(text)
+
+    def __and__(self, other: object) -> Query:
+        """Conjoin this query with another.
+
+        Parameters
+        ----------
+        other : object
+            The query to conjoin.
+
+        Returns
+        -------
+        Query
+            The canonical conjunction: nested conjunctions flattened, a repeated child kept
+            once, and a single child standing for itself.
+
+        Raises
+        ------
+        TypeError
+            If ``other`` is not a query.
+        """
+        if not isinstance(other, Query):
+            raise TypeError(f"a query conjoins another query, not {type(other).__name__}")
+        return _conjunction((self, other))
+
+    def __or__(self, other: object) -> Query:
+        """Disjoin this query with another.
+
+        Parameters
+        ----------
+        other : object
+            The query to disjoin.
+
+        Returns
+        -------
+        Query
+            The canonical disjunction, built the way :meth:`__and__` builds a conjunction.
+
+        Raises
+        ------
+        TypeError
+            If ``other`` is not a query.
+        """
+        if not isinstance(other, Query):
+            raise TypeError(f"a query disjoins another query, not {type(other).__name__}")
+        return _disjunction((self, other))
+
+    def __invert__(self) -> Query:
+        """Negate this query.
+
+        Returns
+        -------
+        Query
+            The :class:`Not` of this query, or this query itself when it is already
+            negated, because two negations cancel.
+        """
+        return _negation(self)
 
 
 @dataclass(frozen=True)
@@ -447,40 +505,152 @@ class Field(Query):
         return f"{self.name}:{self.operator}{_printed_value(self.operator, self.value)}"
 
 
+def _canonical_children(kind: type[And | Or], children: Iterable[Query]) -> list[Query]:
+    """Reduce the children of one connective to their canonical order.
+
+    Nested connectives of the same kind are flattened and a child that appears twice is
+    kept once, so that one set of combined queries has one value however its children were
+    written.
+
+    Parameters
+    ----------
+    kind : type
+        :class:`And` or :class:`Or`; the children of that type are flattened into this
+        connective.
+    children : iterable of Query
+        The queries written inside this connective, in the order they were given.
+
+    Returns
+    -------
+    list of Query
+        The distinct children, in the order they were given.
+    """
+    flattened: list[Query] = []
+    for child in children:
+        flattened.extend(child.children if isinstance(child, kind) else (child,))
+    unique: list[Query] = []
+    for child in flattened:
+        if child not in unique:
+            unique.append(child)
+    return unique
+
+
+def _refuse_everything(children: Iterable[Query], message: str) -> None:
+    """Refuse a connective that would swallow the query matching everything.
+
+    Parameters
+    ----------
+    children : iterable of Query
+        The children the connective would hold.
+    message : str
+        What to say, naming this connective.
+
+    Raises
+    ------
+    ValueError
+        If one of the children is :class:`MatchAll`.
+    """
+    if any(isinstance(child, MatchAll) for child in children):
+        raise ValueError(message)
+
+
+def _conjunction(children: Iterable[Query]) -> Query:
+    """Build the canonical conjunction of some queries.
+
+    Parameters
+    ----------
+    children : iterable of Query
+        The queries to conjoin.
+
+    Returns
+    -------
+    Query
+        The one :class:`And` of the children, or the child itself when only one is left.
+
+    Raises
+    ------
+    ValueError
+        If nothing is left to conjoin.
+    """
+    parts = _canonical_children(And, children)
+    if not parts:
+        raise ValueError("a conjunction needs at least two queries")
+    return parts[0] if len(parts) == 1 else And(tuple(parts))
+
+
+def _disjunction(children: Iterable[Query]) -> Query:
+    """Build the canonical disjunction of some queries.
+
+    Parameters
+    ----------
+    children : iterable of Query
+        The queries to disjoin.
+
+    Returns
+    -------
+    Query
+        The one :class:`Or` of the children, or the child itself when only one is left.
+
+    Raises
+    ------
+    ValueError
+        If nothing is left to disjoin.
+    """
+    parts = _canonical_children(Or, children)
+    if not parts:
+        raise ValueError("a disjunction needs at least two queries")
+    return parts[0] if len(parts) == 1 else Or(tuple(parts))
+
+
+def _negation(query: Query) -> Query:
+    """Build the canonical negation of a query.
+
+    Parameters
+    ----------
+    query : Query
+        The query to negate.
+
+    Returns
+    -------
+    Query
+        The :class:`Not` of the query, or the query itself when it was already negated,
+        because two negations cancel.
+    """
+    return query.child if isinstance(query, Not) else Not(query)
+
+
 @dataclass(frozen=True)
 class And(Query):
     """Queries that all have to match.
 
     Adjacent words in the text form are conjoined, so ``smith jane`` and ``smith and jane``
-    build the same value. A reference matches when every child does; its rank is the closest
-    of the children's ranks, because one exact hit among them is what the record is found
-    by.
+    build the same value, and that value is also ``jane smith``. A reference matches when
+    every child does; its rank is the closest of the children's ranks, because one exact
+    hit among them is what the record is found by.
 
     Attributes
     ----------
     children : tuple of Query
-        The queries that all have to hold, never fewer than two. A nested :class:`And` is
-        flattened, so one set of conjoined queries has one value however it was built.
+        The queries that all have to hold, never fewer than two and never the same value
+        twice. A nested :class:`And` is flattened, so one set of conjoined queries has one
+        value however it was built.
     """
 
     children: tuple[Query, ...]
 
     def __post_init__(self) -> None:
-        """Flatten nested conjunctions and refuse one that conjoins too little.
+        """Flatten, order and deduplicate the children, and refuse too few of them.
 
         Raises
         ------
         ValueError
             If fewer than two queries remain, or a child matches everything.
         """
-        flattened: list[Query] = []
-        for child in self.children:
-            flattened.extend(child.children if isinstance(child, And) else (child,))
-        if len(flattened) < 2:
+        parts = _canonical_children(And, self.children)
+        if len(parts) < 2:
             raise ValueError("a conjunction needs at least two queries")
-        if any(isinstance(child, MatchAll) for child in flattened):
-            raise ValueError("a conjunction cannot include the query that matches everything")
-        object.__setattr__(self, "children", tuple(flattened))
+        _refuse_everything(parts, "a conjunction cannot include the query that matches everything")
+        object.__setattr__(self, "children", tuple(parts))
 
     def __str__(self) -> str:
         """The canonical text of this conjunction.
@@ -488,9 +658,121 @@ class And(Query):
         Returns
         -------
         str
-            The children's text, one space apart, which reads back as the same conjunction.
+            The children's text, one space apart. A disjunction among the children is
+            parenthesised, because ``or`` binds looser than the conjunction.
         """
-        return " ".join(str(child) for child in self.children)
+        return " ".join(_written(child) for child in self.children)
+
+
+def _written(child: Query) -> str:
+    """Write one child of a connective so that it reads back inside that connective.
+
+    Parameters
+    ----------
+    child : Query
+        A child of an :class:`And` or an :class:`Or`.
+
+    Returns
+    -------
+    str
+        The child's text, parenthesised when it is a disjunction and so would otherwise
+        reach beyond the conjunction it sits in.
+    """
+    text = str(child)
+    return f"({text})" if isinstance(child, Or) else text
+
+
+@dataclass(frozen=True)
+class Or(Query):
+    """Queries of which at least one has to match.
+
+    ``or`` joins the text form, so ``smith or jones`` builds one :class:`Or` of two terms.
+    A reference matches when any child does, and its rank is the closest of the children
+    that matched: a record is placed by one exact hit whatever else it also satisfies.
+
+    Attributes
+    ----------
+    children : tuple of Query
+        The queries of which at least one has to hold, never fewer than two and never the
+        same value twice. A nested :class:`Or` is flattened, as a conjunction's children
+        are.
+    """
+
+    children: tuple[Query, ...]
+
+    def __post_init__(self) -> None:
+        """Flatten, order and deduplicate the children, and refuse too few of them.
+
+        Raises
+        ------
+        ValueError
+            If fewer than two queries remain, or a child matches everything.
+        """
+        parts = _canonical_children(Or, self.children)
+        if len(parts) < 2:
+            raise ValueError("a disjunction needs at least two queries")
+        _refuse_everything(parts, "a disjunction cannot include the query that matches everything")
+        object.__setattr__(self, "children", tuple(parts))
+
+    def __str__(self) -> str:
+        """The canonical text of this disjunction.
+
+        Returns
+        -------
+        str
+            The children's text, `` or `` between them. A conjunction among the children
+            is parenthesised for the reader's sake, though it would read back unchanged.
+        """
+        parts: list[str] = []
+        for child in self.children:
+            text = str(child)
+            parts.append(f"({text})" if isinstance(child, (And, Or)) else text)
+        return " or ".join(parts)
+
+
+@dataclass(frozen=True)
+class Not(Query):
+    """A query that has to fail.
+
+    There is one way to say no: ``not term`` and ``-term`` build this node, and the value
+    holds no negative operator of its own. A reference matches when its child does not, and
+    the negation itself contributes nothing to the rank — a record is placed by what it was
+    found by, never by what it was not found by.
+
+    Attributes
+    ----------
+    child : Query
+        The query that has to fail. A negated negation never exists: it collapses to the
+        query inside it.
+    """
+
+    child: Query
+
+    def __post_init__(self) -> None:
+        """Refuse a negation that would match nothing at all.
+
+        Raises
+        ------
+        ValueError
+            If the child matches every record, because the closed set has no node for
+            "nothing" and a negation of everything would silently stand for one.
+        """
+        _refuse_everything(
+            (self.child,), "a negation cannot take the query that matches everything"
+        )
+
+    def __str__(self) -> str:
+        """The canonical text of this negation.
+
+        Returns
+        -------
+        str
+            ``not`` and the child's text, parenthesised where the child is a conjunction or
+            a disjunction.
+        """
+        text = str(self.child)
+        written = f"({text})" if isinstance(self.child, (And, Or)) else text
+        return f"not {written}"
 
 
 def _text_rows(*names: str) -> tuple[FieldSpec, ...]:
@@ -717,10 +999,13 @@ def field_spec(name: str) -> FieldSpec | None:
     return _FIELD_NAMES.get(name.strip().casefold())
 
 
-# The kinds of token the text form splits into.
+# The kinds of token the text form splits into. A connective is its own kind and is
+# spelled the way it is written, so one name serves both.
 _OPEN = "("
 _CLOSE = ")"
 _AND = "and"
+_OR = "or"
+_NOT = "not"
 _WORD = "word"
 
 
@@ -747,7 +1032,7 @@ class _Token:
     Attributes
     ----------
     kind : str
-        ``(``, ``)``, ``and`` or ``word``.
+        ``(``, ``)``, ``and``, ``or``, ``not`` or ``word``.
     parts : tuple of _Chunk
         A word's runs in the order written; empty for the other kinds.
     """
@@ -851,7 +1136,8 @@ def _tokenize(text: str) -> list[_Token]:
             parts.append(_Chunk(text[start:position], False))
         word = _Token(_WORD, tuple(parts))
         bare = len(parts) == 1 and not parts[0].quoted
-        tokens.append(_Token(_AND) if bare and word.text.casefold() == _AND else word)
+        reserved = word.text.casefold() if bare else ""
+        tokens.append(_Token(reserved) if reserved in (_AND, _OR, _NOT) else word)
     return tokens
 
 
@@ -962,6 +1248,31 @@ def _term(text: str) -> Query:
     return Term(text)
 
 
+def _without_leading_minus(token: _Token) -> _Token | None:
+    """Drop the ``-`` a word is negated with.
+
+    A minus that is written bare in front of a word is negation; one inside quotes is the
+    character itself, so ``\"-smith\"`` stays a term that holds a hyphen.
+
+    Parameters
+    ----------
+    token : _Token
+        The word the parser read.
+
+    Returns
+    -------
+    _Token or None
+        The word that is left once one leading minus is gone, empty when the word was the
+        minus alone, or ``None`` when the word does not start with a bare minus.
+    """
+    parts = token.parts
+    if not parts or parts[0].quoted or not parts[0].text.startswith("-"):
+        return None
+    rest = parts[0].text[1:]
+    head: tuple[_Chunk, ...] = (_Chunk(rest, False),) if rest else ()
+    return _Token(_WORD, head + parts[1:])
+
+
 class _Parser:
     """Reads the text form, one word, group and connective at a time.
 
@@ -995,7 +1306,7 @@ class _Parser:
         return self._sequence(in_group=False)
 
     def _sequence(self, *, in_group: bool) -> Query:
-        """Read words and groups up to the end or a group's closing parenthesis.
+        """Read a disjunction: conjunctions with ``or`` between them.
 
         Parameters
         ----------
@@ -1005,12 +1316,43 @@ class _Parser:
         Returns
         -------
         Query
+            The one query the sequence names, or the disjunction of them.
+
+        Raises
+        ------
+        QuerySyntaxError
+            If a connective has nothing to join.
+        """
+        items = [self._conjunction(in_group=in_group)]
+        while True:
+            token = self._peek()
+            if token is None or token.kind != _OR:
+                break
+            self._take()
+            following = self._peek()
+            if following is None or following.kind in (_CLOSE, _OR):
+                raise QuerySyntaxError("'or' needs a query after it")
+            items.append(self._conjunction(in_group=in_group))
+        return _disjunction(items)
+
+    def _conjunction(self, *, in_group: bool) -> Query:
+        """Read a conjunction: words and groups that all have to match.
+
+        Parameters
+        ----------
+        in_group : bool
+            Whether a closing parenthesis ends the conjunction instead of being an error.
+
+        Returns
+        -------
+        Query
             The one query the words name, or the conjunction of them.
 
         Raises
         ------
         QuerySyntaxError
-            If a group holds no query, or the connective has nothing to join.
+            If a group holds no query, a parenthesis closes nothing, or ``and`` has nothing
+            to join.
         """
         items: list[Query] = []
         while True:
@@ -1021,21 +1363,85 @@ class _Parser:
                 if in_group:
                     break
                 raise QuerySyntaxError("a closing parenthesis has no opening parenthesis")
+            if token.kind == _OR:
+                if items:
+                    break
+                raise QuerySyntaxError("'or' needs a query on both sides")
             if token.kind == _AND:
                 raise QuerySyntaxError("'and' needs a query on both sides")
-            items.append(self._primary())
+            items.append(self._unary())
             token = self._peek()
             if token is not None and token.kind == _AND:
                 self._take()
                 following = self._peek()
-                if following is None or following.kind in (_CLOSE, _AND):
+                if following is None or following.kind in (_CLOSE, _AND, _OR):
                     raise QuerySyntaxError("'and' needs a query after it")
-        if in_group and not items:
+        if not items:
             raise QuerySyntaxError("a parenthesis pair holds no query")
-        return items[0] if len(items) == 1 else And(tuple(items))
+        return _conjunction(items)
 
-    def _primary(self) -> Query:
+    def _unary(self) -> Query:
+        """Read one primary, with every ``not`` and leading ``-`` in front of it.
+
+        Returns
+        -------
+        Query
+            The primary, negated once for each ``not`` and each leading ``-`` written
+            before it. Two negations cancel before the value is built.
+
+        Raises
+        ------
+        QuerySyntaxError
+            If a negation or a minus sign has nothing to negate.
+        """
+        negations = 0
+        token = self._take()
+        while True:
+            if token.kind == _NOT:
+                self._needs_a_query_after("not")
+                negations += 1
+                token = self._take()
+                continue
+            if token.kind == _WORD:
+                stripped = _without_leading_minus(token)
+                if stripped is not None:
+                    negations += 1
+                    if stripped.parts:
+                        token = stripped
+                        continue
+                    self._needs_a_query_after("-")
+                    token = self._take()
+                    continue
+            break
+        query = self._primary(token)
+        for _ in range(negations):
+            query = _negation(query)
+        return query
+
+    def _needs_a_query_after(self, connective: str) -> None:
+        """Refuse a connective that has nothing to reach.
+
+        Parameters
+        ----------
+        connective : str
+            ``not`` or ``-``, the operator whose right side is being read.
+
+        Raises
+        ------
+        QuerySyntaxError
+            If the next token is the end, a closing parenthesis or another connective.
+        """
+        following = self._peek()
+        if following is None or following.kind in (_CLOSE, _AND, _OR):
+            raise QuerySyntaxError(f"'{connective}' needs a query after it")
+
+    def _primary(self, token: _Token) -> Query:
         """Read one word or one parenthesised group.
+
+        Parameters
+        ----------
+        token : _Token
+            The token that opens the primary, already taken from the text.
 
         Returns
         -------
@@ -1045,9 +1451,9 @@ class _Parser:
         Raises
         ------
         QuerySyntaxError
-            If a parenthesis is never closed.
+            If a parenthesis is never closed, or a connective stands where a query
+            belongs.
         """
-        token = self._take()
         if token.kind == _OPEN:
             inner = self._sequence(in_group=True)
             closing = self._peek()
@@ -1055,6 +1461,10 @@ class _Parser:
                 raise QuerySyntaxError("a parenthesis is never closed")
             self._take()
             return inner
+        if token.kind == _CLOSE:
+            raise QuerySyntaxError("a closing parenthesis has no opening parenthesis")
+        if token.kind in (_AND, _OR):
+            raise QuerySyntaxError(f"'{token.kind}' needs a query on both sides")
         return _word_query(token)
 
     def _peek(self) -> _Token | None:
@@ -1070,10 +1480,12 @@ def parse(text: str) -> Query:
     """Read the text form of a query.
 
     Words are conjoined, whether they sit next to each other or an explicit ``and`` joins
-    them; parentheses group, and a group is that same conjunction. A word is a field query
-    when the name before its colon is in the register, so ``Nature: a review`` stays text
-    and only ``author:smith`` names a field. A quoted run holds spaces and turns ``\\"`` and
-    ``\\\\`` into the characters they escape.
+    them; ``or`` disjoins and binds looser than the conjunction it joins, so ``a b or c`` is
+    ``(a and b) or c``; ``not`` and a leading ``-`` negate the primary they stand in front
+    of; and parentheses group whatever they hold. A word is a field query when the name
+    before its colon is in the register, so ``Nature: a review`` stays text and only
+    ``author:smith`` names a field. A quoted run holds spaces and turns ``\\"`` and ``\\\\``
+    into the characters they escape.
 
     Parameters
     ----------
@@ -1089,8 +1501,9 @@ def parse(text: str) -> Query:
     Raises
     ------
     QuerySyntaxError
-        If the text does not form a query: a quote or a parenthesis is left open, ``and``
-        has a query on one side only, or a field name or operator is followed by nothing.
+        If the text does not form a query: a quote or a parenthesis is left open, a
+        connective or a negation has a query on one side only, a parenthesis pair holds
+        nothing, or a field name or operator is followed by nothing.
     """
     return _Parser(text).parse()
 
@@ -1151,19 +1564,56 @@ def rank(reference: Reference, query: Query) -> tuple[int, int, int] | None:
         The rank, or ``None`` when the reference does not match. Every reference matches
         :class:`MatchAll` with the same rank.
     """
+    matched, best = _contribution(reference, query)
+    if not matched:
+        return None
+    return _EVERYTHING if best is None else best
+
+
+def _contribution(reference: Reference, query: Query) -> tuple[bool, tuple[int, int, int] | None]:
+    """Whether a reference answers a query, and the closest positive hit on it.
+
+    A negation and :class:`MatchAll` decide whether a record matches without saying
+    anything about how well it was found, so they contribute no rank of their own. A
+    conjunction is as close as its closest child, and a disjunction as close as its
+    closest child *that matched*.
+
+    Parameters
+    ----------
+    reference : Reference
+        The record to place.
+    query : Query
+        The question.
+
+    Returns
+    -------
+    tuple of (bool, tuple of (int, int, int) or None)
+        Whether the reference matches, and the closest rank a positive leaf contributed, or
+        ``None`` when no positive leaf did.
+    """
     if isinstance(query, MatchAll):
-        return _EVERYTHING
-    if isinstance(query, And):
+        return True, None
+    if isinstance(query, Not):
+        matched, _ = _contribution(reference, query.child)
+        return not matched, None
+    if isinstance(query, (And, Or)):
         closest: tuple[int, int, int] | None = None
+        matched_any = False
         for child in query.children:
-            placement = rank(reference, child)
-            if placement is None:
-                return None
-            if closest is None or placement < closest:
+            matched, placement = _contribution(reference, child)
+            if not matched:
+                if isinstance(query, And):
+                    return False, None
+                continue
+            matched_any = True
+            if placement is not None and (closest is None or placement < closest):
                 closest = placement
-        return closest
+        if not matched_any:
+            return False, None
+        return True, closest
     if isinstance(query, Field):
-        return _field_rank(reference, query)
+        placement = _field_rank(reference, query)
+        return placement is not None, placement
     needle = _term_text(query)
     best: tuple[int, int, int] | None = None
     for group, text in _parts(reference):
@@ -1177,7 +1627,7 @@ def rank(reference: Reference, query: Query) -> tuple[int, int, int] | None:
     if best is None and needle in search_text(reference):
         # A term can span two parts that the joined text puts together.
         best = (1, _OTHER, _CONTAINMENT)
-    return best
+    return best is not None, best
 
 
 def matching(references: Iterable[Reference], query: Query) -> list[Reference]:
