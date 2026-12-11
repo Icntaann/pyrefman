@@ -15,10 +15,11 @@ from .core.merge import MergeReport
 from .core.model import Attachment, Reference
 from .core.organize import OrganizeReport
 from .core.patterns import render
+from .core.query import MATCH_ALL, Query
 from .core.reconcile import ReconcileReport
 from .core.resolution import ResolutionReport
 from .plugins import Registry, default_registry
-from .ports import Importer, Layout, Repository
+from .ports import Importer, Layout, Repository, Searcher
 from .use_cases.attachments import Attachments
 from .use_cases.citing import Citing
 from .use_cases.context import LibraryContext
@@ -80,6 +81,10 @@ class ReferenceManager:
         installed entry points.
     repository : Repository, optional
         Where records live. Defaults to a directory store on ``layout``.
+    searcher : Searcher, optional
+        Narrows the candidates ``find()`` evaluates before the core decides. Defaults to
+        ``None``, which scans every stored record. The scan and a searcher return the
+        same references in the same order.
 
     Attributes
     ----------
@@ -90,6 +95,8 @@ class ReferenceManager:
         The plugin registry this manager resolves and imports through.
     repository : Repository
         The store in use.
+    searcher : Searcher or None
+        Narrows the candidates ``find()`` evaluates, or ``None`` to scan every record.
     last_collision : tuple of (str, str) or None
         ``(requested, used)`` when the last ``add()`` had to change a key.
     last_merge : MergeReport or None
@@ -149,6 +156,7 @@ class ReferenceManager:
         importers: list[Importer] | None = None,
         registry: Registry | None = None,
         repository: Repository | None = None,
+        searcher: Searcher | None = None,
     ) -> None:
         chosen_layout = layout or DefaultLayout(root)
         self._context = LibraryContext(
@@ -161,6 +169,7 @@ class ReferenceManager:
             repository=(
                 repository if repository is not None else DirectoryRepository(chosen_layout)
             ),
+            searcher=searcher,
         )
         self._context.rebuild_lookups()
         # An installation that cannot work should say so when it is opened, not only to a
@@ -283,6 +292,28 @@ class ReferenceManager:
             The store to use from now on.
         """
         self._context.repository = value
+
+    @property
+    def searcher(self) -> Searcher | None:
+        """What narrows the candidates ``find()`` evaluates.
+
+        Returns
+        -------
+        Searcher or None
+            ``None`` when ``find()`` scans every stored record.
+        """
+        return self._context.searcher
+
+    @searcher.setter
+    def searcher(self, value: Searcher | None) -> None:
+        """Choose what narrows the candidates ``find()`` evaluates.
+
+        Parameters
+        ----------
+        value : Searcher or None
+            A searcher to narrow the candidates, or ``None`` to scan the store.
+        """
+        self._context.searcher = value
 
     @property
     def last_collision(self) -> tuple[str, str] | None:
@@ -426,26 +457,35 @@ class ReferenceManager:
             collections=collections,
         )
 
-    def find(self, query: str = "", *, collection: str | None = None) -> list[Reference]:
+    def find(self, query: str | Query = MATCH_ALL) -> list[Reference]:
         """
         Search the library.
 
         Parameters
         ----------
-        query : str, optional
-            Matched against keys, aliases, titles, authors, year and identifiers. The
-            empty default matches every record, so a collection search need name none.
-        collection : str, optional
-            A collection path. Only records filed in it or anywhere beneath it are
-            returned; ``Konferenzen`` finds ``Konferenzen/2024`` but not
-            ``Konferenzen2``. A record's own paths are never rewritten.
+        query : str or Query, optional
+            The question. Text is read as a query: a bare word is folded and looked for in
+            what the record carries, and ``field:value`` names one field and compares its
+            value, with an operator after the colon where it names one. Adjacent words are
+            conjoined, ``and``, ``or`` and ``not`` combine, ``or`` binds looser than the
+            conjunction, parentheses group, and ``"…"`` holds a value with spaces. A
+            :class:`Query <pyrefman.core.query.Query>` value is taken as it is. The empty
+            default matches every record, so a collection search names
+            ``collection:Konferenzen`` like any other field.
 
         Returns
         -------
         list of Reference
-            Every reference that matches, most specific match first.
+            Every reference that matches, most specific match first. The order is total and
+            depends on the records and the question alone, so two calls and a reload agree;
+            an empty query comes back in citation-key order.
+
+        Raises
+        ------
+        QuerySyntaxError
+            If the text does not form a query.
         """
-        return self._records.find(query, collection=collection)
+        return self._records.find(query)
 
     def rename(self, current_key: str, new_key: str) -> Reference:
         """
@@ -572,17 +612,20 @@ class ReferenceManager:
         return self._organizing.reconcile()
 
     def check(self) -> ConformanceReport:
-        """Report files that exist and are unchanged but do not follow the layout.
+        """Report the layout, and what answers queries.
 
         A layout named by identity cannot fail this check, which is why that is the default.
         Nothing is moved here: ``organize(dry_run=True)`` shows the plan, ``organize()``
-        carries it out.
+        carries it out. ``report.search`` says whether the store narrows from an index and
+        whether its text is current, when the repository can answer; ``total`` and
+        ``clean`` stay about layout findings only.
 
         Returns
         -------
         ConformanceReport
             ``misplaced`` for files at the wrong path or under the wrong name, ``unknown``
-            for files inside a record's directory that the library never wrote.
+            for files inside a record's directory that the library never wrote, and
+            ``search`` for what answers a query and whether it is current.
         """
         return self._organizing.check()
 

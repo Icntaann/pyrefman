@@ -5,8 +5,101 @@ separately, so one entry per package.
 
 ## pyrefman 0.1.0a11 — unreleased
 
+**Added**
+
+- `check()` learns what answers a query through a port of its own:
+  `SearchStatusProvider`, whose `search_status()` reports the mode, whether the text is
+  current and what is wrong when it is not. The directory store and the SQLite store
+  implement it; a store that keeps no derived text implements nothing and reports no
+  status, and the core asks with `isinstance` instead of guessing from an attribute.
+- `find` takes a query value as well as text. `Query.term("muller")`, `Query.match_all()`
+  and `Query.from_text("…")` build the closed set of immutable nodes ADR-0019 describes;
+  `MatchAll()` matches every record, so `find("")` needs no special case. `Query`, `Term`
+  and `MatchAll` are exported from the package.
+- A bare word is a `Term` and reaches every field the register names. `find("muller")` and
+  `find("MÜLLER")` both find a record titled `Müller`; a name matches by family, given,
+  literal and the joined form, and an identifier by scheme and value.
+- `find` reads `field:value`: the field name resolves case-insensitively through a register
+  that records what kind of value the field holds, which operators it admits and which
+  aliases name it. `Field`, `FieldSpec`, `FIELDS` and `field_spec` expose the node and the
+  table; `Query.field("author", "smith")` builds one without text, and
+  `Query.collection("Konferenzen")` names a collection path nobody has to quote. A date
+  compares at the granularity the value names, so `year:2020` matches `2020-03-04` and
+  `year:<=1999` includes `1999-12-31`; a number compares numerically before it falls back to
+  text; a name matches family, given, literal and the joined form; a page stays a whole
+  label; and a collection matches its tree and not a longer name.
+- The register holds CSL 1.0.2's whole variable set beside the model's `key`, `collection`,
+  `type` and `attachment`, with `by`, `year`, `journal` and `citation-key` as aliases. Its
+  rows and their kinds are a frozen contract, so a changed meaning fails a test.
+- A query has a text form that reads back to the value it stands for. `parse` (and
+  `Query.from_text`) read the seven operators after a field's colon, a `"…"` value that
+  holds spaces and keeps `\"` and `\\`, and a field name that resolves case-insensitively
+  through an alias, so `by:smith` prints as `author:smith`. Adjacent words are conjoined and
+  an explicit `and` says the same, so `Nature: a review` searches for its three words rather
+  than raising; `And` is the node that holds them, and `str` joins its children with one
+  space. `str(parse(text))` is the canonical text and `parse(str(query))` the value it came
+  from; a value is written bare where it reads back unchanged and quoted where it would not.
+  Text that cannot be a query — a quote or a parenthesis left open, `and` with a query on
+  one side, `author:` with nothing after it, an operator a field does not admit — raises
+  `QuerySyntaxError`, a `ValueError` that names the part that was wrong.
+- A query is an algebra. `or` disjoins and binds looser than `and`, `not` and a leading `-`
+  negate the primary they stand in front of, and parentheses group, so
+  `(author:smith or author:jones) and year:>=2010` means what its parentheses say. Negation
+  has exactly one spelling in the value: `not author:smith` and `-author:smith` build the
+  same `Not`, and `~` is the complement a program applies. `Or` and `Not` are the two new
+  nodes and join `And` as exported values; `&`, `|` and `~` build every one of them without
+  text, and each combinator leaves the node canonical — a nested conjunction or disjunction
+  is flattened, a child that appears twice is kept once, the children are ordered by their
+  printed form so `a and b` is `b and a`, a connective left with one child stands for that
+  child, and two negations cancel. A conjunction, a disjunction or a negation that would
+  swallow the query matching everything is refused rather than kept as a value that means
+  nothing.
+- `pyrefman.core.query` holds the one fold, and `FOLD_VERSION` names the rule. It drops
+  case, accents and typographic variants but keeps the script, so `か` and `が` stay apart
+  (ADR-0021). `search_text` builds the folded text a record contributes, `matches` and
+  `rank` answer a query over it, and `matching` returns the matches most specific first, so
+  a Searcher added later can only narrow the candidates (ADR-0020).
+- A library on the SQLite store narrows `find` from folded search text kept beside each
+  record, and the core still decides: `Searcher` is the port, `ReferenceManager` takes one
+  and defaults to the scan, and `SqliteRepository.searcher()` answers the same queries as a
+  scan in the same order (ADR-0020). The store carries the fold version beside the text,
+  rebuilds a row written under another fold on open, and repairs a table from an older
+  schema instead of failing. `check()` reports a `SearchStatus`: what answers a query — the
+  scan or the stored text — and whether what it reads is current.
+- The SQLite store projects that folded text into an FTS5 trigram index, kept current by
+  triggers on insert, update and delete, so a field query over ten thousand records answers
+  in milliseconds while the text is compared for the fallback; the index still only
+  narrows and the core decides (ADR-0020). It is rebuilt from the stored text when the
+  fold or the structure changed or its rows no longer match the record table, `check()`
+  reports mode `trigram`, and a SQLite without FTS5 answers every query by comparing the
+  same text while `check()` names the unavailable index. `SqliteRepository(...,
+  trigram=False)` forces that fallback, so the differential test can put it in front of
+  every query.
+
 **Changed**
 
+- The SQLite searcher is the store's own again. It is constructed with the connection and
+  whether the trigram index answers, and narrows from `bib_references` and the projection
+  itself instead of forwarding to the repository. Which comparisons the stored text can
+  answer is the register's decision, through `pyrefman.core.fields.narrowing_needle`: every
+  kind of field is declared narrowable (`NARROWABLE_KINDS`) or impossible for the text to
+  answer (`UNNARROWABLE_KINDS`), so a kind added later cannot silently fall out of
+  narrowing.
+- `pyrefman.core.query` is split by reason to change, and three of its neighbours are new:
+  `pyrefman.core.fold` holds the one fold and `FOLD_VERSION`, `pyrefman.core.fields` the
+  register, the field comparisons, `search_text` and the folded needle a comparison can be
+  narrowed with, and `pyrefman.core.ranking` `matches`, `rank` and `matching`. The algebra
+  and its text form stay in `pyrefman.core.query`. An import of `fold`, `FOLD_VERSION`,
+  `FIELDS`, `FieldSpec`, `field_spec`, `search_text`, `matches`, `rank` or `matching` from
+  `pyrefman.core.query` moves with them; nothing else changes.
+- The query nodes are value objects a caller constructs by keyword: `Term`, `FieldQuery`,
+  `And`, `Or`, `Not`, `MatchAll`, `FieldSpec` and `SearchStatus` are all `kw_only`, so a
+  field added to one of them later cannot silently rebind an earlier argument.
+  `FieldQuery` is the node `Field` used to be — the glossary keeps *Field* for a value a
+  Reference carries and *Field query* for the question — and stays reachable through
+  `Query.field(...)`. That constructor now takes the parts in the order the text form
+  writes them, `Query.field(name, operator, value)`, so `author:==smith` is
+  `Query.field("author", "==", "smith")` written down.
 - A Source returns its reading instead of yielding records: `Source.read()` returns a
   `SourceReading` carrying `records` and `warnings`, and the core takes that value whole
   before it writes anything, so a Source that raises still costs the import and leaves no
@@ -24,6 +117,31 @@ separately, so one entry per package.
   about a record — a file that could not be placed, a dropped `collections="ignore"`
   membership, a key that had to be generated — is indexed there too. A warning about an
   identifier keeps its identifier prefix and stays in `warnings` alone.
+- `Reference.matches` is gone: a reference is a value, and whether it matches is the core's
+  decision.
+- `find` takes no `collection` keyword any more: a collection is a field like any other, so
+  `find("collection:Konferenzen")` names one, and it still matches `Konferenzen/2024` but
+  not `Konferenzen2`.
+- Search results come back most specific first: an exact hit on a key, an alias or an
+  identifier leads, then a title hit, then a name, then other text, equality before prefix
+  before containment, and the citation key — then the record's identity when two records
+  share a key — ends the tuple, so the order is total. Only an equality counts as identity:
+  a key or an identifier that merely contains the word is other text, so a title that
+  equals the word still leads. The order depends on the records and the query alone: two
+  calls agree, a reopened library agrees, and `find("")` now comes back in citation-key
+  order rather than the order the records were added in. A disjunction is as close as its
+  closest matching branch and a negation adds nothing to the rank, so a record is placed by
+  what it was found by.
+- A query and the stored text are compared folded, so `10.1000/XYZ` finds `10.1000/xyz`,
+  `jane` finds the given name it belongs to, and identifiers are reachable by a bare word
+  where before only the title, the keys and the family names were.
+- A bare word reaches what makes a reference recognisable and nothing else: the title, every
+  key and alias, every name spelling and the identifiers. An abstract, a publisher, a note,
+  a filed collection or a type is answered only when the query names the field, as the
+  glossary's *Term* says; the search text an index narrows with still carries every field.
+- A regular expression a query cannot compile is refused when the query is built, as
+  `QuerySyntaxError`, rather than when a record happens to be compared: `find("title:~[")`
+  raises on an empty library too.
 
 ## pyrefman-doi 0.1.0a1 — 2026-12-09
 

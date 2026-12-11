@@ -15,6 +15,56 @@ The façade
    pyrefman.Reference
    pyrefman.Attachment
 
+Query
+-----
+
+What ``find`` asks. A Query is a value, not an action: a bare term, a field query, the
+query that matches everything, and the three ways to combine them — conjunction,
+disjunction and negation (ADR-0019). The field register decides which names exist, what
+kind of value each one holds and which operators it admits; a word whose head is not a
+register name stays a term. ``parse`` reads the text form into a value and ``str`` writes it
+back, so ``field:value`` with an operator after the colon names the same query
+``Query.field(...)`` builds, ``and`` and adjacency conjoin, ``or`` disjoins, ``not`` and a
+leading ``-`` negate, parentheses group, a quoted run holds spaces, and a value is quoted
+wherever writing it bare would read as something else. ``Query.term(...)``,
+``Query.field(...)`` and ``Query.collection(...)`` build the three leaves without text, the
+last of them naming a collection path that nobody has to quote. A query can be built without
+text as well: ``&``, ``|`` and ``~`` combine two values the way the text form does, and each
+one leaves the node canonical — nested connectives flattened, a repeated child kept once, the
+children in their canonical order, a single child standing for itself, and two negations
+cancelled. Text that cannot be a query raises ``QuerySyntaxError``. Every text a query
+touches goes through one fold, in the core, before anything is stored, compared or indexed
+(ADR-0021); ``FOLD_VERSION`` names the rule, and the text a record contributes — its search
+text — is built from it. A Searcher may narrow the candidates but never decides: ``matches``
+and ``rank`` are the one answer every path shares (ADR-0020). The register and the search
+text live in ``pyrefman.core.fields``, the fold in ``pyrefman.core.fold`` and the ranking in
+``pyrefman.core.ranking``; ``pyrefman.core.query`` holds the algebra and the text form.
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+
+   pyrefman.core.query.Query
+   pyrefman.core.query.QuerySyntaxError
+   pyrefman.core.query.parse
+   pyrefman.core.query.MatchAll
+   pyrefman.core.query.MATCH_ALL
+   pyrefman.core.query.Term
+   pyrefman.core.query.FieldQuery
+   pyrefman.core.query.And
+   pyrefman.core.query.Or
+   pyrefman.core.query.Not
+   pyrefman.core.fold.fold
+   pyrefman.core.fold.FOLD_VERSION
+   pyrefman.core.fields.FieldSpec
+   pyrefman.core.fields.FIELDS
+   pyrefman.core.fields.field_spec
+   pyrefman.core.fields.search_text
+   pyrefman.core.fields.narrowing_needle
+   pyrefman.core.ranking.matches
+   pyrefman.core.ranking.rank
+   pyrefman.core.ranking.matching
+
 Ports
 -----
 
@@ -32,6 +82,8 @@ The protocols a plugin implements. A plugin depends on these, never on an adapte
    pyrefman.ports.AttachmentLayout
    pyrefman.ports.Repository
    pyrefman.ports.Organizer
+   pyrefman.ports.Searcher
+   pyrefman.ports.SearchStatusProvider
 
 Selection
 ---------
@@ -105,7 +157,9 @@ created apart from the items it imported: ``added`` holds every record created, 
 ``file_records`` names the stand-alone attachments and notes among them. A warning about
 one record follows the citation key the record was accepted under, and ``record_warnings``
 indexes those lines by that key so a caller can answer for a single record without reading
-the whole list; the flat ``warnings`` stays complete and ordered.
+the whole list; the flat ``warnings`` stays complete and ordered. A conformance report
+carries the layout findings and, when the store can answer, a ``SearchStatus``: what
+answers a query — the scan or the stored text — and whether what it reads is current.
 
 .. autosummary::
    :toctree: generated
@@ -120,6 +174,7 @@ the whole list; the flat ``warnings`` stays complete and ordered.
    pyrefman.core.reconcile.ReconcileReport
    pyrefman.core.reconcile.Finding
    pyrefman.core.conformance.ConformanceReport
+   pyrefman.core.conformance.SearchStatus
    pyrefman.core.conformance.Misplaced
    pyrefman.core.organize.OrganizeReport
    pyrefman.core.resolution.ResolutionReport

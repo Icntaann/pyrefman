@@ -5,8 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
+from .core.conformance import SearchStatus
 from .core.importing import ImportedEntry, SourceReading
 from .core.model import Reference
+from .core.query import Query
 from .core.reconcile import ReconcileReport
 
 
@@ -197,6 +199,9 @@ class Repository(Protocol):
     A repository is the only thing that knows where bytes live. The core never turns a
     reference into a path, so a database-backed or remote store fits behind the same
     interface.
+
+    A store that keeps a derived index may also implement ``SearchStatusProvider``, which
+    is how ``check()`` learns what answers a query without assuming a store keeps one.
     """
 
     def save(self, reference: Reference) -> None:
@@ -285,6 +290,68 @@ class Repository(Protocol):
         ReconcileReport
             What is missing, changed, adopted or orphaned. Nothing is deleted on the
             strength of it.
+        """
+
+        ...
+
+
+@runtime_checkable
+class Searcher(Protocol):
+    """Narrows which references a query is evaluated against.
+
+    A Searcher is an accelerator, not an answer: it may return too many references and
+    must never return too few, because the core never sees a reference it was not given.
+    The scan over every stored record is the reference implementation; an index is an
+    optimisation in front of it (ADR-0020).
+
+    Notes
+    -----
+    The core hands the searcher the same :class:`Query <pyrefman.core.query.Query>` value
+    it evaluates. Whatever comes back is passed through ``matches`` and ordered by
+    ``rank``, so neither the searcher's filter nor its order can change the answer — only
+    how much there is to evaluate.
+    """
+
+    def candidates(self, query: Query) -> list[Reference]:
+        """Return a superset of the references that may match a query.
+
+        Parameters
+        ----------
+        query : Query
+            The question the core will evaluate.
+
+        Returns
+        -------
+        list of Reference
+            References to consider, in any order. Omitting one the core would have
+            matched is the one mistake this port does not allow.
+        """
+
+        ...
+
+
+@runtime_checkable
+class SearchStatusProvider(Protocol):
+    """A repository that can say what answers a query, and whether it is current.
+
+    Optional in the way ``Organizer`` is: a store that keeps no derived search text simply
+    does not implement it, and ``check()`` then reports no search status at all rather than
+    guessing one.
+
+    Notes
+    -----
+    The core asks for this capability with ``isinstance`` and never requires it, so an
+    existing repository keeps working as it is.
+    """
+
+    def search_status(self) -> SearchStatus:
+        """Report what answers a query and whether what it reads is up to date.
+
+        Returns
+        -------
+        SearchStatus
+            ``mode`` names what answers — the scan, the stored text or an index over it —
+            ``current`` says whether that is up to date, and ``problem`` says why not.
         """
 
         ...

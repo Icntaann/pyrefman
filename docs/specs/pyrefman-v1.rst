@@ -126,7 +126,8 @@ directory wins during a test run and you would test something other than what sh
      - ``Reference``, ``Attachment``, ``merge``, ``keys``, ``types`` — pure domain; the one
        HTTP call every resolver shares (``core.http``) is the exception
    * - ``ports``
-     - Protocols: ``Repository``, ``Importer``, ``Exporter``, ``Resolver``, ``Layout``
+     - Protocols: ``Repository``, ``Importer``, ``Exporter``, ``Resolver``, ``Layout``,
+       ``Searcher``, ``SearchStatusProvider``
    * - ``adapters``
      - ``InMemoryRepository``, ``DirectoryRepository``, ``DefaultLayout``
    * - ``api``
@@ -229,7 +230,16 @@ is left alone, and nothing is deleted.
 not follow the layout — ``misplaced`` with a reason of ``record``, ``outside-record`` or
 ``attachment-name``, and ``unknown`` for files inside a record’s directory that the library
 never wrote. ``organize(dry_run=True)`` shows the plan, ``organize()`` carries it out. Nothing
-in this path deletes a file.
+in this path deletes a file. The same call reports the *search status* of the store as
+``report.search`` — a ``SearchStatus`` whose ``mode`` is ``scan`` when every stored record is
+evaluated, ``text`` when the store narrows from its folded search text, or ``trigram`` when
+an index over that text answers; ``current`` says whether what the answer is built from is
+up to date, and ``problem`` says why it is not — the index is unavailable, or the records
+that carry search text from another fold are named. A store that cannot answer that
+question reports ``None``: ``SearchStatusProvider`` is a port of its own, implemented by
+the directory and the SQLite store, and ``check()`` asks for it with ``isinstance``. ``total``
+and ``clean`` stay about layout findings: knowing that the trigram index is missing is not a
+misplaced file.
 
 **Attachments belong to the record.** A Layout decides where an attachment file lives, using
 the same pattern rule as every other name (ADR-0005): inside the record’s directory, default
@@ -298,21 +308,33 @@ reports, never raw data:
 ``rename`` was added when the identity work showed that user stories 14–15 (rename without
 losing identity, old key still findable) had no entry point in the API.
 
+``ReferenceManager`` also takes ``searcher=`` as an optional constructor argument: a
+``Searcher`` that narrows what ``find`` evaluates. The default is ``None``, the scan over
+every stored record, and a manager that was given a searcher answers exactly what a scanned
+one answers.
+
 **Query.** ``find`` takes text or a ``Query`` value. The text form is ``field:value`` with the
 operator after the colon — ``==`` for equality, ``^`` for a prefix, ``~`` for a regular
 expression, ``>=``, ``<=``, ``>`` and ``<`` for comparison — plus ``and``, ``or``, ``not`` and
 a leading ``-`` for negation; words without an operator are combined with ``and``, and quotes
-hold a value that contains spaces. Values are literal: there are no wildcards, and a prefix
+hold a value that contains spaces. ``and`` binds tighter than ``or``, ``not`` and a leading
+``-`` bind to the next primary, and parentheses group, so
+``(author:smith or author:jones) and year:>=2010`` says what it looks like. Values are literal: there are no wildcards, and a prefix
 has its own operator. A bare word is a term and matches the title, every key and alias, the
-names, and the identifiers. Field names are case-insensitive, and aliases such as ``by``,
+names, and the identifiers; no other field answers a word, however it is spelled. Field
+names are case-insensitive, and aliases such as ``by``,
 ``year`` and ``journal`` resolve before the value is built. A date compares by the
 granularity the value names: ``year:<=2020`` compares the year alone. ``collection`` is a
 field with ``in`` semantics, matching the named path and everything beneath it. A ``Query``
-can also be built without text — ``Query.term(...)``, ``Query.field(...)`` and
-``Query.collection(...)`` take the parts directly, and ``&``, ``|`` and ``~`` combine them —
+can also be built without text — ``Query.term(text)``,
+``Query.field(name, operator, value)`` and ``Query.collection(path)`` take the parts
+directly, in the order the text form writes them, so ``author:==smith`` is
+``Query.field("author", "==", "smith")`` written down; ``&``, ``|`` and ``~`` combine them —
 which is how a program names a collection without quoting it. An empty query matches every
-record. A structurally broken query raises ``QuerySyntaxError``; text that merely looks like a
-field — ``Nature: a review``, ``10.1234/x`` — stays text.
+record, in citation-key order. A structurally broken query raises ``QuerySyntaxError``, as
+does a regular expression that does not compile — both when the query is built, not when a
+record is compared; text that merely looks like a field — ``Nature: a review``,
+``10.1234/x`` — stays text.
 
 **Fields a query may name.** Every CSL field in a record is addressable and compares as text
 unless the register says otherwise: ``title``, ``container-title``, ``publisher``,
@@ -325,13 +347,22 @@ fields are addressable too: ``key`` (the citation key and every alias), ``collec
 ``by``, ``year`` and ``journal`` are aliases for ``author``, ``issued`` and
 ``container-title``.
 
-**Ranking.** Results come back most specific first: an exact hit on a key, an alias, a DOI or
-an ISBN before everything else, then title before names before other fields, then equality
-before prefix before containment, and the citation key breaks a tie. The order is fixed and
-visible; there is no score to explain.
+**Ranking.** Results come back most specific first, ordered by one tuple compared left to
+right: an exact hit on a key, an alias, a DOI or an ISBN before everything else; then
+title before names before other fields; then equality before prefix before containment;
+and finally the citation key, then the record’s identity, so the order is total even where
+two records share a key. Only an equality counts as that leading hit: a key or an identifier
+that merely contains the word is other text, so a title that equals the word still leads.
+The order is fixed, visible and the same for every Searcher and
+across a reload — an empty query comes back in citation-key order — and there is no score
+to explain.
 
-**Search execution.** The core evaluates the query over the stored records. An index, where
-the environment provides one, only narrows the candidates and never decides; a term it cannot
+**Search execution.** The core evaluates the query over the stored records. A ``Searcher``
+is asked for candidates first — ``searcher.candidates(query)`` returns a *superset* of the
+references that may match, and never too few — and the same query is then evaluated over
+what comes back, so neither its filter nor its order can change the answer. The scan over
+``repository.all()`` is the reference implementation and the default; an index, where the
+environment provides one, only narrows the candidates and never decides; a term it cannot
 answer is compared over the same stored text. Both paths return the same references in the
 same order.
 
@@ -345,6 +376,12 @@ A good test describes what a caller experiences: input through the public API, o
 through return values and the state on disk. No test reaches into private attributes,
 counters or the internal index structure; a test that breaks when a private method is
 renamed was a bad test.
+
+**The storage contract, named.** The exception is a test whose subject *is* the storage
+contract: one that edits a stored row, simulates an older fold or drops an index. Such a
+test says so in its name — ``test_storage_contract_...`` — and says why in its docstring,
+because what it verifies cannot be reached through the façade at all. A private helper is
+never patched to make a case reachable: the case is seeded instead.
 
 **The seam.** Exactly one: ``ReferenceManager`` against a temporary directory. Every
 behavioural case — import, duplicate, merge, key collision, rename, layout change,

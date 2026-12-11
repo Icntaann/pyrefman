@@ -11,20 +11,10 @@ from ..core.merge import MergeReport
 from ..core.merge import merge as merge_references
 from ..core.model import KEY_PATTERN, Reference, validate_key
 from ..core.payload import FieldPayload, reference_from
+from ..core.query import MATCH_ALL, Query
+from ..core.ranking import matching
 from ..core.resolution import ResolutionReport, resolve
 from .context import LibraryContext
-
-
-def _in_collection(reference: Reference, collection: str) -> bool:
-    """Whether a reference is filed in ``collection`` or anywhere beneath it.
-
-    The separator is part of the prefix, so ``Konferenzen`` covers
-    ``Konferenzen/2024`` but not ``Konferenzen2``. The stored path is what it is:
-    membership of a parent is a search rule, not a column written into the record.
-    """
-    wanted = collection.rstrip("/")
-    beneath = wanted + "/"
-    return any(path == wanted or path.startswith(beneath) for path in reference.collections)
 
 
 class Records:
@@ -159,30 +149,39 @@ class Records:
         self._context.index(incoming)
         return incoming
 
-    def find(self, query: str = "", *, collection: str | None = None) -> list[Reference]:
+    def find(self, query: str | Query = MATCH_ALL) -> list[Reference]:
         """Search the library.
 
         Parameters
         ----------
-        query : str, optional
-            Matched against keys, aliases, titles, authors, year and identifiers. The
-            empty default matches every record, so a collection search need name none.
-        collection : str, optional
-            A collection path. Only records filed in it or anywhere beneath it are
-            returned; ``Konferenzen`` finds ``Konferenzen/2024`` but not
-            ``Konferenzen2``. A record's own paths are never rewritten.
+        query : str or Query, optional
+            The question. Text is read as a query: a bare word is folded and looked for in
+            what the record carries, and ``field:value`` names one field and compares its
+            value, with an operator after the colon where it names one. Adjacent words are
+            conjoined, ``and``, ``or`` and ``not`` combine, ``or`` binds looser than the
+            conjunction, parentheses group, and ``"…"`` holds a value with spaces. A
+            :class:`Query <pyrefman.core.query.Query>` value is taken as it is. The empty
+            default matches every record, so a collection search names
+            ``collection:Konferenzen`` like any other field.
 
         Returns
         -------
         list of Reference
-            Every reference that matches, most specific match first.
+            Every reference that matches, most specific match first. The order is total and
+            depends on the records and the question alone, so two calls and a reload agree;
+            an empty query comes back in citation-key order.
+
+        Raises
+        ------
+        QuerySyntaxError
+            If the text does not form a query.
         """
-        return [
-            reference
-            for reference in self._context.repository.all()
-            if reference.matches(query)
-            and (collection is None or _in_collection(reference, collection))
-        ]
+        parsed = Query.from_text(query) if isinstance(query, str) else query
+        searcher = self._context.searcher
+        candidates = (
+            searcher.candidates(parsed) if searcher is not None else self._context.repository.all()
+        )
+        return matching(candidates, parsed)
 
     def rename(self, current_key: str, new_key: str) -> Reference:
         """Give a reference a new citation key, keeping the old one as an alias.

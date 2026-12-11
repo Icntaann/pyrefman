@@ -35,6 +35,29 @@ class Misplaced:
     reason: str
 
 
+@dataclass(frozen=True, kw_only=True)
+class SearchStatus:
+    """What answers a query, and whether what it reads is current.
+
+    Attributes
+    ----------
+    mode : str
+        ``"scan"`` when every stored record is evaluated, ``"text"`` when the store
+        narrows from its folded search text, or ``"trigram"`` when an index over that
+        text answers.
+    current : bool
+        Whether what the answer is built from is up to date.
+    problem : str or None
+        Why the answer is narrower than it could be, or why what it is built from is not
+        current: the index is unavailable, or the rows and fold version that made the
+        text stale. ``None`` when there is nothing to report.
+    """
+
+    mode: str
+    current: bool
+    problem: str | None = None
+
+
 @dataclass
 class ConformanceReport:
     """What the layout check found. Nothing here is an event — it is a state.
@@ -46,20 +69,26 @@ class ConformanceReport:
     unknown : list of pathlib.Path
         Files inside a record's directory that the library neither wrote nor attached.
         Reported, never touched: they may be someone's notes.
+    search : SearchStatus or None
+        What answers a query and whether it is current, when the repository can say.
+        ``None`` when it cannot answer that question.
     """
 
     misplaced: list[Misplaced] = field(default_factory=list)
     #: Files inside a record's directory that the library neither wrote nor attached.
     unknown: list[Path] = field(default_factory=list)
+    #: What answers a query, and whether the text it reads is current.
+    search: SearchStatus | None = None
 
     @property
     def total(self) -> int:
-        """How many findings the check produced.
+        """How many layout findings the check produced.
 
         Returns
         -------
         int
-            Misplaced files plus unknown files.
+            Misplaced files plus unknown files. The search status is not a finding and
+            does not count here.
         """
         return len(self.misplaced) + len(self.unknown)
 
@@ -70,6 +99,7 @@ class ConformanceReport:
         Returns
         -------
         bool
-            ``True`` when nothing was found, which is what a test asserts on.
+            ``True`` when nothing was found, which is what a test asserts on. A stale
+            search text is reported on :attr:`search` and does not make this false.
         """
         return self.total == 0

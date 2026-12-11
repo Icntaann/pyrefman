@@ -71,7 +71,7 @@ def test_searching_a_collection_returns_the_named_tree_but_not_a_longer_name(
     manager.add({"title": "Child"}, key="child", collections=["Konferenzen/2024"])
     manager.add({"title": "Namesake"}, key="namesake", collections=["Konferenzen2"])
 
-    found = manager.find(collection="Konferenzen")
+    found = manager.find("collection:Konferenzen")
 
     assert [reference.citation_key for reference in found] == ["parent", "child"]
 
@@ -80,7 +80,7 @@ def test_the_path_of_a_record_filed_beneath_stays_as_it_is(tmp_path: Path) -> No
     manager = library(tmp_path)
     manager.add({"title": "Child"}, key="child", collections=["Konferenzen/2024"])
 
-    found = manager.find(collection="Konferenzen")
+    found = manager.find("collection:Konferenzen")
 
     assert [reference.collections for reference in found] == [["Konferenzen/2024"]]
 

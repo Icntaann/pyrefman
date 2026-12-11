@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from ..core.keys import KeyFn
 from ..core.matching import normalise_title
 from ..plugins import Registry
-from ..ports import Importer, Layout, Repository
+from ..ports import Importer, Layout, Repository, Searcher
 
 if TYPE_CHECKING:
     from ..core.merge import MergeReport
@@ -42,6 +42,8 @@ class LibraryContext:
         An explicit importer list, or ``None`` to read the registry live.
     repository : Repository
         The store in use.
+    searcher : Searcher or None
+        Narrows the candidates ``find`` evaluates, or ``None`` to scan every record.
 
     Attributes
     ----------
@@ -55,6 +57,8 @@ class LibraryContext:
         The plugin registry.
     repository : Repository
         The store in use.
+    searcher : Searcher or None
+        Narrows the candidates ``find`` evaluates, or ``None`` to scan every record.
     by_identifier : dict
         ``(scheme, value)`` to reference id, kept in step with the store.
     by_title : dict
@@ -76,6 +80,7 @@ class LibraryContext:
         registry: Registry,
         importers: list[Importer] | None,
         repository: Repository,
+        searcher: Searcher | None = None,
     ) -> None:
         self.layout = layout
         self.key_fn = key_fn
@@ -83,6 +88,7 @@ class LibraryContext:
         self.registry = registry
         self._importers = importers
         self.repository = repository
+        self.searcher = searcher
         self.by_identifier: dict[tuple[str, str], str] = {}
         self.by_title: dict[str, str] = {}
         self.last_collision: tuple[str, str] | None = None

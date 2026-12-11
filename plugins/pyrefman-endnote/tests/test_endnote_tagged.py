@@ -114,20 +114,20 @@ def test_tag_torture_splits_at_every_record_type_and_keeps_the_last_record(
     records = manager.find("")
     assert [reference.type for reference in records] == [
         "article",
-        "article",
         "article-journal",
         "book",
         "thesis",
+        "article",
     ]
     assert any("Test0" in line for line in report.warnings), report.warnings
 
-    second = records[1]
-    assert second.fields["container-title"] == "testJ"
-    assert second.fields["publisher-place"] == "testC"
-    assert "issued" not in second.fields
-    assert second.refman_extra["date"] == "testD"
+    unknown_type = records[0]
+    assert unknown_type.fields["container-title"] == "testJ"
+    assert unknown_type.fields["publisher-place"] == "testC"
+    assert "issued" not in unknown_type.fields
+    assert unknown_type.refman_extra["date"] == "testD"
 
-    last = records[4]
+    last = records[3]
     assert last.fields["publisher"] == "testI1"
     assert last.fields["volume"] == "testV"
     assert last.fields["issue"] == "testN"
