@@ -45,6 +45,13 @@ INDEXED_KINDS = frozenset({"text", "name", "key", "type", "attachment", "collect
 #: Comparisons whose match implies the folded value occurs in the search text.
 INDEXED_COMPARISONS = frozenset({"", "==", "^"})
 
+#: The columns this version adds over the one before it. An older table gets them on
+#: open, so the mechanism that repairs a future change exists before it is needed.
+ADDED_COLUMNS = {
+    "search_text": "TEXT NOT NULL DEFAULT ''",
+    "fold_version": "INTEGER NOT NULL DEFAULT 0",
+}
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS bib_references (
     id            TEXT PRIMARY KEY,
@@ -92,7 +99,9 @@ class SqliteRepository:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._connection = sqlite3.connect(str(self.path))
         self._connection.executescript(SCHEMA)
+        self._repair_structure()
         self._connection.commit()
+        self._rebuild_stale_text()
 
     # --- Repository ----------------------------------------------------------
     def save(self, reference: Reference) -> None:
@@ -240,6 +249,50 @@ class SqliteRepository:
         return report
 
     # --- housekeeping --------------------------------------------------------
+    def _repair_structure(self) -> None:
+        """Bring a table written by an older version up to this one.
+
+        ``CREATE TABLE IF NOT EXISTS`` cannot add a column to a table that already
+        exists, so the missing ones are added by hand and the structure version records
+        that the repair happened. Opening an older database is a repair, not a failure.
+        """
+        version = self._connection.execute("PRAGMA user_version").fetchone()[0]
+        if version >= STRUCTURE_VERSION:
+            return
+        present = {row[1] for row in self._connection.execute("PRAGMA table_info(bib_references)")}
+        for name, declaration in ADDED_COLUMNS.items():
+            if name not in present:
+                self._connection.execute(
+                    f"ALTER TABLE bib_references ADD COLUMN {name} {declaration}"
+                )
+        self._connection.execute(f"PRAGMA user_version = {STRUCTURE_VERSION}")
+
+    def _rebuild_stale_text(self) -> None:
+        """Recompute the stored text of every row that cannot be trusted.
+
+        A row is rebuilt when the fold that produced its text is not this version's, and
+        when its text is empty although the record folds to something: deleting the text
+        is a repair job, not an instruction to answer every query with nothing.
+        """
+        rows = self._connection.execute(
+            "SELECT id, search_text, fold_version, document FROM bib_references"
+        ).fetchall()
+        updates: list[tuple[str, int, str]] = []
+        for reference_id, stored, version, document in rows:
+            reference = self._decode((document,))
+            if reference is None:
+                continue
+            fresh = search_text(reference)
+            if version != FOLD_VERSION or (not stored and bool(fresh)):
+                updates.append((fresh, FOLD_VERSION, reference_id))
+        if not updates:
+            return
+        with self._connection:
+            self._connection.executemany(
+                "UPDATE bib_references SET search_text = ?, fold_version = ? WHERE id = ?",
+                updates,
+            )
+
     def _candidates(self, query: Query) -> list[Reference]:
         """Decode the rows a query's narrowing left, or every row when it left all."""
         ids = self._narrow(query)

@@ -7,13 +7,16 @@ A searcher that returns too much is merely slow; one that returns too little sho
 
 from __future__ import annotations
 
+import json
 import random
+import sqlite3
 from pathlib import Path
 
 from support import paper
 
 from pyrefman import Query, Reference, ReferenceManager
-from pyrefman.adapters.sqlite import SqliteRepository
+from pyrefman.adapters.sqlite import STRUCTURE_VERSION, SqliteRepository
+from pyrefman.core.query import FOLD_VERSION, search_text
 from pyrefman.plugins import Registry
 
 #: Seeded, so a failure names the records and query that produced it.
@@ -161,3 +164,121 @@ def test_a_query_value_is_answered_alike_too(tmp_path: Path) -> None:
 
     query = Query.term("widgets") | (Query.field("author", "smith") & Query.field("year", ">=2000"))
     assert keys(store.find(query)) == keys(scan.find(query))
+
+
+# --- storage contract: the rows these tests edit directly are not reachable otherwise ---
+
+
+def row_of(path: Path, reference_id: str) -> tuple[str, int]:
+    connection = sqlite3.connect(str(path))
+    row = connection.execute(
+        "SELECT search_text, fold_version FROM bib_references WHERE id = ?", (reference_id,)
+    ).fetchone()
+    connection.close()
+    assert row is not None
+    return row[0], row[1]
+
+
+def test_a_row_written_under_an_old_fold_is_rebuilt_on_open(tmp_path: Path) -> None:
+    rng = random.Random(SEED)
+    scan = scanned(tmp_path, generated_records(rng))
+    _, repository = stored(tmp_path, scan)
+    reference = repository.find_by_key("key0")
+    assert reference is not None
+    repository.close()
+
+    connection = sqlite3.connect(str(repository.path))
+    connection.execute(
+        "UPDATE bib_references SET search_text = 'nothing useful', fold_version = ? WHERE id = ?",
+        (FOLD_VERSION - 1, reference.id),
+    )
+    connection.commit()
+    connection.close()
+
+    assert keys(scan.find("widgets")), "the scan is the reference answer"
+    with SqliteRepository(repository.path) as reopened:
+        manager = ReferenceManager(
+            tmp_path / "store",
+            repository=reopened,
+            registry=Registry(),
+            searcher=reopened.searcher(),
+        )
+        assert keys(manager.find("widgets")) == keys(scan.find("widgets"))
+
+    assert row_of(repository.path, reference.id) == (search_text(reference), FOLD_VERSION)
+
+
+def test_deleting_the_stored_text_is_repaired_on_open(tmp_path: Path) -> None:
+    rng = random.Random(SEED)
+    scan = scanned(tmp_path, generated_records(rng))
+    _, repository = stored(tmp_path, scan)
+    repository.close()
+
+    connection = sqlite3.connect(str(repository.path))
+    connection.execute("UPDATE bib_references SET search_text = ''")
+    connection.commit()
+    connection.close()
+
+    with SqliteRepository(repository.path) as reopened:
+        manager = ReferenceManager(
+            tmp_path / "store",
+            repository=reopened,
+            registry=Registry(),
+            searcher=reopened.searcher(),
+        )
+        for text in generated_queries(rng):
+            assert keys(manager.find(text)) == keys(scan.find(text)), text
+
+
+def test_a_table_without_the_search_columns_is_repaired_on_open(tmp_path: Path) -> None:
+    scan = ReferenceManager(tmp_path / "scan", registry=Registry())
+    scan.add(
+        {"title": "On Widgets", "author": [{"family": "Smith", "given": "Jane"}]},
+        type="article-journal",
+        key="smith2020",
+    )
+    (reference,) = scan.find("")
+
+    database = tmp_path / "legacy.sqlite"
+    connection = sqlite3.connect(str(database))
+    connection.executescript(
+        "CREATE TABLE bib_references ("
+        "id TEXT PRIMARY KEY, citation_key TEXT NOT NULL, type TEXT NOT NULL, "
+        "document TEXT NOT NULL);"
+        "CREATE TABLE bib_reference_keys ("
+        "key TEXT PRIMARY KEY, reference_id TEXT NOT NULL, is_alias INTEGER NOT NULL);"
+    )
+    connection.execute(
+        "INSERT INTO bib_references VALUES (?, ?, ?, ?)",
+        (
+            reference.id,
+            reference.citation_key,
+            reference.type,
+            json.dumps(reference.to_csl(), ensure_ascii=False),
+        ),
+    )
+    for key in reference.all_keys():
+        connection.execute(
+            "INSERT INTO bib_reference_keys VALUES (?, ?, ?)",
+            (key, reference.id, int(key != reference.citation_key)),
+        )
+    connection.commit()
+    connection.close()
+
+    with SqliteRepository(database) as repository:
+        manager = ReferenceManager(
+            tmp_path / "store",
+            repository=repository,
+            registry=Registry(),
+            searcher=repository.searcher(),
+        )
+        assert keys(manager.find("widgets")) == ["smith2020"]
+
+    connection = sqlite3.connect(str(database))
+    columns = {row[1] for row in connection.execute("PRAGMA table_info(bib_references)")}
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    connection.close()
+
+    assert {"search_text", "fold_version"} <= columns
+    assert version == STRUCTURE_VERSION
+    assert row_of(database, reference.id) == (search_text(reference), FOLD_VERSION)
