@@ -12,14 +12,47 @@ from pathlib import Path
 from typing import Self
 
 from ..core.model import Reference
+from ..core.query import (
+    FOLD_VERSION,
+    And,
+    Field,
+    MatchAll,
+    Not,
+    Or,
+    Query,
+    Term,
+    field_spec,
+    fold,
+    search_text,
+)
 from ..core.reconcile import Finding, ReconcileReport
+from ..ports import Searcher
+
+#: The version of the table this module writes. Raising it is how a future change to the
+#: columns is repaired on open instead of failing to read an older database.
+STRUCTURE_VERSION = 1
+
+#: The shortest folded needle the stored text answers by substring. Below this a term is
+#: compared over the whole candidate set, which is the rule the trigram index of the next
+#: step relies on (ADR-0020).
+SHORTEST_INDEXED = 3
+
+#: Field kinds whose comparison is a substring test over the folded atoms the search text
+#: already holds. A date or a number is left out: ``2020-3`` equals ``2020-03`` without
+#: occurring in it, so the text cannot answer it soundly.
+INDEXED_KINDS = frozenset({"text", "name", "key", "type", "attachment", "collection"})
+
+#: Comparisons whose match implies the folded value occurs in the search text.
+INDEXED_COMPARISONS = frozenset({"", "==", "^"})
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS bib_references (
     id            TEXT PRIMARY KEY,
     citation_key  TEXT NOT NULL,
     type          TEXT NOT NULL,
-    document      TEXT NOT NULL
+    document      TEXT NOT NULL,
+    search_text   TEXT NOT NULL DEFAULT '',
+    fold_version  INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS bib_reference_keys (
     key           TEXT PRIMARY KEY,
@@ -48,7 +81,10 @@ class SqliteRepository:
 
     Notes
     -----
-    Keys live in their own table, so a lookup by key does not read every document.
+    Keys live in their own table, so a lookup by key does not read every document. The
+    folded search text lives beside each document, with the version of the fold that
+    produced it, so :meth:`searcher` can narrow without reading a document and a record
+    written under an older fold is rebuilt rather than trusted (ADR-0020, ADR-0021).
     """
 
     def __init__(self, path: str | Path) -> None:
@@ -71,15 +107,19 @@ class SqliteRepository:
         """
         with self._connection:
             self._connection.execute(
-                "INSERT INTO bib_references (id, citation_key, type, document) "
-                "VALUES (?, ?, ?, ?) "
+                "INSERT INTO bib_references "
+                "(id, citation_key, type, document, search_text, fold_version) "
+                "VALUES (?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(id) DO UPDATE SET citation_key=excluded.citation_key, "
-                "type=excluded.type, document=excluded.document",
+                "type=excluded.type, document=excluded.document, "
+                "search_text=excluded.search_text, fold_version=excluded.fold_version",
                 (
                     reference.id,
                     reference.citation_key,
                     reference.type,
                     json.dumps(reference.to_csl(), ensure_ascii=False),
+                    search_text(reference),
+                    FOLD_VERSION,
                 ),
             )
             # Keys get their own table so a lookup does not read every document.
@@ -167,6 +207,18 @@ class SqliteRepository:
                 "DELETE FROM bib_reference_keys WHERE reference_id = ?", (reference.id,)
             )
 
+    def searcher(self) -> Searcher:
+        """Return a searcher bound to this repository's connection.
+
+        Returns
+        -------
+        Searcher
+            Narrows the candidates from the stored folded text. It may return too many
+            and never too few, so the core evaluates the same query over what comes back
+            and the answer is the one the scan gives.
+        """
+        return _SqliteSearcher(self)
+
     def reconcile(self) -> ReconcileReport:
         """Report rows that no longer parse.
 
@@ -188,6 +240,58 @@ class SqliteRepository:
         return report
 
     # --- housekeeping --------------------------------------------------------
+    def _candidates(self, query: Query) -> list[Reference]:
+        """Decode the rows a query's narrowing left, or every row when it left all."""
+        ids = self._narrow(query)
+        if ids is None:
+            return self.all()
+        if not ids:
+            return []
+        placeholders = ",".join("?" * len(ids))
+        rows = self._connection.execute(
+            f"SELECT document FROM bib_references WHERE id IN ({placeholders})",
+            tuple(ids),
+        ).fetchall()
+        return [reference for reference in map(self._decode, rows) if reference is not None]
+
+    def _narrow(self, query: Query) -> set[str] | None:
+        """The ids a query cannot match outside, or ``None`` for every row.
+
+        A union is all rows as soon as one child is, an intersection drops the children
+        that narrowed nothing, and a negation narrows nothing at all: a narrow answer may
+        never depend on what a negative child would have excluded.
+        """
+        if isinstance(query, (MatchAll, Not)):
+            return None
+        if isinstance(query, (And, Or)):
+            children = [self._narrow(child) for child in query.children]
+            if isinstance(query, And):
+                narrowed: set[str] | None = None
+                for ids in children:
+                    if ids is None:
+                        continue
+                    narrowed = ids if narrowed is None else narrowed & ids
+                return narrowed
+            if any(ids is None for ids in children):
+                return None
+            union: set[str] = set()
+            for ids in children:
+                assert ids is not None
+                union |= ids
+            return union
+        if isinstance(query, Term):
+            needle: str | None = query.text
+        elif isinstance(query, Field):
+            needle = _field_needle(query)
+        else:
+            return None
+        if needle is None or len(needle) < SHORTEST_INDEXED:
+            return None
+        rows = self._connection.execute(
+            "SELECT id FROM bib_references WHERE instr(search_text, ?) > 0", (needle,)
+        ).fetchall()
+        return {row[0] for row in rows}
+
     def _decode(self, row: tuple[str]) -> Reference | None:
         try:
             return Reference.from_csl(json.loads(row[0]))
@@ -210,3 +314,57 @@ class SqliteRepository:
 
     def __exit__(self, *_: object) -> None:
         self.close()
+
+
+def _field_needle(query: Field) -> str | None:
+    """The folded text a matching field query cannot avoid containing.
+
+    Parameters
+    ----------
+    query : Field
+        The field comparison.
+
+    Returns
+    -------
+    str or None
+        The folded value when a match implies it occurs in the record's search text, or
+        ``None`` when the comparison cannot be answered from that text — a regular
+        expression, an ordering comparison, or a date or number that compares by value
+        rather than spelling.
+    """
+    spec = field_spec(query.name)
+    if spec is None or query.operator not in INDEXED_COMPARISONS:
+        return None
+    if spec.kind not in INDEXED_KINDS:
+        return None
+    if spec.kind == "collection":
+        return fold(query.value.strip().rstrip("/"))
+    return fold(query.value)
+
+
+class _SqliteSearcher:
+    """The repository's own searcher: a superset from the stored text, then the core.
+
+    Parameters
+    ----------
+    repository : SqliteRepository
+        The store whose connection and stored search text it reads.
+    """
+
+    def __init__(self, repository: SqliteRepository) -> None:
+        self._repository = repository
+
+    def candidates(self, query: Query) -> list[Reference]:
+        """Return every row the query could match, in no particular order.
+
+        Parameters
+        ----------
+        query : Query
+            The question the core will evaluate.
+
+        Returns
+        -------
+        list of Reference
+            The rows the stored text left, decoded; the core filters and orders them.
+        """
+        return self._repository._candidates(query)
