@@ -79,9 +79,13 @@ separately, so one entry per package.
   `find("collection:Konferenzen")` names one, and it still matches `Konferenzen/2024` but
   not `Konferenzen2`.
 - Search results come back most specific first: an exact hit on a key, an alias or an
-  identifier leads, then a title hit, then a name, then other text, and equality before
-  prefix before containment. Equal ranks keep the library's order, so two calls agree; the
-  citation key breaks a tie when the grammar slice finishes the tuple.
+  identifier leads, then a title hit, then a name, then other text, equality before prefix
+  before containment, and the citation key — then the record's identity when two records
+  share a key — ends the tuple, so the order is total. It depends on the records and the
+  query alone: two calls agree, a reopened library agrees, and `find("")` now comes back in
+  citation-key order rather than the order the records were added in. A disjunction is as
+  close as its closest matching branch and a negation adds nothing to the rank, so a record
+  is placed by what it was found by.
 - A query and the stored text are compared folded, so `10.1000/XYZ` finds `10.1000/xyz`,
   `jane` finds the given name it belongs to, and identifiers are reachable by a bare word
   where before only the title, the keys and the family names were.

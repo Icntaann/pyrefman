@@ -437,7 +437,8 @@ class ReferenceManager:
             The question. Text is read as a query: a bare word is folded and looked for in
             what the record carries, and ``field:value`` names one field and compares its
             value, with an operator after the colon where it names one. Adjacent words are
-            conjoined and ``"…"`` holds a value with spaces. A
+            conjoined, ``and``, ``or`` and ``not`` combine, ``or`` binds looser than the
+            conjunction, parentheses group, and ``"…"`` holds a value with spaces. A
             :class:`Query <pyrefman.core.query.Query>` value is taken as it is. The empty
             default matches every record, so a collection search names
             ``collection:Konferenzen`` like any other field.
@@ -445,7 +446,9 @@ class ReferenceManager:
         Returns
         -------
         list of Reference
-            Every reference that matches, most specific match first.
+            Every reference that matches, most specific match first. The order is total and
+            depends on the records and the question alone, so two calls and a reload agree;
+            an empty query comes back in citation-key order.
 
         Raises
         ------

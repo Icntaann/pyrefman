@@ -134,10 +134,10 @@ software-entry:
         ("article-entry", "article"),
         ("book-entry", "book"),
         ("chapter-entry", "chapter"),
-        ("web-entry", "webpage"),
         ("report-entry", "report"),
-        ("thesis-entry", "thesis"),
         ("software-entry", "software"),
+        ("thesis-entry", "thesis"),
+        ("web-entry", "webpage"),
     ]
 
 

@@ -1543,13 +1543,15 @@ def matches(reference: Reference, query: Query) -> bool:
     return rank(reference, query) is not None
 
 
-def rank(reference: Reference, query: Query) -> tuple[int, int, int] | None:
+def rank(reference: Reference, query: Query) -> tuple[int, int, int, str, str] | None:
     """Where a reference sits in the order for a query.
 
-    The tuple is an order, not a score: a smaller value comes first. Its parts are, in
-    turn, whether the hit is an exact one on a key, an alias or an identifier, what kind of
-    text was hit — identity before title, title before names, names before other — and how
-    close the hit is: equality, then prefix, then containment (ADR-0019).
+    The tuple is an order, not a score: a smaller value comes first, compared left to right.
+    Its parts are, in turn, whether the hit is an exact one on a key, an alias or an
+    identifier; what kind of text was hit — identity before title, title before names, names
+    before other; how close the hit is — equality, then prefix, then containment; and the
+    citation key, then the identity, so that the order is total even where two records share
+    a key (ADR-0019). Nothing of it is a score a caller should read: the order is the answer.
 
     Parameters
     ----------
@@ -1560,14 +1562,16 @@ def rank(reference: Reference, query: Query) -> tuple[int, int, int] | None:
 
     Returns
     -------
-    tuple of (int, int, int) or None
+    tuple of (int, int, int, str, str) or None
         The rank, or ``None`` when the reference does not match. Every reference matches
-        :class:`MatchAll` with the same rank.
+        :class:`MatchAll` with the same first three parts, so an empty query comes back in
+        citation-key order.
     """
     matched, best = _contribution(reference, query)
     if not matched:
         return None
-    return _EVERYTHING if best is None else best
+    placement = _EVERYTHING if best is None else best
+    return (*placement, reference.citation_key, reference.id)
 
 
 def _contribution(reference: Reference, query: Query) -> tuple[bool, tuple[int, int, int] | None]:
@@ -1643,9 +1647,9 @@ def matching(references: Iterable[Reference], query: Query) -> list[Reference]:
     Returns
     -------
     list of Reference
-        Those the query accepts, ordered by :func:`rank`. Equal ranks keep the order the
-        candidates arrived in, so a listing is the library's own order and two calls
-        agree; breaking a tie by citation key is the grammar slice's business.
+        Those the query accepts, ordered by :func:`rank`. The tuple is total, so the order
+        depends on the records and the query alone: two calls agree, a reload of the same
+        library agrees, and an index that narrows the candidates cannot change it.
     """
     ranked = [
         (placement, reference)

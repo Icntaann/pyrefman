@@ -140,3 +140,43 @@ def test_an_exact_key_leads_even_when_another_record_matches_on_title(tmp_path: 
     manager.add({"title": "smith2020 reconsidered"}, key="a-title-mentions")
 
     assert keys(manager.find("smith2020")) == ["z-smith2020", "a-title-mentions"]
+
+
+def test_a_title_only_query_orders_by_citation_key(tmp_path: Path) -> None:
+    manager = library(tmp_path)
+    for key in ("z-widgets", "a-widgets", "m-widgets"):
+        manager.add({"title": f"On {key}"}, key=key)
+
+    assert keys(manager.find("title:widgets")) == ["a-widgets", "m-widgets", "z-widgets"]
+
+
+def test_the_empty_query_comes_back_in_citation_key_order(tmp_path: Path) -> None:
+    manager = library(tmp_path)
+    for key in ("beta", "alpha", "gamma"):
+        manager.add({"title": key}, key=key)
+
+    assert keys(manager.find("")) == ["alpha", "beta", "gamma"]
+
+
+def test_two_records_sharing_a_key_are_ordered_by_their_identity(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path / "library", registry=Registry(), unique_keys=False)
+    first = manager.add({"title": "Widgets one"}, key="widgets")
+    second = manager.add({"title": "Widgets two"}, key="widgets")
+
+    found = manager.find("widgets")
+
+    assert [reference.id for reference in found] == sorted([first.id, second.id])
+
+
+def test_two_calls_and_a_reopened_library_agree_on_the_order(tmp_path: Path) -> None:
+    manager = library(tmp_path)
+    for key in ("z-widgets", "a-widgets", "m-widgets", "b-gadgets"):
+        manager.add({"title": f"On {key}"}, key=key)
+
+    first = keys(manager.find("widgets"))
+    again = keys(manager.find("widgets"))
+    reopened = keys(ReferenceManager(tmp_path / "library", registry=Registry()).find("widgets"))
+
+    assert first == ["a-widgets", "m-widgets", "z-widgets"]
+    assert again == first
+    assert reopened == first

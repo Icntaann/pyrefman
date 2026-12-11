@@ -33,7 +33,7 @@ def test_an_array_of_items_imports(tmp_path: Path) -> None:
     report = manager.import_from(write(tmp_path / "in.json", json.dumps([ITEM, second])))
 
     assert len(report.added) == 2, report.warnings
-    assert [reference.citation_key for reference in manager.find("")] == ["smith2020", "doe2021"]
+    assert [reference.citation_key for reference in manager.find("")] == ["doe2021", "smith2020"]
 
 
 def test_the_wrapped_shape_imports_too(tmp_path: Path) -> None:

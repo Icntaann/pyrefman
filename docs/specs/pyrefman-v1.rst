@@ -302,7 +302,9 @@ losing identity, old key still findable) had no entry point in the API.
 operator after the colon — ``==`` for equality, ``^`` for a prefix, ``~`` for a regular
 expression, ``>=``, ``<=``, ``>`` and ``<`` for comparison — plus ``and``, ``or``, ``not`` and
 a leading ``-`` for negation; words without an operator are combined with ``and``, and quotes
-hold a value that contains spaces. Values are literal: there are no wildcards, and a prefix
+hold a value that contains spaces. ``and`` binds tighter than ``or``, ``not`` and a leading
+``-`` bind to the next primary, and parentheses group, so
+``(author:smith or author:jones) and year:>=2010`` says what it looks like. Values are literal: there are no wildcards, and a prefix
 has its own operator. A bare word is a term and matches the title, every key and alias, the
 names, and the identifiers. Field names are case-insensitive, and aliases such as ``by``,
 ``year`` and ``journal`` resolve before the value is built. A date compares by the
@@ -311,8 +313,8 @@ field with ``in`` semantics, matching the named path and everything beneath it. 
 can also be built without text — ``Query.term(...)``, ``Query.field(...)`` and
 ``Query.collection(...)`` take the parts directly, and ``&``, ``|`` and ``~`` combine them —
 which is how a program names a collection without quoting it. An empty query matches every
-record. A structurally broken query raises ``QuerySyntaxError``; text that merely looks like a
-field — ``Nature: a review``, ``10.1234/x`` — stays text.
+record, in citation-key order. A structurally broken query raises ``QuerySyntaxError``; text
+that merely looks like a field — ``Nature: a review``, ``10.1234/x`` — stays text.
 
 **Fields a query may name.** Every CSL field in a record is addressable and compares as text
 unless the register says otherwise: ``title``, ``container-title``, ``publisher``,
@@ -325,10 +327,13 @@ fields are addressable too: ``key`` (the citation key and every alias), ``collec
 ``by``, ``year`` and ``journal`` are aliases for ``author``, ``issued`` and
 ``container-title``.
 
-**Ranking.** Results come back most specific first: an exact hit on a key, an alias, a DOI or
-an ISBN before everything else, then title before names before other fields, then equality
-before prefix before containment, and the citation key breaks a tie. The order is fixed and
-visible; there is no score to explain.
+**Ranking.** Results come back most specific first, ordered by one tuple compared left to
+right: an exact hit on a key, an alias, a DOI or an ISBN before everything else; then
+title before names before other fields; then equality before prefix before containment;
+and finally the citation key, then the record's identity, so the order is total even where
+two records share a key. The order is fixed, visible and the same for every Searcher and
+across a reload — an empty query comes back in citation-key order — and there is no score
+to explain.
 
 **Search execution.** The core evaluates the query over the stored records. An index, where
 the environment provides one, only narrows the candidates and never decides; a term it cannot
