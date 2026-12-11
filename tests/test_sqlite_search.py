@@ -54,6 +54,8 @@ ATOMS = (
     "author:smith",
     "author:muller",
     "title:widgets",
+    "container-title:Nature",
+    "attachment:widgets.pdf",
     "year:2020",
     "year:>=2000",
     "DOI:10.1234",
