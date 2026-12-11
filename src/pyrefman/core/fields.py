@@ -18,7 +18,8 @@ from pathlib import PurePosixPath
 from .fold import fold
 from .model import Reference
 
-# How closely a term hit a piece of text, closest first.
+# How closely a value answered a comparison, closest first. A bare term and a field query are
+# placed by the same scale.
 EQUALITY, PREFIX, CONTAINMENT = range(3)
 
 
