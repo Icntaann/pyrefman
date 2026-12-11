@@ -83,6 +83,7 @@ The protocols a plugin implements. A plugin depends on these, never on an adapte
    pyrefman.ports.Repository
    pyrefman.ports.Organizer
    pyrefman.ports.Searcher
+   pyrefman.ports.SearchStatusProvider
 
 Selection
 ---------

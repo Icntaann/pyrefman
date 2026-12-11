@@ -8,7 +8,13 @@ here as literals: a row the code stops consulting fails the row walk in
 
 from __future__ import annotations
 
-from pyrefman.core.fields import FIELDS, field_spec
+from pyrefman.core.fields import (
+    FIELDS,
+    NARROWABLE_KINDS,
+    UNNARROWABLE_KINDS,
+    field_spec,
+    narrowing_needle,
+)
 
 TEXT = frozenset({"", "==", "^", "~"})
 NUMBER = frozenset({"", "==", "^", "~", ">", ">=", "<", "<="})
@@ -142,3 +148,19 @@ def test_every_registered_alias_resolves_to_its_field() -> None:
 def test_a_name_that_is_not_in_the_register_is_not_a_field() -> None:
     assert field_spec("nature") is None
     assert field_spec("10.1234/x") is None
+
+
+def test_every_register_kind_says_whether_the_search_text_can_narrow_it() -> None:
+    kinds = {spec.kind for spec in FIELDS.values()}
+
+    assert kinds == NARROWABLE_KINDS | UNNARROWABLE_KINDS
+    assert not NARROWABLE_KINDS & UNNARROWABLE_KINDS
+
+
+def test_a_narrowing_needle_is_the_folded_value_the_search_text_holds() -> None:
+    assert narrowing_needle(field_spec("author"), "", "Müller") == "muller"
+    assert narrowing_needle(field_spec("collection"), "", "Konferenzen/") == "konferenzen"
+    assert narrowing_needle(field_spec("title"), "^", "Widgets") == "widgets"
+    assert narrowing_needle(field_spec("title"), "~", "widgets") is None
+    assert narrowing_needle(field_spec("year"), "", "2020") is None
+    assert narrowing_needle(field_spec("volume"), ">=", "9") is None

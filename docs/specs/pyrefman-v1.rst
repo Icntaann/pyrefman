@@ -127,7 +127,7 @@ directory wins during a test run and you would test something other than what sh
        HTTP call every resolver shares (``core.http``) is the exception
    * - ``ports``
      - Protocols: ``Repository``, ``Importer``, ``Exporter``, ``Resolver``, ``Layout``,
-       ``Searcher``
+       ``Searcher``, ``SearchStatusProvider``
    * - ``adapters``
      - ``InMemoryRepository``, ``DirectoryRepository``, ``DefaultLayout``
    * - ``api``
@@ -236,8 +236,10 @@ evaluated, ``text`` when the store narrows from its folded search text, or ``tri
 an index over that text answers; ``current`` says whether what the answer is built from is
 up to date, and ``problem`` says why it is not — the index is unavailable, or the records
 that carry search text from another fold are named. A store that cannot answer that
-question reports ``None``. ``total`` and ``clean`` stay about layout findings: knowing that
-the trigram index is missing is not a misplaced file.
+question reports ``None``: ``SearchStatusProvider`` is a port of its own, implemented by
+the directory and the SQLite store, and ``check()`` asks for it with ``isinstance``. ``total``
+and ``clean`` stay about layout findings: knowing that the trigram index is missing is not a
+misplaced file.
 
 **Attachments belong to the record.** A Layout decides where an attachment file lives, using
 the same pattern rule as every other name (ADR-0005): inside the record’s directory, default

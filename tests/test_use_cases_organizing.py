@@ -12,8 +12,10 @@ from pathlib import Path
 from support import WIDGETS, context_at
 
 from pyrefman.adapters import DefaultLayout
+from pyrefman.core.conformance import SearchStatus
 from pyrefman.core.keys import default_key
 from pyrefman.plugins import Registry
+from pyrefman.ports import SearchStatusProvider
 from pyrefman.use_cases.context import LibraryContext
 from pyrefman.use_cases.organizing import Organizing
 from pyrefman.use_cases.records import Records
@@ -84,6 +86,13 @@ class BareRepository:
     """A repository that answers neither of the check's optional questions."""
 
 
+class StatusRepository:
+    """A repository that can say what answers a query, and knows no paths."""
+
+    def search_status(self) -> SearchStatus:
+        return SearchStatus(mode="text", current=False, problem="the index is behind")
+
+
 def test_a_repository_that_cannot_answer_reports_no_search_status(tmp_path: Path) -> None:
     context = LibraryContext(
         layout=DefaultLayout(tmp_path / "library"),
@@ -97,4 +106,26 @@ def test_a_repository_that_cannot_answer_reports_no_search_status(tmp_path: Path
     report = Organizing(context).check()
 
     assert report.search is None
+    assert report.total == 0
+
+
+def test_without_search_status_capability_reports_none(tmp_path: Path) -> None:
+    assert not isinstance(BareRepository(), SearchStatusProvider)
+    assert isinstance(StatusRepository(), SearchStatusProvider)
+    assert isinstance(context_at(tmp_path / "library").repository, SearchStatusProvider)
+
+
+def test_a_repository_that_declares_the_capability_is_asked(tmp_path: Path) -> None:
+    context = LibraryContext(
+        layout=DefaultLayout(tmp_path / "library"),
+        key_fn=default_key,
+        unique_keys=True,
+        registry=Registry(),
+        importers=None,
+        repository=StatusRepository(),
+    )
+
+    report = Organizing(context).check()
+
+    assert report.search == SearchStatus(mode="text", current=False, problem="the index is behind")
     assert report.total == 0

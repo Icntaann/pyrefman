@@ -9,7 +9,7 @@ from ..adapters import RECORD_NAME
 from ..core.conformance import ConformanceReport, Misplaced
 from ..core.organize import Move, OrganizeReport
 from ..core.reconcile import ReconcileReport
-from ..ports import AttachmentLayout, Organizer
+from ..ports import AttachmentLayout, Organizer, SearchStatusProvider
 from .context import LibraryContext
 
 
@@ -104,9 +104,8 @@ class Organizing:
         """
         repository = self._context.repository
         report = ConformanceReport()
-        search_status = getattr(repository, "search_status", None)
-        if search_status is not None:
-            report.search = search_status()
+        if isinstance(repository, SearchStatusProvider):
+            report.search = repository.search_status()
 
         path_of = getattr(repository, "path_of", None)
         if path_of is None:

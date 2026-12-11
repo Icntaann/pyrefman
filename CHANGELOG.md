@@ -7,6 +7,11 @@ separately, so one entry per package.
 
 **Added**
 
+- `check()` learns what answers a query through a port of its own:
+  `SearchStatusProvider`, whose `search_status()` reports the mode, whether the text is
+  current and what is wrong when it is not. The directory store and the SQLite store
+  implement it; a store that keeps no derived text implements nothing and reports no
+  status, and the core asks with `isinstance` instead of guessing from an attribute.
 - `find` takes a query value as well as text. `Query.term("muller")`, `Query.match_all()`
   and `Query.from_text("…")` build the closed set of immutable nodes ADR-0019 describes;
   `MatchAll()` matches every record, so `find("")` needs no special case. `Query`, `Term`
@@ -73,6 +78,13 @@ separately, so one entry per package.
 
 **Changed**
 
+- The SQLite searcher is the store's own again. It is constructed with the connection and
+  whether the trigram index answers, and narrows from `bib_references` and the projection
+  itself instead of forwarding to the repository. Which comparisons the stored text can
+  answer is the register's decision, through `pyrefman.core.fields.narrowing_needle`: every
+  kind of field is declared narrowable (`NARROWABLE_KINDS`) or impossible for the text to
+  answer (`UNNARROWABLE_KINDS`), so a kind added later cannot silently fall out of
+  narrowing.
 - `pyrefman.core.query` is split by reason to change, and three of its neighbours are new:
   `pyrefman.core.fold` holds the one fold and `FOLD_VERSION`, `pyrefman.core.fields` the
   register, the field comparisons, `search_text` and the folded needle a comparison can be
