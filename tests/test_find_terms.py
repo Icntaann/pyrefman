@@ -9,16 +9,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pyrefman import MatchAll, Reference, ReferenceManager
-from pyrefman.plugins import Registry
+from support import keys, library
 
-
-def library(tmp_path: Path) -> ReferenceManager:
-    return ReferenceManager(tmp_path / "library", registry=Registry())
-
-
-def keys(found: list) -> list[str]:
-    return [reference.citation_key for reference in found]
+from pyrefman import MatchAll, Reference
 
 
 def test_a_bare_word_finds_a_title_without_its_accents(tmp_path: Path) -> None:

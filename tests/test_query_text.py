@@ -13,20 +13,12 @@ import random
 from pathlib import Path
 
 import pytest
+from support import keys, library
 
-from pyrefman import FieldQuery, Query, ReferenceManager
+from pyrefman import FieldQuery, Query
 from pyrefman.core.fields import FIELDS
 from pyrefman.core.fold import fold
 from pyrefman.core.query import And, MatchAll, Not, Or, QuerySyntaxError, Term, parse
-from pyrefman.plugins import Registry
-
-
-def library(tmp_path: Path) -> ReferenceManager:
-    return ReferenceManager(tmp_path / "library", registry=Registry())
-
-
-def keys(found: list) -> list[str]:
-    return [reference.citation_key for reference in found]
 
 
 def test_a_query_syntax_error_is_a_value_error() -> None:

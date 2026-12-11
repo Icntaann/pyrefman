@@ -11,21 +11,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from support import keys, library
 
-from pyrefman import Query, QuerySyntaxError, ReferenceManager
+from pyrefman import Query, QuerySyntaxError
 from pyrefman.core.fields import FIELDS, FieldSpec
-from pyrefman.plugins import Registry
 
 #: The register rows whose value a Reference also carries as an identifier.
 IDENTIFIERS = frozenset({"DOI", "ISBN", "arXiv"})
-
-
-def library(tmp_path: Path) -> ReferenceManager:
-    return ReferenceManager(tmp_path / "library", registry=Registry())
-
-
-def keys(found: list) -> list[str]:
-    return [reference.citation_key for reference in found]
 
 
 def test_a_name_field_finds_the_family_name(tmp_path: Path) -> None:

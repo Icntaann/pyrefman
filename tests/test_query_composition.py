@@ -11,18 +11,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from support import keys, library
 
 from pyrefman import Query, ReferenceManager
 from pyrefman.core.query import QuerySyntaxError
 from pyrefman.plugins import Registry
-
-
-def library(tmp_path: Path) -> ReferenceManager:
-    return ReferenceManager(tmp_path / "library", registry=Registry())
-
-
-def keys(found: list) -> list[str]:
-    return [reference.citation_key for reference in found]
 
 
 def test_a_disjunction_is_the_union_of_its_sides(tmp_path: Path) -> None:
