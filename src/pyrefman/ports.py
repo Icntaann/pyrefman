@@ -7,6 +7,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from .core.importing import ImportedEntry, SourceReading
 from .core.model import Reference
+from .core.query import Query
 from .core.reconcile import ReconcileReport
 
 
@@ -285,6 +286,41 @@ class Repository(Protocol):
         ReconcileReport
             What is missing, changed, adopted or orphaned. Nothing is deleted on the
             strength of it.
+        """
+
+        ...
+
+
+@runtime_checkable
+class Searcher(Protocol):
+    """Narrows which references a query is evaluated against.
+
+    A Searcher is an accelerator, not an answer: it may return too many references and
+    must never return too few, because the core never sees a reference it was not given.
+    The scan over every stored record is the reference implementation; an index is an
+    optimisation in front of it (ADR-0020).
+
+    Notes
+    -----
+    The core hands the searcher the same :class:`Query <pyrefman.core.query.Query>` value
+    it evaluates. Whatever comes back is passed through ``matches`` and ordered by
+    ``rank``, so neither the searcher's filter nor its order can change the answer — only
+    how much there is to evaluate.
+    """
+
+    def candidates(self, query: Query) -> list[Reference]:
+        """Return a superset of the references that may match a query.
+
+        Parameters
+        ----------
+        query : Query
+            The question the core will evaluate.
+
+        Returns
+        -------
+        list of Reference
+            References to consider, in any order. Omitting one the core would have
+            matched is the one mistake this port does not allow.
         """
 
         ...

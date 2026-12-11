@@ -176,7 +176,11 @@ class Records:
             If the text does not form a query.
         """
         parsed = Query.from_text(query) if isinstance(query, str) else query
-        return matching(self._context.repository.all(), parsed)
+        searcher = self._context.searcher
+        candidates = (
+            searcher.candidates(parsed) if searcher is not None else self._context.repository.all()
+        )
+        return matching(candidates, parsed)
 
     def rename(self, current_key: str, new_key: str) -> Reference:
         """Give a reference a new citation key, keeping the old one as an alias.

@@ -19,7 +19,7 @@ from .core.query import MATCH_ALL, Query
 from .core.reconcile import ReconcileReport
 from .core.resolution import ResolutionReport
 from .plugins import Registry, default_registry
-from .ports import Importer, Layout, Repository
+from .ports import Importer, Layout, Repository, Searcher
 from .use_cases.attachments import Attachments
 from .use_cases.citing import Citing
 from .use_cases.context import LibraryContext
@@ -81,6 +81,10 @@ class ReferenceManager:
         installed entry points.
     repository : Repository, optional
         Where records live. Defaults to a directory store on ``layout``.
+    searcher : Searcher, optional
+        Narrows the candidates ``find()`` evaluates before the core decides. Defaults to
+        ``None``, which scans every stored record. The scan and a searcher return the
+        same references in the same order.
 
     Attributes
     ----------
@@ -91,6 +95,8 @@ class ReferenceManager:
         The plugin registry this manager resolves and imports through.
     repository : Repository
         The store in use.
+    searcher : Searcher or None
+        Narrows the candidates ``find()`` evaluates, or ``None`` to scan every record.
     last_collision : tuple of (str, str) or None
         ``(requested, used)`` when the last ``add()`` had to change a key.
     last_merge : MergeReport or None
@@ -150,6 +156,7 @@ class ReferenceManager:
         importers: list[Importer] | None = None,
         registry: Registry | None = None,
         repository: Repository | None = None,
+        searcher: Searcher | None = None,
     ) -> None:
         chosen_layout = layout or DefaultLayout(root)
         self._context = LibraryContext(
@@ -162,6 +169,7 @@ class ReferenceManager:
             repository=(
                 repository if repository is not None else DirectoryRepository(chosen_layout)
             ),
+            searcher=searcher,
         )
         self._context.rebuild_lookups()
         # An installation that cannot work should say so when it is opened, not only to a
@@ -284,6 +292,28 @@ class ReferenceManager:
             The store to use from now on.
         """
         self._context.repository = value
+
+    @property
+    def searcher(self) -> Searcher | None:
+        """What narrows the candidates ``find()`` evaluates.
+
+        Returns
+        -------
+        Searcher or None
+            ``None`` when ``find()`` scans every stored record.
+        """
+        return self._context.searcher
+
+    @searcher.setter
+    def searcher(self, value: Searcher | None) -> None:
+        """Choose what narrows the candidates ``find()`` evaluates.
+
+        Parameters
+        ----------
+        value : Searcher or None
+            A searcher to narrow the candidates, or ``None`` to scan the store.
+        """
+        self._context.searcher = value
 
     @property
     def last_collision(self) -> tuple[str, str] | None:
