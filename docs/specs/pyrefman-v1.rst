@@ -377,6 +377,12 @@ through return values and the state on disk. No test reaches into private attrib
 counters or the internal index structure; a test that breaks when a private method is
 renamed was a bad test.
 
+**The storage contract, named.** The exception is a test whose subject *is* the storage
+contract: one that edits a stored row, simulates an older fold or drops an index. Such a
+test says so in its name — ``test_storage_contract_...`` — and says why in its docstring,
+because what it verifies cannot be reached through the façade at all. A private helper is
+never patched to make a case reachable: the case is seeded instead.
+
 **The seam.** Exactly one: ``ReferenceManager`` against a temporary directory. Every
 behavioural case — import, duplicate, merge, key collision, rename, layout change,
 reconcile — runs through the same façade. The ``InMemoryRepository`` adapter is not a separate
