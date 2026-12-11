@@ -9,16 +9,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pyrefman import MatchAll, Reference, ReferenceManager
-from pyrefman.plugins import Registry
+from support import keys, library
 
-
-def library(tmp_path: Path) -> ReferenceManager:
-    return ReferenceManager(tmp_path / "library", registry=Registry())
-
-
-def keys(found: list) -> list[str]:
-    return [reference.citation_key for reference in found]
+from pyrefman import MatchAll, Reference
 
 
 def test_a_bare_word_finds_a_title_without_its_accents(tmp_path: Path) -> None:
@@ -56,6 +49,32 @@ def test_a_bare_word_reaches_every_way_a_record_is_named(tmp_path: Path) -> None
         "978-3-16-148410-0",
     ):
         assert keys(manager.find(word)) == ["smith-widgets-2020"], word
+
+
+def test_a_key_prefix_comes_after_a_title_that_equals_the_word(tmp_path: Path) -> None:
+    manager = library(tmp_path)
+    manager.add({"title": "Elsewhere"}, type="article-journal", key="smithson2020")
+    manager.add({"title": "Smith"}, type="article-journal", key="title-owns-the-word")
+
+    assert keys(manager.find("smith")) == ["title-owns-the-word", "smithson2020"]
+
+
+def test_an_identifier_containment_comes_after_a_title_that_equals_the_word(
+    tmp_path: Path,
+) -> None:
+    manager = library(tmp_path)
+    manager.add({"title": "Unrelated", "DOI": "10.1000/xyz"}, key="with-doi")
+    manager.add({"title": "xyz"}, key="title-owns-the-word")
+
+    assert keys(manager.find("xyz")) == ["title-owns-the-word", "with-doi"]
+
+
+def test_a_bare_word_does_not_reach_a_field_the_glossary_leaves_out(tmp_path: Path) -> None:
+    manager = library(tmp_path)
+    manager.add({"title": "Nothing to see", "abstract": "esoteric-token"}, key="hidden")
+
+    assert keys(manager.find("abstract:esoteric-token")) == ["hidden"]
+    assert keys(manager.find("esoteric-token")) == []
 
 
 def test_an_exact_key_puts_its_record_before_a_title_that_contains_the_word(

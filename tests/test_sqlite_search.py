@@ -16,12 +16,12 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
-import pytest
 from support import paper
 
 from pyrefman import Query, Reference, ReferenceManager
-from pyrefman.adapters.sqlite import STRUCTURE_VERSION, SqliteRepository
-from pyrefman.core.query import FOLD_VERSION, search_text
+from pyrefman.adapters.sqlite import ID_BATCH, STRUCTURE_VERSION, SqliteRepository
+from pyrefman.core.fields import search_text
+from pyrefman.core.fold import FOLD_VERSION
 from pyrefman.plugins import Registry
 
 #: Seeded, so a failure names the records and query that produced it.
@@ -170,7 +170,9 @@ def test_a_query_value_is_answered_alike_too(tmp_path: Path) -> None:
     scan = scanned(tmp_path, generated_records(rng))
     store, _ = stored(tmp_path, scan)
 
-    query = Query.term("widgets") | (Query.field("author", "smith") & Query.field("year", ">=2000"))
+    query = Query.term("widgets") | (
+        Query.field("author", value="smith") & Query.field("year", ">=", "2000")
+    )
     assert keys(store.find(query)) == keys(scan.find(query))
 
 
@@ -183,18 +185,17 @@ def test_a_short_term_answers_like_the_scan(tmp_path: Path) -> None:
         assert keys(store.find(text)) == keys(scan.find(text)), text
 
 
-def test_a_narrowing_that_exceeds_one_id_batch_answers_every_row(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # The batch keeps SQLite's parameter list short. Lower it so a handful of records
-    # crosses the boundary; the answer must not depend on how many batches there were.
-    monkeypatch.setattr("pyrefman.adapters.sqlite.ID_BATCH", 2)
-    rng = random.Random(SEED)
-    scan = scanned(tmp_path, generated_records(rng))
+def test_a_narrowing_that_exceeds_one_id_batch_answers_every_row(tmp_path: Path) -> None:
+    # The batch keeps SQLite's parameter list short. Seeding more records than one batch
+    # holds puts the boundary in the way of the answer, and the answer must not depend on
+    # how many batches there were.
+    count = ID_BATCH + 25
+    records = [{"title": f"Widgets {index}"} for index in range(count)]
+    scan = scanned(tmp_path, records)
     store, _ = stored(tmp_path, scan)
 
-    for text in generated_queries(rng):
-        assert keys(store.find(text)) == keys(scan.find(text)), text
+    assert len(scan.find("widgets")) == count, "the narrowing leaves more than one batch"
+    assert keys(store.find("widgets")) == keys(scan.find("widgets"))
 
 
 def sqlite_library(tmp_path: Path) -> tuple[ReferenceManager, SqliteRepository]:
@@ -273,7 +274,8 @@ def test_check_reports_the_trigram_mode_and_a_current_index(tmp_path: Path) -> N
     assert report.clean, "total and clean stay about layout findings"
 
 
-def test_a_stale_row_makes_check_name_the_problem(tmp_path: Path) -> None:
+def test_storage_contract_a_stale_row_makes_check_name_the_problem(tmp_path: Path) -> None:
+    """The subject is the stored row: the fold version is edited directly."""
     manager, repository = sqlite_library(tmp_path)
     reference = manager.add(
         {"title": "On Widgets", "author": [{"family": "Smith", "given": "Jane"}]},
@@ -312,7 +314,10 @@ def row_of(path: Path, reference_id: str) -> tuple[str, int]:
     return row[0], row[1]
 
 
-def test_a_row_written_under_an_old_fold_is_rebuilt_on_open(tmp_path: Path) -> None:
+def test_storage_contract_a_row_written_under_an_old_fold_is_rebuilt_on_open(
+    tmp_path: Path,
+) -> None:
+    """The subject is the stored row: its text and fold version are edited directly."""
     rng = random.Random(SEED)
     scan = scanned(tmp_path, generated_records(rng))
     _, repository = stored(tmp_path, scan)
@@ -341,7 +346,8 @@ def test_a_row_written_under_an_old_fold_is_rebuilt_on_open(tmp_path: Path) -> N
     assert row_of(repository.path, reference.id) == (search_text(reference), FOLD_VERSION)
 
 
-def test_deleting_the_stored_text_is_repaired_on_open(tmp_path: Path) -> None:
+def test_storage_contract_deleting_the_stored_text_is_repaired_on_open(tmp_path: Path) -> None:
+    """The subject is the stored row: its search text is blanked directly."""
     rng = random.Random(SEED)
     scan = scanned(tmp_path, generated_records(rng))
     _, repository = stored(tmp_path, scan)
@@ -363,7 +369,10 @@ def test_deleting_the_stored_text_is_repaired_on_open(tmp_path: Path) -> None:
             assert keys(manager.find(text)) == keys(scan.find(text)), text
 
 
-def test_a_table_without_the_search_columns_is_repaired_on_open(tmp_path: Path) -> None:
+def test_storage_contract_a_table_without_the_search_columns_is_repaired_on_open(
+    tmp_path: Path,
+) -> None:
+    """The subject is the database file: an older table is written without the columns."""
     scan = ReferenceManager(tmp_path / "scan", registry=Registry())
     scan.add(
         {"title": "On Widgets", "author": [{"family": "Smith", "given": "Jane"}]},
@@ -435,7 +444,10 @@ def test_the_index_holds_the_folded_text_so_a_query_reaches_another_spelling(
         assert keys(manager.find(text)) == ["muller2020"], text
 
 
-def test_a_stale_index_entry_does_not_change_an_answer(tmp_path: Path) -> None:
+def test_storage_contract_a_stale_index_entry_does_not_change_an_answer(
+    tmp_path: Path,
+) -> None:
+    """The subject is the projection: a row is inserted into it directly."""
     rng = random.Random(SEED)
     scan = scanned(tmp_path, generated_records(rng))
     store, repository = stored(tmp_path, scan)
@@ -453,7 +465,10 @@ def test_a_stale_index_entry_does_not_change_an_answer(tmp_path: Path) -> None:
         assert keys(store.find(text)) == before[text], text
 
 
-def test_rebuilding_the_index_from_the_stored_text_keeps_the_answers(tmp_path: Path) -> None:
+def test_storage_contract_rebuilding_the_index_from_the_stored_text_keeps_the_answers(
+    tmp_path: Path,
+) -> None:
+    """The subject is the projection: it is emptied directly and must heal on open."""
     rng = random.Random(SEED)
     scan = scanned(tmp_path, generated_records(rng))
     store, repository = stored(tmp_path, scan)
@@ -478,7 +493,10 @@ def test_rebuilding_the_index_from_the_stored_text_keeps_the_answers(tmp_path: P
             assert keys(store.find(text)) == before[text], text
 
 
-def test_an_index_filled_under_an_older_fold_is_rebuilt_on_open(tmp_path: Path) -> None:
+def test_storage_contract_an_index_filled_under_an_older_fold_is_rebuilt_on_open(
+    tmp_path: Path,
+) -> None:
+    """The subject is the projection: its rows and the fold it was filled under are edited."""
     rng = random.Random(SEED)
     scan = scanned(tmp_path, generated_records(rng))
     store, repository = stored(tmp_path, scan)
@@ -507,7 +525,8 @@ def test_an_index_filled_under_an_older_fold_is_rebuilt_on_open(tmp_path: Path) 
             assert keys(store.find(text)) == before[text], text
 
 
-def test_deleting_the_index_table_and_reopening_heals_it(tmp_path: Path) -> None:
+def test_storage_contract_deleting_the_index_table_and_reopening_heals_it(tmp_path: Path) -> None:
+    """The subject is the database file: the projection table is dropped directly."""
     rng = random.Random(SEED)
     scan = scanned(tmp_path, generated_records(rng))
     store, repository = stored(tmp_path, scan)
@@ -645,11 +664,10 @@ def best_query_milliseconds(manager: ReferenceManager, text: str, runs: int = 5)
     return min(samples)
 
 
-def test_ten_thousand_records_answer_a_field_query_under_the_committed_times(
+def test_storage_contract_ten_thousand_records_answer_a_field_query_under_the_committed_times(
     tmp_path: Path,
 ) -> None:
-    # Storage contract: the rows are seeded in one transaction. The subject is the query
-    # path, not the write path, so ten thousand committing save() calls are not the point.
+    """The subject is the query path; the rows are seeded in one transaction, not saved."""
     database = tmp_path / "large.sqlite"
     seed_ten_thousand(database, 10_000)
     fallback_database = tmp_path / "large-fallback.sqlite"
@@ -674,6 +692,18 @@ def test_ten_thousand_records_answer_a_field_query_under_the_committed_times(
     expected = keys(indexed.find(query))
     assert expected == keys(fallback.find(query)), "the two paths answer alike"
     assert len(expected) == 100
+
+    # Each path must prove the mode it measures: the timing below is a claim about the
+    # trigram index and about comparing the stored text, not about whatever happened to run.
+    indexed_search = indexed.check().search
+    fallback_search = fallback.check().search
+    assert indexed_search is not None and fallback_search is not None
+    assert (indexed_search.mode, indexed_search.current) == ("trigram", True), (
+        "the timed path has to be the trigram index"
+    )
+    assert (fallback_search.mode, fallback_search.current) == ("text", True), (
+        "the timed path has to be the comparison over the stored text"
+    )
 
     indexed_ms = best_query_milliseconds(indexed, query)
     fallback_ms = best_query_milliseconds(fallback, query)

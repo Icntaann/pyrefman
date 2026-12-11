@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from support import library
+
 from pyrefman import Query, Reference, ReferenceManager
 from pyrefman.plugins import Registry
 
@@ -55,10 +57,6 @@ class EverythingSearcher:
         """
         self.queries.append(query)
         return list(reversed(self.references))
-
-
-def library(tmp_path: Path) -> ReferenceManager:
-    return ReferenceManager(tmp_path / "library", registry=Registry())
 
 
 def test_find_asks_the_searcher_and_returns_the_scan_answer(tmp_path: Path) -> None:

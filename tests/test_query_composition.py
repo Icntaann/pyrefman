@@ -11,18 +11,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from support import keys, library
 
 from pyrefman import Query, ReferenceManager
 from pyrefman.core.query import QuerySyntaxError
 from pyrefman.plugins import Registry
-
-
-def library(tmp_path: Path) -> ReferenceManager:
-    return ReferenceManager(tmp_path / "library", registry=Registry())
-
-
-def keys(found: list) -> list[str]:
-    return [reference.citation_key for reference in found]
 
 
 def test_a_disjunction_is_the_union_of_its_sides(tmp_path: Path) -> None:
@@ -127,7 +120,7 @@ def test_a_query_built_in_code_and_written_as_text_find_the_same_order(tmp_path:
         key="smith-2005",
     )
 
-    built = Query.field("author", "smith") & Query.field("issued", "2010", ">=")
+    built = Query.field("author", value="smith") & Query.field("issued", ">=", "2010")
     from_text = manager.find("author:smith issued:>=2010")
 
     assert keys(from_text) == ["smith-2015"]
@@ -149,10 +142,10 @@ def test_a_collection_built_in_code_finds_what_the_text_form_finds(tmp_path: Pat
 
 def test_an_exact_key_leads_even_when_another_record_matches_on_title(tmp_path: Path) -> None:
     manager = library(tmp_path)
-    manager.add({"title": "Something else"}, key="z-smith2020")
+    manager.add({"title": "Something else"}, key="smith2020")
     manager.add({"title": "smith2020 reconsidered"}, key="a-title-mentions")
 
-    assert keys(manager.find("smith2020")) == ["z-smith2020", "a-title-mentions"]
+    assert keys(manager.find("smith2020")) == ["smith2020", "a-title-mentions"]
 
 
 def test_a_title_only_query_orders_by_citation_key(tmp_path: Path) -> None:

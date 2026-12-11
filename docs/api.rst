@@ -36,7 +36,9 @@ cancelled. Text that cannot be a query raises ``QuerySyntaxError``. Every text a
 touches goes through one fold, in the core, before anything is stored, compared or indexed
 (ADR-0021); ``FOLD_VERSION`` names the rule, and the text a record contributes — its search
 text — is built from it. A Searcher may narrow the candidates but never decides: ``matches``
-and ``rank`` are the one answer every path shares (ADR-0020).
+and ``rank`` are the one answer every path shares (ADR-0020). The register and the search
+text live in ``pyrefman.core.fields``, the fold in ``pyrefman.core.fold`` and the ranking in
+``pyrefman.core.ranking``; ``pyrefman.core.query`` holds the algebra and the text form.
 
 .. autosummary::
    :toctree: generated
@@ -48,18 +50,20 @@ and ``rank`` are the one answer every path shares (ADR-0020).
    pyrefman.core.query.MatchAll
    pyrefman.core.query.MATCH_ALL
    pyrefman.core.query.Term
-   pyrefman.core.query.Field
+   pyrefman.core.query.FieldQuery
    pyrefman.core.query.And
    pyrefman.core.query.Or
    pyrefman.core.query.Not
-   pyrefman.core.query.FieldSpec
-   pyrefman.core.query.FIELDS
-   pyrefman.core.query.field_spec
-   pyrefman.core.query.fold
-   pyrefman.core.query.search_text
-   pyrefman.core.query.matches
-   pyrefman.core.query.rank
-   pyrefman.core.query.matching
+   pyrefman.core.fold.fold
+   pyrefman.core.fold.FOLD_VERSION
+   pyrefman.core.fields.FieldSpec
+   pyrefman.core.fields.FIELDS
+   pyrefman.core.fields.field_spec
+   pyrefman.core.fields.search_text
+   pyrefman.core.fields.narrowing_needle
+   pyrefman.core.ranking.matches
+   pyrefman.core.ranking.rank
+   pyrefman.core.ranking.matching
 
 Ports
 -----
@@ -79,6 +83,7 @@ The protocols a plugin implements. A plugin depends on these, never on an adapte
    pyrefman.ports.Repository
    pyrefman.ports.Organizer
    pyrefman.ports.Searcher
+   pyrefman.ports.SearchStatusProvider
 
 Selection
 ---------

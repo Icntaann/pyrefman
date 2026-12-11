@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
+from .core.conformance import SearchStatus
 from .core.importing import ImportedEntry, SourceReading
 from .core.model import Reference
 from .core.query import Query
@@ -198,6 +199,9 @@ class Repository(Protocol):
     A repository is the only thing that knows where bytes live. The core never turns a
     reference into a path, so a database-backed or remote store fits behind the same
     interface.
+
+    A store that keeps a derived index may also implement ``SearchStatusProvider``, which
+    is how ``check()`` learns what answers a query without assuming a store keeps one.
     """
 
     def save(self, reference: Reference) -> None:
@@ -321,6 +325,33 @@ class Searcher(Protocol):
         list of Reference
             References to consider, in any order. Omitting one the core would have
             matched is the one mistake this port does not allow.
+        """
+
+        ...
+
+
+@runtime_checkable
+class SearchStatusProvider(Protocol):
+    """A repository that can say what answers a query, and whether it is current.
+
+    Optional in the way ``Organizer`` is: a store that keeps no derived search text simply
+    does not implement it, and ``check()`` then reports no search status at all rather than
+    guessing one.
+
+    Notes
+    -----
+    The core asks for this capability with ``isinstance`` and never requires it, so an
+    existing repository keeps working as it is.
+    """
+
+    def search_status(self) -> SearchStatus:
+        """Report what answers a query and whether what it reads is up to date.
+
+        Returns
+        -------
+        SearchStatus
+            ``mode`` names what answers — the scan, the stored text or an index over it —
+            ``current`` says whether that is up to date, and ``problem`` says why not.
         """
 
         ...

@@ -10,10 +10,12 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from support import library
 
 from pyrefman import MatchAll, Query, Reference, ReferenceManager
-from pyrefman.core.query import FOLD_VERSION, fold, matches, rank, search_text
-from pyrefman.plugins import Registry
+from pyrefman.core.fields import search_text
+from pyrefman.core.fold import FOLD_VERSION, fold
+from pyrefman.core.ranking import matches, rank
 
 WIDGETS = {
     "title": "Über Größen",
@@ -24,10 +26,6 @@ WIDGETS = {
     "DOI": "10.1000/über",
     "ISBN": "978-3-16-148410-0",
 }
-
-
-def library(tmp_path: Path) -> ReferenceManager:
-    return ReferenceManager(tmp_path / "library", registry=Registry())
 
 
 def stored(tmp_path: Path) -> tuple[ReferenceManager, Reference]:

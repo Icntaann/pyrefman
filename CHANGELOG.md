@@ -7,6 +7,11 @@ separately, so one entry per package.
 
 **Added**
 
+- `check()` learns what answers a query through a port of its own:
+  `SearchStatusProvider`, whose `search_status()` reports the mode, whether the text is
+  current and what is wrong when it is not. The directory store and the SQLite store
+  implement it; a store that keeps no derived text implements nothing and reports no
+  status, and the core asks with `isinstance` instead of guessing from an attribute.
 - `find` takes a query value as well as text. `Query.term("muller")`, `Query.match_all()`
   and `Query.from_text("…")` build the closed set of immutable nodes ADR-0019 describes;
   `MatchAll()` matches every record, so `find("")` needs no special case. `Query`, `Term`
@@ -73,6 +78,28 @@ separately, so one entry per package.
 
 **Changed**
 
+- The SQLite searcher is the store's own again. It is constructed with the connection and
+  whether the trigram index answers, and narrows from `bib_references` and the projection
+  itself instead of forwarding to the repository. Which comparisons the stored text can
+  answer is the register's decision, through `pyrefman.core.fields.narrowing_needle`: every
+  kind of field is declared narrowable (`NARROWABLE_KINDS`) or impossible for the text to
+  answer (`UNNARROWABLE_KINDS`), so a kind added later cannot silently fall out of
+  narrowing.
+- `pyrefman.core.query` is split by reason to change, and three of its neighbours are new:
+  `pyrefman.core.fold` holds the one fold and `FOLD_VERSION`, `pyrefman.core.fields` the
+  register, the field comparisons, `search_text` and the folded needle a comparison can be
+  narrowed with, and `pyrefman.core.ranking` `matches`, `rank` and `matching`. The algebra
+  and its text form stay in `pyrefman.core.query`. An import of `fold`, `FOLD_VERSION`,
+  `FIELDS`, `FieldSpec`, `field_spec`, `search_text`, `matches`, `rank` or `matching` from
+  `pyrefman.core.query` moves with them; nothing else changes.
+- The query nodes are value objects a caller constructs by keyword: `Term`, `FieldQuery`,
+  `And`, `Or`, `Not`, `MatchAll`, `FieldSpec` and `SearchStatus` are all `kw_only`, so a
+  field added to one of them later cannot silently rebind an earlier argument.
+  `FieldQuery` is the node `Field` used to be — the glossary keeps *Field* for a value a
+  Reference carries and *Field query* for the question — and stays reachable through
+  `Query.field(...)`. That constructor now takes the parts in the order the text form
+  writes them, `Query.field(name, operator, value)`, so `author:==smith` is
+  `Query.field("author", "==", "smith")` written down.
 - A Source returns its reading instead of yielding records: `Source.read()` returns a
   `SourceReading` carrying `records` and `warnings`, and the core takes that value whole
   before it writes anything, so a Source that raises still costs the import and leaves no
@@ -98,14 +125,23 @@ separately, so one entry per package.
 - Search results come back most specific first: an exact hit on a key, an alias or an
   identifier leads, then a title hit, then a name, then other text, equality before prefix
   before containment, and the citation key — then the record's identity when two records
-  share a key — ends the tuple, so the order is total. It depends on the records and the
-  query alone: two calls agree, a reopened library agrees, and `find("")` now comes back in
-  citation-key order rather than the order the records were added in. A disjunction is as
-  close as its closest matching branch and a negation adds nothing to the rank, so a record
-  is placed by what it was found by.
+  share a key — ends the tuple, so the order is total. Only an equality counts as identity:
+  a key or an identifier that merely contains the word is other text, so a title that
+  equals the word still leads. The order depends on the records and the query alone: two
+  calls agree, a reopened library agrees, and `find("")` now comes back in citation-key
+  order rather than the order the records were added in. A disjunction is as close as its
+  closest matching branch and a negation adds nothing to the rank, so a record is placed by
+  what it was found by.
 - A query and the stored text are compared folded, so `10.1000/XYZ` finds `10.1000/xyz`,
   `jane` finds the given name it belongs to, and identifiers are reachable by a bare word
   where before only the title, the keys and the family names were.
+- A bare word reaches what makes a reference recognisable and nothing else: the title, every
+  key and alias, every name spelling and the identifiers. An abstract, a publisher, a note,
+  a filed collection or a type is answered only when the query names the field, as the
+  glossary's *Term* says; the search text an index narrows with still carries every field.
+- A regular expression a query cannot compile is refused when the query is built, as
+  `QuerySyntaxError`, rather than when a record happens to be compared: `find("title:~[")`
+  raises on an empty library too.
 
 ## pyrefman-doi 0.1.0a1 — 2026-12-09
 

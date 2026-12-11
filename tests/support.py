@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from pyrefman import ReferenceManager
+from pyrefman import Reference, ReferenceManager
 from pyrefman.adapters import RECORD_NAME, DefaultLayout, DirectoryRepository
 from pyrefman.core.importing import ImportedEntry
 from pyrefman.core.keys import default_key
@@ -32,6 +32,41 @@ SHAPES = {
     "arxiv": r"(?:arxiv:)?\d{4}\.\d{4,5}(?:v\d+)?",
     "isbn": r"(?:isbn[\s:]*)?(?:97[89][\s-]?)?(?:[\dXx][\s-]?){9}[\dXx]",
 }
+
+
+def library(tmp_path: Path) -> ReferenceManager:
+    """A library under ``tmp_path`` with no plugins installed.
+
+    The registry is empty, so nothing is discovered and nothing warns: a test that runs
+    through the façade names exactly the plugins it uses.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        The test's own directory. The library root is ``tmp_path / "library"``.
+
+    Returns
+    -------
+    ReferenceManager
+        A manager over that root, with an empty registry.
+    """
+    return ReferenceManager(tmp_path / "library", registry=Registry())
+
+
+def keys(found: list[Reference]) -> list[str]:
+    """The citation keys of the references a test found, in the order it got them.
+
+    Parameters
+    ----------
+    found : list of Reference
+        What ``find`` returned.
+
+    Returns
+    -------
+    list of str
+        One citation key per reference.
+    """
+    return [reference.citation_key for reference in found]
 
 
 def stub_kind(scheme: str) -> IdentifierKind:

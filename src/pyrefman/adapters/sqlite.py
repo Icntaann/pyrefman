@@ -12,20 +12,10 @@ from pathlib import Path
 from typing import Self
 
 from ..core.conformance import SearchStatus
+from ..core.fields import field_spec, narrowing_needle, search_text
+from ..core.fold import FOLD_VERSION
 from ..core.model import Reference
-from ..core.query import (
-    FOLD_VERSION,
-    And,
-    Field,
-    MatchAll,
-    Not,
-    Or,
-    Query,
-    Term,
-    field_spec,
-    fold,
-    search_text,
-)
+from ..core.query import And, FieldQuery, MatchAll, Not, Or, Query, Term
 from ..core.reconcile import Finding, ReconcileReport
 from ..ports import Searcher
 
@@ -38,14 +28,6 @@ STRUCTURE_VERSION = 2
 #: compared over the whole candidate set, which is the rule the trigram index of the next
 #: step relies on (ADR-0020).
 SHORTEST_INDEXED = 3
-
-#: Field kinds whose comparison is a substring test over the folded atoms the search text
-#: already holds. A date or a number is left out: ``2020-3`` equals ``2020-03`` without
-#: occurring in it, so the text cannot answer it soundly.
-INDEXED_KINDS = frozenset({"text", "name", "key", "type", "attachment", "collection"})
-
-#: Comparisons whose match implies the folded value occurs in the search text.
-INDEXED_COMPARISONS = frozenset({"", "==", "^"})
 
 #: How many ids one ``IN`` clause names. SQLite takes a few hundred parameters, not the
 #: thousands a broad query in a large library selects.
@@ -215,7 +197,7 @@ class SqliteRepository:
             :meth:`reconcile` instead of taking the whole call down.
         """
         rows = self._connection.execute("SELECT document FROM bib_references").fetchall()
-        return [reference for reference in map(self._decode, rows) if reference is not None]
+        return [reference for reference in map(_decode, rows) if reference is not None]
 
     def get(self, reference_id: str) -> Reference | None:
         """One record, by identity, from a single row.
@@ -233,7 +215,7 @@ class SqliteRepository:
         row = self._connection.execute(
             "SELECT document FROM bib_references WHERE id = ?", (reference_id,)
         ).fetchone()
-        return self._decode(row) if row else None
+        return _decode(row) if row else None
 
     def find_by_key(self, key: str) -> Reference | None:
         """The record a citation key or alias names.
@@ -299,7 +281,7 @@ class SqliteRepository:
         ).fetchall()
         stale: list[str] = []
         for reference_id, key, stored, version, document in rows:
-            reference = self._decode((document,))
+            reference = _decode((document,))
             if reference is None:
                 continue
             if _stale_text(stored, version, search_text(reference)):
@@ -337,7 +319,7 @@ class SqliteRepository:
             and never too few, so the core evaluates the same query over what comes back
             and the answer is the one the scan gives.
         """
-        return _SqliteSearcher(self)
+        return _SqliteSearcher(self._connection, trigram=self._trigram_available)
 
     def reconcile(self) -> ReconcileReport:
         """Report rows that no longer parse.
@@ -355,7 +337,7 @@ class SqliteRepository:
         report = ReconcileReport()
         rows = self._connection.execute("SELECT id, document FROM bib_references").fetchall()
         for reference_id, document in rows:
-            if self._decode((document,)) is None:
+            if _decode((document,)) is None:
                 report.orphaned.append(Finding(path=self.path, reference_id=reference_id))
         return report
 
@@ -396,7 +378,7 @@ class SqliteRepository:
         ).fetchall()
         updates: list[tuple[str, int, str]] = []
         for reference_id, stored, version, document in rows:
-            reference = self._decode((document,))
+            reference = _decode((document,))
             if reference is None:
                 continue
             fresh = search_text(reference)
@@ -504,75 +486,6 @@ class SqliteRepository:
                 ],
             )
 
-    def _candidates(self, query: Query) -> list[Reference]:
-        """Decode the rows a query's narrowing left, or every row when it left all."""
-        ids = self._narrow(query)
-        if ids is None:
-            return self.all()
-        references: list[Reference] = []
-        ordered = list(ids)
-        for start in range(0, len(ordered), ID_BATCH):
-            chunk = ordered[start : start + ID_BATCH]
-            placeholders = ",".join("?" * len(chunk))
-            rows = self._connection.execute(
-                f"SELECT document FROM bib_references WHERE id IN ({placeholders})",
-                tuple(chunk),
-            ).fetchall()
-            references.extend(
-                reference for reference in map(self._decode, rows) if reference is not None
-            )
-        return references
-
-    def _narrow(self, query: Query) -> set[str] | None:
-        """The ids a query cannot match outside, or ``None`` for every row.
-
-        A union is all rows as soon as one child is, an intersection drops the children
-        that narrowed nothing, and a negation narrows nothing at all: a narrow answer may
-        never depend on what a negative child would have excluded.
-        """
-        if isinstance(query, (MatchAll, Not)):
-            return None
-        if isinstance(query, (And, Or)):
-            children = [self._narrow(child) for child in query.children]
-            if isinstance(query, And):
-                narrowed: set[str] | None = None
-                for ids in children:
-                    if ids is None:
-                        continue
-                    narrowed = ids if narrowed is None else narrowed & ids
-                return narrowed
-            if any(ids is None for ids in children):
-                return None
-            union: set[str] = set()
-            for ids in children:
-                assert ids is not None
-                union |= ids
-            return union
-        if isinstance(query, Term):
-            needle: str | None = query.text
-        elif isinstance(query, Field):
-            needle = _field_needle(query)
-        else:
-            return None
-        if needle is None or len(needle) < SHORTEST_INDEXED:
-            return None
-        if self._trigram_available:
-            rows = self._connection.execute(
-                f"SELECT reference_id FROM {SEARCH_INDEX} WHERE {SEARCH_INDEX} MATCH ?",
-                (_fts_phrase(needle),),
-            ).fetchall()
-        else:
-            rows = self._connection.execute(
-                "SELECT id FROM bib_references WHERE instr(search_text, ?) > 0", (needle,)
-            ).fetchall()
-        return {row[0] for row in rows}
-
-    def _decode(self, row: tuple[str]) -> Reference | None:
-        try:
-            return Reference.from_csl(json.loads(row[0]))
-        except (TypeError, ValueError, KeyError, AttributeError):
-            return None
-
     def close(self) -> None:
         """Close the connection.
 
@@ -613,47 +526,33 @@ def _fts_phrase(needle: str) -> str:
     return '"' + needle.replace('"', '""') + '"'
 
 
-def _field_needle(query: Field) -> str | None:
-    """The folded text a matching field query cannot avoid containing.
-
-    Parameters
-    ----------
-    query : Field
-        The field comparison.
-
-    Returns
-    -------
-    str or None
-        The folded value when a match implies it occurs in the record's search text, or
-        ``None`` when the comparison cannot be answered from that text — a regular
-        expression, an ordering comparison, or a date or number that compares by value
-        rather than spelling.
-    """
-    spec = field_spec(query.name)
-    if spec is None or query.operator not in INDEXED_COMPARISONS:
+def _decode(row: tuple[str]) -> Reference | None:
+    """One stored document, or ``None`` when it no longer parses."""
+    try:
+        return Reference.from_csl(json.loads(row[0]))
+    except (TypeError, ValueError, KeyError, AttributeError):
         return None
-    if spec.kind not in INDEXED_KINDS:
-        return None
-    if spec.kind == "collection":
-        return fold(query.value.strip().rstrip("/"))
-    return fold(query.value)
 
 
 class _SqliteSearcher:
-    """The repository's own searcher: a superset from the stored text and its index.
+    """A superset from the stored text and the trigram index over it.
 
-    The trigram projection narrows where the SQLite build provides one; otherwise the
-    same folded text is compared directly. Either path returns a superset and the core
-    decides, so the answer is always the scan's.
+    The trigram projection narrows where the SQLite build provides one; otherwise the same
+    folded text is compared directly. Either path returns a superset and the core decides,
+    so the answer is always the scan's. It reads the connection it was built with, so it
+    holds no reference to the repository and needs nothing from it but the text.
 
     Parameters
     ----------
-    repository : SqliteRepository
-        The store whose connection and stored search text it reads.
+    connection : sqlite3.Connection
+        The store's open connection, whose ``bib_references`` and index it reads.
+    trigram : bool
+        Whether the trigram projection answers, or the stored text is compared directly.
     """
 
-    def __init__(self, repository: SqliteRepository) -> None:
-        self._repository = repository
+    def __init__(self, connection: sqlite3.Connection, *, trigram: bool) -> None:
+        self._connection = connection
+        self._trigram = trigram
 
     def candidates(self, query: Query) -> list[Reference]:
         """Return every row the query could match, in no particular order.
@@ -668,4 +567,72 @@ class _SqliteSearcher:
         list of Reference
             The rows the stored text left, decoded; the core filters and orders them.
         """
-        return self._repository._candidates(query)
+        ids = self._narrow(query)
+        if ids is None:
+            rows = self._connection.execute("SELECT document FROM bib_references").fetchall()
+            return [reference for reference in map(_decode, rows) if reference is not None]
+        references: list[Reference] = []
+        ordered = list(ids)
+        for start in range(0, len(ordered), ID_BATCH):
+            chunk = ordered[start : start + ID_BATCH]
+            placeholders = ",".join("?" * len(chunk))
+            rows = self._connection.execute(
+                f"SELECT document FROM bib_references WHERE id IN ({placeholders})",
+                tuple(chunk),
+            ).fetchall()
+            references.extend(reference for reference in map(_decode, rows) if reference)
+        return references
+
+    def _narrow(self, query: Query) -> set[str] | None:
+        """The ids a query cannot match outside, or ``None`` for every row.
+
+        A union is all rows as soon as one child is, an intersection drops the children
+        that narrowed nothing, and a negation narrows nothing at all: a narrow answer may
+        never depend on what a negative child would have excluded.
+        """
+        if isinstance(query, (MatchAll, Not)):
+            return None
+        if isinstance(query, (And, Or)):
+            children = [self._narrow(child) for child in query.children]
+            if isinstance(query, And):
+                narrowed: set[str] | None = None
+                for ids in children:
+                    if ids is None:
+                        continue
+                    narrowed = ids if narrowed is None else narrowed & ids
+                return narrowed
+            if any(ids is None for ids in children):
+                return None
+            union: set[str] = set()
+            for ids in children:
+                assert ids is not None
+                union |= ids
+            return union
+        needle = self._needle(query)
+        if needle is None or len(needle) < SHORTEST_INDEXED:
+            return None
+        if self._trigram:
+            rows = self._connection.execute(
+                f"SELECT reference_id FROM {SEARCH_INDEX} WHERE {SEARCH_INDEX} MATCH ?",
+                (_fts_phrase(needle),),
+            ).fetchall()
+        else:
+            rows = self._connection.execute(
+                "SELECT id FROM bib_references WHERE instr(search_text, ?) > 0", (needle,)
+            ).fetchall()
+        return {row[0] for row in rows}
+
+    def _needle(self, query: Query) -> str | None:
+        """The folded text one leaf cannot match without, or ``None`` for every row.
+
+        A term is its own text; a field query asks the register, which decides for its kind
+        whether a match implies the value occurs in the search text.
+        """
+        if isinstance(query, Term):
+            return query.text
+        if isinstance(query, FieldQuery):
+            spec = field_spec(query.name)
+            if spec is None:
+                return None
+            return narrowing_needle(spec, query.operator, query.value)
+        return None

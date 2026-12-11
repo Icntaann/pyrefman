@@ -35,7 +35,7 @@ class Misplaced:
     reason: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class SearchStatus:
     """What answers a query, and whether what it reads is current.
 

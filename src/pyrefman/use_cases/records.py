@@ -11,7 +11,8 @@ from ..core.merge import MergeReport
 from ..core.merge import merge as merge_references
 from ..core.model import KEY_PATTERN, Reference, validate_key
 from ..core.payload import FieldPayload, reference_from
-from ..core.query import MATCH_ALL, Query, matching
+from ..core.query import MATCH_ALL, Query
+from ..core.ranking import matching
 from ..core.resolution import ResolutionReport, resolve
 from .context import LibraryContext
 
