@@ -61,6 +61,15 @@ separately, so one entry per package.
   rebuilds a row written under another fold on open, and repairs a table from an older
   schema instead of failing. `check()` reports a `SearchStatus`: what answers a query — the
   scan or the stored text — and whether what it reads is current.
+- The SQLite store projects that folded text into an FTS5 trigram index, kept current by
+  triggers on insert, update and delete, so a field query over ten thousand records answers
+  in milliseconds while the text is compared for the fallback; the index still only
+  narrows and the core decides (ADR-0020). It is rebuilt from the stored text when the
+  fold or the structure changed or its rows no longer match the record table, `check()`
+  reports mode `trigram`, and a SQLite without FTS5 answers every query by comparing the
+  same text while `check()` names the unavailable index. `SqliteRepository(...,
+  trigram=False)` forces that fallback, so the differential test can put it in front of
+  every query.
 
 **Changed**
 

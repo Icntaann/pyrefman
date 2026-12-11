@@ -30,8 +30,9 @@ from ..core.reconcile import Finding, ReconcileReport
 from ..ports import Searcher
 
 #: The version of the table this module writes. Raising it is how a future change to the
-#: columns is repaired on open instead of failing to read an older database.
-STRUCTURE_VERSION = 1
+#: columns is repaired on open instead of failing to read an older database. Version 2
+#: adds the key/value side table and the trigram projection over the stored text.
+STRUCTURE_VERSION = 2
 
 #: The shortest folded needle the stored text answers by substring. Below this a term is
 #: compared over the whole candidate set, which is the rule the trigram index of the next
@@ -71,7 +72,52 @@ CREATE TABLE IF NOT EXISTS bib_reference_keys (
     reference_id  TEXT NOT NULL,
     is_alias      INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS bib_meta (
+    key           TEXT PRIMARY KEY,
+    value         TEXT NOT NULL
+);
 """
+
+#: The FTS5 table that projects each row's folded text. It is an accelerator only: an extra
+#: row merely adds a candidate the core then rejects, and a missing row is a bug the
+#: differential test catches, so it is rebuilt from ``bib_references.search_text`` as soon
+#: as it cannot be trusted (ADR-0020).
+SEARCH_INDEX = "bib_search"
+
+#: The keys under which the projection remembers the fold and structure that filled it.
+#: Either disagreeing is the signal to rebuild from the stored text.
+INDEX_FOLD_KEY = "search_index_fold_version"
+INDEX_STRUCTURE_KEY = "search_index_structure_version"
+
+#: The projection, created only where SQLite provides FTS5 and the trigram tokenizer.
+#: Creating it is the availability test: a build without either raises
+#: ``sqlite3.OperationalError``, which is caught on open and leaves every query answered
+#: by comparing the same text.
+SEARCH_INDEX_SCHEMA = f"""
+CREATE VIRTUAL TABLE IF NOT EXISTS {SEARCH_INDEX}
+USING fts5(reference_id UNINDEXED, search_text, tokenize='trigram')
+"""
+
+#: The triggers that keep the projection current on every write path. An update replaces
+#: the row rather than adding a second one, so a rewritten record stops answering to its
+#: old text, and a delete removes it.
+SEARCH_INDEX_TRIGGERS = (
+    (
+        f"CREATE TRIGGER IF NOT EXISTS {SEARCH_INDEX}_ai AFTER INSERT ON bib_references "
+        f"BEGIN INSERT INTO {SEARCH_INDEX}(reference_id, search_text) "
+        "VALUES (new.id, new.search_text); END"
+    ),
+    (
+        f"CREATE TRIGGER IF NOT EXISTS {SEARCH_INDEX}_au AFTER UPDATE OF search_text "
+        f"ON bib_references BEGIN DELETE FROM {SEARCH_INDEX} WHERE reference_id = old.id; "
+        f"INSERT INTO {SEARCH_INDEX}(reference_id, search_text) "
+        "VALUES (new.id, new.search_text); END"
+    ),
+    (
+        f"CREATE TRIGGER IF NOT EXISTS {SEARCH_INDEX}_ad AFTER DELETE ON bib_references "
+        f"BEGIN DELETE FROM {SEARCH_INDEX} WHERE reference_id = old.id; END"
+    ),
+)
 
 
 class SqliteRepository:
@@ -85,6 +131,12 @@ class SqliteRepository:
     path : str or pathlib.Path
         The database file. Its directory is created when missing, and the schema is
         brought up to date on open.
+    trigram : bool, default: True
+        Whether to keep an FTS5 trigram projection over the folded search text. ``True``
+        still falls back to comparing the text when the SQLite build has no FTS5 or no
+        trigram tokenizer; ``False`` skips the projection deliberately, which is how a
+        test puts the fallback in front of every query. Either way the answers are the
+        ones the scan gives.
 
     Attributes
     ----------
@@ -97,16 +149,22 @@ class SqliteRepository:
     folded search text lives beside each document, with the version of the fold that
     produced it, so :meth:`searcher` can narrow without reading a document and a record
     written under an older fold is rebuilt rather than trusted (ADR-0020, ADR-0021).
+    Where SQLite provides FTS5, the same folded text is projected into a trigram table
+    kept current by triggers; it only ever narrows, and it is rebuilt from the stored
+    text whenever its version or its row count says it cannot be trusted.
     """
 
-    def __init__(self, path: str | Path) -> None:
+    def __init__(self, path: str | Path, *, trigram: bool = True) -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._trigram_requested = trigram
+        self._trigram_available = False
         self._connection = sqlite3.connect(str(self.path))
         self._connection.executescript(SCHEMA)
         self._repair_structure()
         self._connection.commit()
-        self._rebuild_stale_text()
+        repaired = self._rebuild_stale_text()
+        self._open_search_index(text_repaired=repaired)
 
     # --- Repository ----------------------------------------------------------
     def save(self, reference: Reference) -> None:
@@ -227,9 +285,13 @@ class SqliteRepository:
         Returns
         -------
         SearchStatus
-            Mode ``"text"``. ``current`` is false when a row's text came from another
-            fold version or was blanked while the record still folds to something, and
-            ``problem`` names those rows and the version the text should carry.
+            Mode ``"trigram"`` when the FTS5 projection answers and the text is current,
+            or mode ``"text"`` when queries compare the stored text instead. ``current``
+            is false when a row's text came from another fold version or was blanked
+            while the record still folds to something, and ``problem`` names those rows
+            and the version the text should carry. Without FTS5 ``problem`` says the
+            index is unavailable, which is a capability of the environment and not a
+            stale row.
         """
         rows = self._connection.execute(
             "SELECT id, citation_key, search_text, fold_version, document "
@@ -242,8 +304,18 @@ class SqliteRepository:
                 continue
             if _stale_text(stored, version, search_text(reference)):
                 stale.append(f"{key} ({reference_id})")
+        if not stale and self._trigram_available:
+            return SearchStatus(mode="trigram", current=True)
         if not stale:
-            return SearchStatus(mode="text", current=True)
+            return SearchStatus(
+                mode="text",
+                current=True,
+                problem=(
+                    "the trigram index is unavailable (FTS5 is disabled or this SQLite "
+                    "build lacks its trigram tokenizer); queries compare the stored "
+                    "search text"
+                ),
+            )
         named = ", ".join(stale[:3])
         more = "" if len(stale) <= 3 else f" and {len(stale) - 3} more"
         return SearchStatus(
@@ -306,12 +378,18 @@ class SqliteRepository:
                 )
         self._connection.execute(f"PRAGMA user_version = {STRUCTURE_VERSION}")
 
-    def _rebuild_stale_text(self) -> None:
+    def _rebuild_stale_text(self) -> bool:
         """Recompute the stored text of every row that cannot be trusted.
 
         A row is rebuilt when the fold that produced its text is not this version's, and
         when its text is empty although the record folds to something: deleting the text
         is a repair job, not an instruction to answer every query with nothing.
+
+        Returns
+        -------
+        bool
+            Whether any row was rewritten, which is also a reason to rebuild the index
+            from the repaired text.
         """
         rows = self._connection.execute(
             "SELECT id, search_text, fold_version, document FROM bib_references"
@@ -325,11 +403,105 @@ class SqliteRepository:
             if _stale_text(stored, version, fresh):
                 updates.append((fresh, FOLD_VERSION, reference_id))
         if not updates:
-            return
+            return False
         with self._connection:
             self._connection.executemany(
                 "UPDATE bib_references SET search_text = ?, fold_version = ? WHERE id = ?",
                 updates,
+            )
+        return True
+
+    def _open_search_index(self, *, text_repaired: bool) -> None:
+        """Create the projection and its triggers where the environment provides them.
+
+        Creating the virtual table is the availability test. A build without FTS5 or
+        without the trigram tokenizer raises ``sqlite3.OperationalError``; the triggers
+        are then dropped, because one naming a table SQLite cannot open would make every
+        write fail, and the projection is forgotten so that reopening where it is
+        available rebuilds it from the stored text.
+
+        Parameters
+        ----------
+        text_repaired : bool
+            Whether stored text changed on this open. The triggers did not exist while
+            that repair ran, so the projection must be rebuilt from the repaired text.
+        """
+        if not self._trigram_requested:
+            self._remove_search_triggers()
+            self._forget_search_index()
+            return
+        try:
+            with self._connection:
+                self._connection.execute(SEARCH_INDEX_SCHEMA)
+                # An entry in sqlite_master is not enough: a table written where FTS5
+                # existed must still open here, and querying it proves that it can.
+                self._connection.execute(f"SELECT count(*) FROM {SEARCH_INDEX}").fetchone()
+                for statement in SEARCH_INDEX_TRIGGERS:
+                    self._connection.execute(statement)
+        except sqlite3.OperationalError:
+            self._remove_search_triggers()
+            self._forget_search_index()
+            return
+        self._trigram_available = True
+        if text_repaired or self._search_index_is_stale():
+            self._rebuild_search_index()
+
+    def _remove_search_triggers(self) -> None:
+        """Drop the projection's triggers, which a write would otherwise trip over."""
+        with self._connection:
+            for suffix in ("ai", "au", "ad"):
+                self._connection.execute(f"DROP TRIGGER IF EXISTS {SEARCH_INDEX}_{suffix}")
+
+    def _forget_search_index(self) -> None:
+        """Record that the projection cannot be trusted, so a later open rebuilds it."""
+        with self._connection:
+            self._connection.execute(
+                "DELETE FROM bib_meta WHERE key IN (?, ?)",
+                (INDEX_FOLD_KEY, INDEX_STRUCTURE_KEY),
+            )
+
+    def _search_index_is_stale(self) -> bool:
+        """Whether the projection disagrees with the text it was built from.
+
+        Returns
+        -------
+        bool
+            ``True`` when the fold or the structure changed since the projection was
+            filled, or when its row count no longer matches the record table — the case
+            of a table deleted and recreated empty.
+        """
+        meta = dict(self._connection.execute("SELECT key, value FROM bib_meta").fetchall())
+        if meta.get(INDEX_FOLD_KEY) != str(FOLD_VERSION):
+            return True
+        if meta.get(INDEX_STRUCTURE_KEY) != str(STRUCTURE_VERSION):
+            return True
+        indexed = int(
+            self._connection.execute(f"SELECT count(*) FROM {SEARCH_INDEX}").fetchone()[0]
+        )
+        stored = int(self._connection.execute("SELECT count(*) FROM bib_references").fetchone()[0])
+        return indexed != stored
+
+    def _rebuild_search_index(self) -> None:
+        """Refill the projection from the folded text beside each record.
+
+        A rebuild is not a second fold: it copies the text the scan compares, so the two
+        paths cannot disagree about it. The version that filled the projection is
+        written last, in the same transaction.
+        """
+        if not self._trigram_available:
+            return
+        with self._connection:
+            self._connection.execute(f"DELETE FROM {SEARCH_INDEX}")
+            self._connection.execute(
+                f"INSERT INTO {SEARCH_INDEX}(reference_id, search_text) "
+                "SELECT id, search_text FROM bib_references"
+            )
+            self._connection.executemany(
+                "INSERT OR REPLACE INTO bib_meta (key, value) VALUES (?, ?)",
+                [
+                    (INDEX_FOLD_KEY, str(FOLD_VERSION)),
+                    (INDEX_STRUCTURE_KEY, str(STRUCTURE_VERSION)),
+                ],
             )
 
     def _candidates(self, query: Query) -> list[Reference]:
@@ -384,9 +556,15 @@ class SqliteRepository:
             return None
         if needle is None or len(needle) < SHORTEST_INDEXED:
             return None
-        rows = self._connection.execute(
-            "SELECT id FROM bib_references WHERE instr(search_text, ?) > 0", (needle,)
-        ).fetchall()
+        if self._trigram_available:
+            rows = self._connection.execute(
+                f"SELECT reference_id FROM {SEARCH_INDEX} WHERE {SEARCH_INDEX} MATCH ?",
+                (_fts_phrase(needle),),
+            ).fetchall()
+        else:
+            rows = self._connection.execute(
+                "SELECT id FROM bib_references WHERE instr(search_text, ?) > 0", (needle,)
+            ).fetchall()
         return {row[0] for row in rows}
 
     def _decode(self, row: tuple[str]) -> Reference | None:
@@ -418,6 +596,23 @@ def _stale_text(stored: str, version: int, fresh: str) -> bool:
     return version != FOLD_VERSION or (not stored and bool(fresh))
 
 
+def _fts_phrase(needle: str) -> str:
+    """Quote folded text as one FTS5 phrase, so every character is searched literally.
+
+    Parameters
+    ----------
+    needle : str
+        A folded value of at least :data:`SHORTEST_INDEXED` characters.
+
+    Returns
+    -------
+    str
+        The phrase an FTS5 ``MATCH`` takes; an embedded quote is doubled the way FTS5
+        spells one.
+    """
+    return '"' + needle.replace('"', '""') + '"'
+
+
 def _field_needle(query: Field) -> str | None:
     """The folded text a matching field query cannot avoid containing.
 
@@ -445,7 +640,11 @@ def _field_needle(query: Field) -> str | None:
 
 
 class _SqliteSearcher:
-    """The repository's own searcher: a superset from the stored text, then the core.
+    """The repository's own searcher: a superset from the stored text and its index.
+
+    The trigram projection narrows where the SQLite build provides one; otherwise the
+    same folded text is compared directly. Either path returns a superset and the core
+    decides, so the answer is always the scan's.
 
     Parameters
     ----------

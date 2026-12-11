@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import json
 import random
+import shutil
 import sqlite3
+import sys
+import time
 from dataclasses import replace
 from pathlib import Path
 
@@ -155,8 +158,9 @@ def keys(references: list[Reference]) -> list[str]:
 def test_the_store_answers_every_generated_query_like_the_scan(tmp_path: Path) -> None:
     rng = random.Random(SEED)
     scan = scanned(tmp_path, generated_records(rng))
-    store, _ = stored(tmp_path, scan)
+    store, repository = stored(tmp_path, scan)
 
+    assert repository.search_status().mode == "trigram", "the index is what narrows here"
     for text in generated_queries(rng):
         assert keys(store.find(text)) == keys(scan.find(text)), text
 
@@ -205,7 +209,8 @@ def sqlite_library(tmp_path: Path) -> tuple[ReferenceManager, SqliteRepository]:
 
 
 def test_adding_rewriting_and_deleting_keep_the_stored_text_in_step(tmp_path: Path) -> None:
-    manager, _ = sqlite_library(tmp_path)
+    manager, repository = sqlite_library(tmp_path)
+    assert repository.search_status().mode == "trigram"
     reference = manager.add(
         {"title": "On Widgets", "author": [{"family": "Smith", "given": "Jane"}]},
         type="article-journal",
@@ -226,7 +231,8 @@ def test_adding_rewriting_and_deleting_keep_the_stored_text_in_step(tmp_path: Pa
 
 
 def test_a_merge_updates_the_stored_text(tmp_path: Path) -> None:
-    manager, _ = sqlite_library(tmp_path)
+    manager, repository = sqlite_library(tmp_path)
+    assert repository.search_status().mode == "trigram"
     manager.add(
         {"title": "On Widgets", "author": [{"family": "Smith", "given": "Jane"}]},
         type="article-journal",
@@ -248,7 +254,7 @@ def test_a_merge_updates_the_stored_text(tmp_path: Path) -> None:
     assert keys(manager.find("10.1234/gadget")) == ["smith2020"], "the survivor took it over"
 
 
-def test_check_reports_the_text_mode_and_a_current_text(tmp_path: Path) -> None:
+def test_check_reports_the_trigram_mode_and_a_current_index(tmp_path: Path) -> None:
     manager, _ = sqlite_library(tmp_path)
     manager.add(
         {"title": "On Widgets", "author": [{"family": "Smith", "given": "Jane"}]},
@@ -260,7 +266,7 @@ def test_check_reports_the_text_mode_and_a_current_text(tmp_path: Path) -> None:
 
     assert report.search is not None
     assert (report.search.mode, report.search.current, report.search.problem) == (
-        "text",
+        "trigram",
         True,
         None,
     )
@@ -409,3 +415,274 @@ def test_a_table_without_the_search_columns_is_repaired_on_open(tmp_path: Path) 
     assert {"search_text", "fold_version"} <= columns
     assert version == STRUCTURE_VERSION
     assert row_of(database, reference.id) == (search_text(reference), FOLD_VERSION)
+
+
+# --- the trigram projection: parity, upkeep, rebuild, fallback and its cost ---
+
+
+def test_the_index_holds_the_folded_text_so_a_query_reaches_another_spelling(
+    tmp_path: Path,
+) -> None:
+    manager, repository = sqlite_library(tmp_path)
+    manager.add(
+        {"title": "Müller und Größen", "author": [{"family": "Schmidt", "given": "Jürgen"}]},
+        type="article-journal",
+        key="muller2020",
+    )
+
+    assert repository.search_status().mode == "trigram"
+    for text in ("muller", "MÜLLER", "grossen", "GRÖSSEN", "jurgen"):
+        assert keys(manager.find(text)) == ["muller2020"], text
+
+
+def test_a_stale_index_entry_does_not_change_an_answer(tmp_path: Path) -> None:
+    rng = random.Random(SEED)
+    scan = scanned(tmp_path, generated_records(rng))
+    store, repository = stored(tmp_path, scan)
+    queries = generated_queries(rng)
+    before = {text: keys(store.find(text)) for text in queries}
+
+    connection = sqlite3.connect(str(repository.path))
+    connection.execute(
+        "INSERT INTO bib_search(reference_id, search_text) VALUES ('gone', 'widgets')"
+    )
+    connection.commit()
+    connection.close()
+
+    for text in queries:
+        assert keys(store.find(text)) == before[text], text
+
+
+def test_rebuilding_the_index_from_the_stored_text_keeps_the_answers(tmp_path: Path) -> None:
+    rng = random.Random(SEED)
+    scan = scanned(tmp_path, generated_records(rng))
+    store, repository = stored(tmp_path, scan)
+    queries = generated_queries(rng)
+    before = {text: keys(store.find(text)) for text in queries}
+    repository.close()
+
+    connection = sqlite3.connect(str(repository.path))
+    connection.execute("DELETE FROM bib_search")
+    connection.commit()
+    connection.close()
+
+    with SqliteRepository(repository.path) as reopened:
+        assert reopened.search_status().mode == "trigram"
+        store = ReferenceManager(
+            tmp_path / "store",
+            repository=reopened,
+            registry=Registry(),
+            searcher=reopened.searcher(),
+        )
+        for text in queries:
+            assert keys(store.find(text)) == before[text], text
+
+
+def test_an_index_filled_under_an_older_fold_is_rebuilt_on_open(tmp_path: Path) -> None:
+    rng = random.Random(SEED)
+    scan = scanned(tmp_path, generated_records(rng))
+    store, repository = stored(tmp_path, scan)
+    queries = generated_queries(rng)
+    before = {text: keys(store.find(text)) for text in queries}
+    repository.close()
+
+    connection = sqlite3.connect(str(repository.path))
+    connection.execute("UPDATE bib_search SET search_text = 'nothing useful'")
+    connection.execute(
+        "UPDATE bib_meta SET value = ? WHERE key = ?",
+        (str(FOLD_VERSION - 1), "search_index_fold_version"),
+    )
+    connection.commit()
+    connection.close()
+
+    with SqliteRepository(repository.path) as reopened:
+        assert reopened.search_status().mode == "trigram"
+        store = ReferenceManager(
+            tmp_path / "store",
+            repository=reopened,
+            registry=Registry(),
+            searcher=reopened.searcher(),
+        )
+        for text in queries:
+            assert keys(store.find(text)) == before[text], text
+
+
+def test_deleting_the_index_table_and_reopening_heals_it(tmp_path: Path) -> None:
+    rng = random.Random(SEED)
+    scan = scanned(tmp_path, generated_records(rng))
+    store, repository = stored(tmp_path, scan)
+    queries = generated_queries(rng)
+    before = {text: keys(store.find(text)) for text in queries}
+    repository.close()
+
+    connection = sqlite3.connect(str(repository.path))
+    connection.execute("DROP TABLE bib_search")
+    connection.commit()
+    connection.close()
+
+    with SqliteRepository(repository.path) as reopened:
+        assert reopened.search_status().mode == "trigram"
+        store = ReferenceManager(
+            tmp_path / "store",
+            repository=reopened,
+            registry=Registry(),
+            searcher=reopened.searcher(),
+        )
+        for text in queries:
+            assert keys(store.find(text)) == before[text], text
+
+
+def test_without_fts5_every_query_answers_like_the_scan(tmp_path: Path) -> None:
+    rng = random.Random(SEED)
+    scan = scanned(tmp_path, generated_records(rng))
+    repository = SqliteRepository(tmp_path / "library.sqlite", trigram=False)
+    for reference in scan.repository.all():
+        repository.save(reference)
+    store = ReferenceManager(
+        tmp_path / "store",
+        repository=repository,
+        registry=Registry(),
+        searcher=repository.searcher(),
+    )
+
+    status = repository.search_status()
+    assert (status.mode, status.current) == ("text", True)
+    assert status.problem is not None and "FTS5" in status.problem
+    for text in generated_queries(rng):
+        assert keys(store.find(text)) == keys(scan.find(text)), text
+
+
+def test_a_store_written_without_the_index_is_indexed_when_reopened(tmp_path: Path) -> None:
+    database = tmp_path / "library.sqlite"
+    with SqliteRepository(database, trigram=False) as repository:
+        manager = ReferenceManager(
+            tmp_path / "store",
+            repository=repository,
+            registry=Registry(),
+            searcher=repository.searcher(),
+        )
+        manager.add(
+            {"title": "On Widgets", "author": [{"family": "Smith", "given": "Jane"}]},
+            type="article-journal",
+            key="smith2020",
+        )
+        assert repository.search_status().mode == "text"
+
+    with SqliteRepository(database) as reopened:
+        manager = ReferenceManager(
+            tmp_path / "store",
+            repository=reopened,
+            registry=Registry(),
+            searcher=reopened.searcher(),
+        )
+        assert reopened.search_status().mode == "trigram"
+        assert keys(manager.find("widgets")) == ["smith2020"]
+
+
+def seed_ten_thousand(path: Path, count: int) -> None:
+    """Write rows in one transaction; the projection follows through its triggers.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        The database to fill. It must already carry the schema and triggers.
+    count : int
+        How many records to write. Every hundredth title holds ``Quasar``.
+    """
+    seed = SqliteRepository(path)
+    seed.close()
+    connection = sqlite3.connect(str(path))
+    with connection:
+        for index in range(count):
+            reference = Reference.create(
+                type="article-journal",
+                citation_key=f"key{index}",
+                fields={
+                    "title": f"{'Quasar' if index % 100 == 0 else 'Widgets'} {index}",
+                    "author": [{"family": "Smith", "given": "Jane"}],
+                    "issued": {"date-parts": [[2000 + index % 25]]},
+                },
+            )
+            connection.execute(
+                "INSERT INTO bib_references "
+                "(id, citation_key, type, document, search_text, fold_version) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    reference.id,
+                    reference.citation_key,
+                    reference.type,
+                    json.dumps(reference.to_csl(), ensure_ascii=False),
+                    search_text(reference),
+                    FOLD_VERSION,
+                ),
+            )
+    connection.close()
+
+
+def best_query_milliseconds(manager: ReferenceManager, text: str, runs: int = 5) -> float:
+    """Time one field query, warmed once and taken as the best of several runs.
+
+    Parameters
+    ----------
+    manager : ReferenceManager
+        The library whose store answers.
+    text : str
+        The query text.
+    runs : int, optional
+        How often to time it after the warm-up.
+
+    Returns
+    -------
+    float
+        The fastest run, in milliseconds.
+    """
+    manager.find(text)
+    samples: list[float] = []
+    for _ in range(runs):
+        start = time.perf_counter()
+        manager.find(text)
+        samples.append((time.perf_counter() - start) * 1000)
+    return min(samples)
+
+
+def test_ten_thousand_records_answer_a_field_query_under_the_committed_times(
+    tmp_path: Path,
+) -> None:
+    # Storage contract: the rows are seeded in one transaction. The subject is the query
+    # path, not the write path, so ten thousand committing save() calls are not the point.
+    database = tmp_path / "large.sqlite"
+    seed_ten_thousand(database, 10_000)
+    fallback_database = tmp_path / "large-fallback.sqlite"
+    shutil.copyfile(database, fallback_database)
+
+    indexed_repository = SqliteRepository(database)
+    indexed = ReferenceManager(
+        tmp_path / "indexed",
+        repository=indexed_repository,
+        registry=Registry(),
+        searcher=indexed_repository.searcher(),
+    )
+    fallback_repository = SqliteRepository(fallback_database, trigram=False)
+    fallback = ReferenceManager(
+        tmp_path / "fallback",
+        repository=fallback_repository,
+        registry=Registry(),
+        searcher=fallback_repository.searcher(),
+    )
+
+    query = "title:quasar"
+    expected = keys(indexed.find(query))
+    assert expected == keys(fallback.find(query)), "the two paths answer alike"
+    assert len(expected) == 100
+
+    indexed_ms = best_query_milliseconds(indexed, query)
+    fallback_ms = best_query_milliseconds(fallback, query)
+    versions = f"SQLite {sqlite3.sqlite_version}, Python {sys.version.split()[0]}"
+    assert indexed_ms < 50, (
+        f"title:quasar over 10,000 records took {indexed_ms:.1f} ms with the trigram "
+        f"index; the spec commits to under 50 ms ({versions})"
+    )
+    assert fallback_ms < 500, (
+        f"title:quasar over 10,000 records took {fallback_ms:.1f} ms while comparing "
+        f"the stored text; the spec commits to under 500 ms ({versions})"
+    )
