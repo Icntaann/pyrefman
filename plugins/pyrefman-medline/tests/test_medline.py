@@ -174,11 +174,11 @@ def test_a_nbib_file_with_several_records_imports_every_record(tmp_path: Path) -
 
     assert len(report.added) == 2, report.warnings
     assert [reference.title for reference in manager.find("")] == [
-        "Proteomics: A new perspective for cancer.",
         (
             "From danger and motherhood to health and beauty: health advice for the factory "
             "girl in early twentieth-century Britain."
         ),
+        "Proteomics: A new perspective for cancer.",
     ]
 
 
@@ -211,8 +211,8 @@ def test_pubmed_xml_imports_through_the_same_package(tmp_path: Path) -> None:
 
     assert len(report.added) == 2, report.warnings
     assert [reference.title for reference in manager.find("")] == [
-        "Diagnostic performance of a multiplex PCR assay for meningitis.",
         "CellML 2.0.",
+        "Diagnostic performance of a multiplex PCR assay for meningitis.",
     ]
 
 

@@ -19,17 +19,24 @@ Query
 -----
 
 What ``find`` asks. A Query is a value, not an action: a bare term, a field query, the
-query that matches everything, and the conjunction of queries (ADR-0019). The field
-register decides which names exist, what kind of value each one holds and which operators
-it admits; a word whose head is not a register name stays a term. ``parse`` reads the text
-form into a value and ``str`` writes it back, so ``field:value`` with an operator after the
-colon names the same query ``Query.field(...)`` builds, a quoted run holds spaces, and a
-value is quoted wherever writing it bare would read as something else. Text that cannot be
-a query raises ``QuerySyntaxError``. Every text a query touches goes through one fold, in
-the core, before anything is stored, compared or indexed (ADR-0021); ``FOLD_VERSION`` names
-the rule, and the text a record contributes — its search text — is built from it. A
-Searcher may narrow the candidates but never decides: ``matches`` and ``rank`` are the one
-answer every path shares (ADR-0020).
+query that matches everything, and the three ways to combine them — conjunction,
+disjunction and negation (ADR-0019). The field register decides which names exist, what
+kind of value each one holds and which operators it admits; a word whose head is not a
+register name stays a term. ``parse`` reads the text form into a value and ``str`` writes it
+back, so ``field:value`` with an operator after the colon names the same query
+``Query.field(...)`` builds, ``and`` and adjacency conjoin, ``or`` disjoins, ``not`` and a
+leading ``-`` negate, parentheses group, a quoted run holds spaces, and a value is quoted
+wherever writing it bare would read as something else. ``Query.term(...)``,
+``Query.field(...)`` and ``Query.collection(...)`` build the three leaves without text, the
+last of them naming a collection path that nobody has to quote. A query can be built without
+text as well: ``&``, ``|`` and ``~`` combine two values the way the text form does, and each
+one leaves the node canonical — nested connectives flattened, a repeated child kept once, the
+children in their canonical order, a single child standing for itself, and two negations
+cancelled. Text that cannot be a query raises ``QuerySyntaxError``. Every text a query
+touches goes through one fold, in the core, before anything is stored, compared or indexed
+(ADR-0021); ``FOLD_VERSION`` names the rule, and the text a record contributes — its search
+text — is built from it. A Searcher may narrow the candidates but never decides: ``matches``
+and ``rank`` are the one answer every path shares (ADR-0020).
 
 .. autosummary::
    :toctree: generated
@@ -43,6 +50,8 @@ answer every path shares (ADR-0020).
    pyrefman.core.query.Term
    pyrefman.core.query.Field
    pyrefman.core.query.And
+   pyrefman.core.query.Or
+   pyrefman.core.query.Not
    pyrefman.core.query.FieldSpec
    pyrefman.core.query.FIELDS
    pyrefman.core.query.field_spec

@@ -76,14 +76,14 @@ def test_an_exact_identifier_puts_its_record_first(tmp_path: Path) -> None:
     assert keys(manager.find("10.1000/xyz")) == ["with-doi", "title-mentions"]
 
 
-def test_the_empty_query_returns_the_whole_library_in_its_own_order(tmp_path: Path) -> None:
+def test_the_empty_query_returns_the_whole_library_in_citation_key_order(tmp_path: Path) -> None:
     manager = library(tmp_path)
     for key, title in (("beta", "Beta"), ("alpha", "Alpha"), ("gamma", "Gamma")):
         manager.add({"title": title}, key=key)
 
     listed = manager.find("")
 
-    assert keys(listed) == ["beta", "alpha", "gamma"]
+    assert keys(listed) == ["alpha", "beta", "gamma"]
     assert keys(manager.find("")) == keys(listed), "two calls agree"
 
 

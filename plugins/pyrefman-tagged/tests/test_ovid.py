@@ -69,11 +69,11 @@ def test_a_real_export_imports_every_record(tmp_path: Path) -> None:
 
     assert len(report.added) == 2, report.warnings
     assert [reference.title for reference in manager.find("")] == [
+        "Listening: Important to the Stuff of a Life",
         (
             "Effects of computer-aided clinical decision support systems in improving "
             "antibiotic prescribing by primary care providers: a systematic review"
         ),
-        "Listening: Important to the Stuff of a Life",
     ], "the bracketed Ovid type suffix is not part of the title"
 
 

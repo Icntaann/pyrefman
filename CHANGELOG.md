@@ -8,9 +8,8 @@ separately, so one entry per package.
 **Added**
 
 - `find` takes a query value as well as text. `Query.term("muller")`, `Query.match_all()`
-  and `Query.from_text("…")` build the closed set of immutable nodes ADR-0019 describes, and
-  `&`-style combination arrives with the grammar slice; `MatchAll()` matches every record,
-  so `find("")` needs no special case and returns the library's own order. `Query`, `Term`
+  and `Query.from_text("…")` build the closed set of immutable nodes ADR-0019 describes;
+  `MatchAll()` matches every record, so `find("")` needs no special case. `Query`, `Term`
   and `MatchAll` are exported from the package.
 - A bare word is a `Term` and reaches every field the register names. `find("muller")` and
   `find("MÜLLER")` both find a record titled `Müller`; a name matches by family, given,
@@ -18,11 +17,12 @@ separately, so one entry per package.
 - `find` reads `field:value`: the field name resolves case-insensitively through a register
   that records what kind of value the field holds, which operators it admits and which
   aliases name it. `Field`, `FieldSpec`, `FIELDS` and `field_spec` expose the node and the
-  table; `Query.field("author", "smith")` builds one without text. A date compares at the
-  granularity the value names, so `year:2020` matches `2020-03-04` and `year:<=1999`
-  includes `1999-12-31`; a number compares numerically before it falls back to text; a
-  name matches family, given, literal and the joined form; a page stays a whole label; and
-  a collection matches its tree and not a longer name.
+  table; `Query.field("author", "smith")` builds one without text, and
+  `Query.collection("Konferenzen")` names a collection path nobody has to quote. A date
+  compares at the granularity the value names, so `year:2020` matches `2020-03-04` and
+  `year:<=1999` includes `1999-12-31`; a number compares numerically before it falls back to
+  text; a name matches family, given, literal and the joined form; a page stays a whole
+  label; and a collection matches its tree and not a longer name.
 - The register holds CSL 1.0.2's whole variable set beside the model's `key`, `collection`,
   `type` and `attachment`, with `by`, `year`, `journal` and `citation-key` as aliases. Its
   rows and their kinds are a frozen contract, so a changed meaning fails a test.
@@ -37,6 +37,18 @@ separately, so one entry per package.
   Text that cannot be a query — a quote or a parenthesis left open, `and` with a query on
   one side, `author:` with nothing after it, an operator a field does not admit — raises
   `QuerySyntaxError`, a `ValueError` that names the part that was wrong.
+- A query is an algebra. `or` disjoins and binds looser than `and`, `not` and a leading `-`
+  negate the primary they stand in front of, and parentheses group, so
+  `(author:smith or author:jones) and year:>=2010` means what its parentheses say. Negation
+  has exactly one spelling in the value: `not author:smith` and `-author:smith` build the
+  same `Not`, and `~` is the complement a program applies. `Or` and `Not` are the two new
+  nodes and join `And` as exported values; `&`, `|` and `~` build every one of them without
+  text, and each combinator leaves the node canonical — a nested conjunction or disjunction
+  is flattened, a child that appears twice is kept once, the children are ordered by their
+  printed form so `a and b` is `b and a`, a connective left with one child stands for that
+  child, and two negations cancel. A conjunction, a disjunction or a negation that would
+  swallow the query matching everything is refused rather than kept as a value that means
+  nothing.
 - `pyrefman.core.query` holds the one fold, and `FOLD_VERSION` names the rule. It drops
   case, accents and typographic variants but keeps the script, so `か` and `が` stay apart
   (ADR-0021). `search_text` builds the folded text a record contributes, `matches` and
@@ -68,9 +80,13 @@ separately, so one entry per package.
   `find("collection:Konferenzen")` names one, and it still matches `Konferenzen/2024` but
   not `Konferenzen2`.
 - Search results come back most specific first: an exact hit on a key, an alias or an
-  identifier leads, then a title hit, then a name, then other text, and equality before
-  prefix before containment. Equal ranks keep the library's order, so two calls agree; the
-  citation key breaks a tie when the grammar slice finishes the tuple.
+  identifier leads, then a title hit, then a name, then other text, equality before prefix
+  before containment, and the citation key — then the record's identity when two records
+  share a key — ends the tuple, so the order is total. It depends on the records and the
+  query alone: two calls agree, a reopened library agrees, and `find("")` now comes back in
+  citation-key order rather than the order the records were added in. A disjunction is as
+  close as its closest matching branch and a negation adds nothing to the rank, so a record
+  is placed by what it was found by.
 - A query and the stored text are compared folded, so `10.1000/XYZ` finds `10.1000/xyz`,
   `jane` finds the given name it belongs to, and identifiers are reachable by a bare word
   where before only the title, the keys and the family names were.

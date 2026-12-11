@@ -122,7 +122,7 @@ def test_a_number_compares_numerically_before_it_compares_as_text(tmp_path: Path
     assert keys(manager.find("volume:9")) == ["nine"]
     assert keys(manager.find("volume:10")) == ["ten"]
     assert keys(manager.find("volume:^9")) == ["nine", "ninety"]
-    assert keys(manager.find("volume:>=10")) == ["ten", "ninety"]
+    assert keys(manager.find("volume:>=10")) == ["ninety", "ten"]
 
 
 def test_a_value_that_is_not_a_number_matches_as_text(tmp_path: Path) -> None:

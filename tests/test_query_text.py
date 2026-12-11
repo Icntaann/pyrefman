@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from pyrefman import Query, ReferenceManager
-from pyrefman.core.query import FIELDS, And, MatchAll, QuerySyntaxError, fold, parse
+from pyrefman.core.query import FIELDS, And, MatchAll, Not, Or, QuerySyntaxError, fold, parse
 from pyrefman.plugins import Registry
 
 
@@ -94,7 +94,9 @@ def test_a_trailing_and_is_a_syntax_error() -> None:
     assert "and" in str(raised.value)
 
 
-@pytest.mark.parametrize("text", ["(author:smith", "author:smith)", "(author:smith))"])
+@pytest.mark.parametrize(
+    "text", ["(author:smith", "author:smith)", "(author:smith))", "author:smith or jones)"]
+)
 def test_an_unbalanced_parenthesis_is_a_syntax_error(text: str) -> None:
     with pytest.raises(QuerySyntaxError) as raised:
         Query.from_text(text)
@@ -172,10 +174,19 @@ def test_an_operator_a_field_does_not_admit_is_a_syntax_error() -> None:
         ("author:^smi", "author:^smi"),
         ('"climate change"', '"climate change"'),
         ("(title:smith)", "title:smith"),
-        ("smith jane", "smith jane"),
-        ("smith and jane", "smith jane"),
-        ("(smith jane)", "smith jane"),
+        ("smith jane", "jane smith"),
+        ("smith and jane", "jane smith"),
+        ("(smith jane)", "jane smith"),
         ("nature:", "nature:"),
+        ("smith or jane", "jane or smith"),
+        ("(smith jane) or brown", "brown or (jane smith)"),
+        ("not author:smith", "not author:smith"),
+        ("-author:smith", "not author:smith"),
+        ("not (smith or jane)", "not (jane or smith)"),
+        ("-(smith or jane)", "not (jane or smith)"),
+        ("not a not b", "not a not b"),
+        ("not not smith", "smith"),
+        ("smith not jane", "not jane smith"),
     ],
 )
 def test_the_canonical_text_is_what_the_parser_reads_back(text: str, canonical: str) -> None:
@@ -183,6 +194,17 @@ def test_the_canonical_text_is_what_the_parser_reads_back(text: str, canonical: 
 
     assert str(query) == canonical
     assert parse(canonical) == query
+
+
+def test_the_children_of_a_connective_sit_in_their_canonical_order() -> None:
+    smith, jane = Query.term("smith"), Query.term("jane")
+
+    assert smith & jane == jane & smith
+    assert smith | jane == jane | smith
+    assert parse("smith jane") == parse("jane smith")
+    assert parse("smith or jane") == parse("jane or smith")
+    assert str(smith & jane) == "jane smith"
+    assert str(smith | jane) == "jane or smith"
 
 
 def test_a_generated_value_that_looks_like_a_field_is_written_quoted() -> None:
@@ -194,6 +216,72 @@ def test_a_generated_value_that_looks_like_a_field_is_written_quoted() -> None:
 def test_a_quoted_connective_stays_a_term() -> None:
     assert parse('"and"') == Query.term("and")
     assert parse('"and" smith') == And((Query.term("and"), Query.term("smith")))
+
+
+def test_a_negation_has_one_spelling_in_the_value() -> None:
+    written = parse("not author:smith")
+    dashed = parse("-author:smith")
+
+    assert written == dashed == Not(Query.field("author", "smith"))
+    assert str(written) == "not author:smith"
+    assert str(dashed) == "not author:smith"
+
+
+def test_a_quoted_minus_is_the_character_and_not_a_negation() -> None:
+    assert parse('"-smith"') == Query.term("-smith")
+    assert str(Query.term("-smith")) == '"-smith"'
+
+
+def test_two_negations_cancel() -> None:
+    assert ~~Query.term("smith") == Query.term("smith")
+    assert parse("not not smith") == Query.term("smith")
+    assert parse("not not not smith") == Not(Query.term("smith"))
+
+
+def test_a_query_conjoined_with_itself_is_that_query() -> None:
+    assert Query.term("smith") & Query.term("smith") == Query.term("smith")
+    assert parse("smith or smith") == Query.term("smith")
+
+
+def test_a_nested_conjunction_is_one_conjunction() -> None:
+    first, second, third = Query.term("a"), Query.term("b"), Query.term("c")
+
+    assert (first & second) & third == And((first, second, third))
+    assert parse("a (b c)") == And((first, second, third))
+
+
+def test_a_nested_disjunction_is_one_disjunction() -> None:
+    first, second, third = Query.term("a"), Query.term("b"), Query.term("c")
+
+    assert (first | second) | third == Or((first, second, third))
+    assert parse("a or (b or c)") == Or((first, second, third))
+
+
+def test_a_group_that_holds_one_query_is_that_query() -> None:
+    assert parse("(smith or jane)") == parse("smith or jane")
+
+
+def test_the_combinators_build_what_the_text_form_builds() -> None:
+    smith = Query.field("author", "smith")
+    jones = Query.field("author", "jones")
+
+    assert smith | jones == parse("author:smith or author:jones")
+    assert ~smith == parse("not author:smith")
+    assert smith & ~jones == parse("author:smith not author:jones")
+
+
+def test_a_query_cannot_be_combined_with_something_that_is_not_one() -> None:
+    with pytest.raises(TypeError):
+        Query.term("smith") & "jones"
+    with pytest.raises(TypeError):
+        Query.term("smith") | "jones"
+
+
+def test_a_negation_of_everything_and_a_disjunction_of_it_are_refused() -> None:
+    with pytest.raises(ValueError):
+        ~MatchAll()
+    with pytest.raises(ValueError):
+        MatchAll() | Query.term("smith")
 
 
 def test_parsing_a_printed_query_gives_the_same_value() -> None:
@@ -278,14 +366,14 @@ def generated_leaf(rng: random.Random) -> Query:
 
 
 def generated_query(rng: random.Random, depth: int) -> Query:
-    """Build a random query tree: a leaf, or up to three queries conjoined.
+    """Build a random query tree from leaves, connectives and negations.
 
     Parameters
     ----------
     rng : random.Random
         The seeded source of the choices.
     depth : int
-        How many conjunctions may still be nested below this one.
+        How many connectives may still be nested below this one.
 
     Returns
     -------
@@ -294,7 +382,10 @@ def generated_query(rng: random.Random, depth: int) -> Query:
     """
     if depth == 0 or rng.random() < 0.4:
         return generated_leaf(rng)
-    return And(tuple(generated_query(rng, depth - 1) for _ in range(rng.randint(2, 3))))
+    if rng.random() < 0.2:
+        return ~generated_query(rng, depth - 1)
+    children = tuple(generated_query(rng, depth - 1) for _ in range(rng.randint(2, 3)))
+    return And(children) if rng.random() < 0.5 else Or(children)
 
 
 def test_a_generated_query_survives_being_printed_and_read() -> None:

@@ -134,7 +134,9 @@ def test_an_unknown_type_name_falls_back_to_its_number(tmp_path: Path) -> None:
 
     report = manager.import_from(write(tmp_path / "in.xml", NUMBER_TYPED))
 
-    reference = manager.find("type name this reader does not know")[0]
+    # The title holds the word "not", which the grammar reserves for negation, so the
+    # phrase that names the record is quoted to be searched as text.
+    reference = manager.find('"type name this reader does not know"')[0]
     assert reference.type == "article-journal"
     assert any("Zeitschriftenaufsatz" in line for line in report.warnings), report.warnings
 
