@@ -17,11 +17,12 @@ separately, so one entry per package.
 - `find` reads `field:value`: the field name resolves case-insensitively through a register
   that records what kind of value the field holds, which operators it admits and which
   aliases name it. `Field`, `FieldSpec`, `FIELDS` and `field_spec` expose the node and the
-  table; `Query.field("author", "smith")` builds one without text. A date compares at the
-  granularity the value names, so `year:2020` matches `2020-03-04` and `year:<=1999`
-  includes `1999-12-31`; a number compares numerically before it falls back to text; a
-  name matches family, given, literal and the joined form; a page stays a whole label; and
-  a collection matches its tree and not a longer name.
+  table; `Query.field("author", "smith")` builds one without text, and
+  `Query.collection("Konferenzen")` names a collection path nobody has to quote. A date
+  compares at the granularity the value names, so `year:2020` matches `2020-03-04` and
+  `year:<=1999` includes `1999-12-31`; a number compares numerically before it falls back to
+  text; a name matches family, given, literal and the joined form; a page stays a whole
+  label; and a collection matches its tree and not a longer name.
 - The register holds CSL 1.0.2's whole variable set beside the model's `key`, `collection`,
   `type` and `attachment`, with `by`, `year`, `journal` and `citation-key` as aliases. Its
   rows and their kinds are a frozen contract, so a changed meaning fails a test.

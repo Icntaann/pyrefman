@@ -134,6 +134,19 @@ def test_a_query_built_in_code_and_written_as_text_find_the_same_order(tmp_path:
     assert keys(manager.find(built)) == keys(from_text)
 
 
+def test_a_collection_built_in_code_finds_what_the_text_form_finds(tmp_path: Path) -> None:
+    manager = library(tmp_path)
+    manager.add({"title": "Parent"}, key="parent", collections=["Konferenzen"])
+    manager.add({"title": "Child"}, key="child", collections=["Konferenzen/2024"])
+    manager.add({"title": "Namesake"}, key="namesake", collections=["Konferenzen2"])
+
+    built = Query.collection("Konferenzen")
+
+    assert keys(manager.find(built)) == ["parent", "child"]
+    assert keys(manager.find(built)) == keys(manager.find("collection:Konferenzen"))
+    assert str(built) == "collection:Konferenzen"
+
+
 def test_an_exact_key_leads_even_when_another_record_matches_on_title(tmp_path: Path) -> None:
     manager = library(tmp_path)
     manager.add({"title": "Something else"}, key="z-smith2020")

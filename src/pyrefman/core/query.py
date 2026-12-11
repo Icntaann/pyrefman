@@ -273,6 +273,33 @@ class Query:
         return Field(name, value, operator)
 
     @classmethod
+    def collection(cls, path: str) -> Query:
+        """A query that names a collection and everything filed beneath it.
+
+        A collection is a field like any other, so this builds the same value
+        ``collection:<path>`` reads as, without quoting a path that holds spaces or a
+        character the text form gives a meaning to.
+
+        Parameters
+        ----------
+        path : str
+            The slash-separated path, such as ``Konferenzen`` or ``Konferenzen/2024``.
+            The separators are part of the membership, so ``Konferenzen`` covers
+            ``Konferenzen/2024`` and not ``Konferenzen2``.
+
+        Returns
+        -------
+        Query
+            A :class:`Field` for ``collection`` with the field's own comparison.
+
+        Raises
+        ------
+        QuerySyntaxError
+            If the path is empty.
+        """
+        return Field("collection", path)
+
+    @classmethod
     def from_text(cls, text: str) -> Query:
         """Read the text form of a query.
 
@@ -280,8 +307,9 @@ class Query:
         record. ``field:value`` names a field the register knows, with an operator after
         the colon when the value carries one; a word whose head is not a register name is a
         bare term, colon and all, so ``Nature: a review`` searches for its three words.
-        Adjacent words are conjoined, ``and`` joins them the same way, and parentheses
-        group.
+        Adjacent words are conjoined, ``or`` disjoins and binds looser than the conjunction,
+        ``not`` and a leading ``-`` negate the primary they stand in front of, and
+        parentheses group.
 
         Parameters
         ----------
