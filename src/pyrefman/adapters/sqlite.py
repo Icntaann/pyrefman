@@ -12,20 +12,10 @@ from pathlib import Path
 from typing import Self
 
 from ..core.conformance import SearchStatus
+from ..core.fields import field_spec, search_text
+from ..core.fold import FOLD_VERSION, fold
 from ..core.model import Reference
-from ..core.query import (
-    FOLD_VERSION,
-    And,
-    FieldQuery,
-    MatchAll,
-    Not,
-    Or,
-    Query,
-    Term,
-    field_spec,
-    fold,
-    search_text,
-)
+from ..core.query import And, FieldQuery, MatchAll, Not, Or, Query, Term
 from ..core.reconcile import Finding, ReconcileReport
 from ..ports import Searcher
 

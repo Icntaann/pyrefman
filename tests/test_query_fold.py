@@ -12,7 +12,9 @@ from pathlib import Path
 import pytest
 
 from pyrefman import MatchAll, Query, Reference, ReferenceManager
-from pyrefman.core.query import FOLD_VERSION, fold, matches, rank, search_text
+from pyrefman.core.fields import search_text
+from pyrefman.core.fold import FOLD_VERSION, fold
+from pyrefman.core.ranking import matches, rank
 from pyrefman.plugins import Registry
 
 WIDGETS = {

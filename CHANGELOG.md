@@ -73,6 +73,13 @@ separately, so one entry per package.
 
 **Changed**
 
+- `pyrefman.core.query` is split by reason to change, and three of its neighbours are new:
+  `pyrefman.core.fold` holds the one fold and `FOLD_VERSION`, `pyrefman.core.fields` the
+  register, the field comparisons, `search_text` and the folded needle a comparison can be
+  narrowed with, and `pyrefman.core.ranking` `matches`, `rank` and `matching`. The algebra
+  and its text form stay in `pyrefman.core.query`. An import of `fold`, `FOLD_VERSION`,
+  `FIELDS`, `FieldSpec`, `field_spec`, `search_text`, `matches`, `rank` or `matching` from
+  `pyrefman.core.query` moves with them; nothing else changes.
 - The query nodes are value objects a caller constructs by keyword: `Term`, `FieldQuery`,
   `And`, `Or`, `Not`, `MatchAll`, `FieldSpec` and `SearchStatus` are all `kw_only`, so a
   field added to one of them later cannot silently rebind an earlier argument.

@@ -8,7 +8,7 @@ here as literals: a row the code stops consulting fails the row walk in
 
 from __future__ import annotations
 
-from pyrefman.core.query import FIELDS, field_spec
+from pyrefman.core.fields import FIELDS, field_spec
 
 TEXT = frozenset({"", "==", "^", "~"})
 NUMBER = frozenset({"", "==", "^", "~", ">", ">=", "<", "<="})

@@ -15,17 +15,9 @@ from pathlib import Path
 import pytest
 
 from pyrefman import FieldQuery, Query, ReferenceManager
-from pyrefman.core.query import (
-    FIELDS,
-    And,
-    MatchAll,
-    Not,
-    Or,
-    QuerySyntaxError,
-    Term,
-    fold,
-    parse,
-)
+from pyrefman.core.fields import FIELDS
+from pyrefman.core.fold import fold
+from pyrefman.core.query import And, MatchAll, Not, Or, QuerySyntaxError, Term, parse
 from pyrefman.plugins import Registry
 
 

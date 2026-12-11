@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from pyrefman import Query, QuerySyntaxError, ReferenceManager
-from pyrefman.core.query import FIELDS, FieldSpec
+from pyrefman.core.fields import FIELDS, FieldSpec
 from pyrefman.plugins import Registry
 
 #: The register rows whose value a Reference also carries as an identifier.

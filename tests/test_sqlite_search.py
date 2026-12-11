@@ -21,7 +21,8 @@ from support import paper
 
 from pyrefman import Query, Reference, ReferenceManager
 from pyrefman.adapters.sqlite import STRUCTURE_VERSION, SqliteRepository
-from pyrefman.core.query import FOLD_VERSION, search_text
+from pyrefman.core.fields import search_text
+from pyrefman.core.fold import FOLD_VERSION
 from pyrefman.plugins import Registry
 
 #: Seeded, so a failure names the records and query that produced it.
