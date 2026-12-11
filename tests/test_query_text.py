@@ -94,7 +94,9 @@ def test_a_trailing_and_is_a_syntax_error() -> None:
     assert "and" in str(raised.value)
 
 
-@pytest.mark.parametrize("text", ["(author:smith", "author:smith)", "(author:smith))"])
+@pytest.mark.parametrize(
+    "text", ["(author:smith", "author:smith)", "(author:smith))", "author:smith or jones)"]
+)
 def test_an_unbalanced_parenthesis_is_a_syntax_error(text: str) -> None:
     with pytest.raises(QuerySyntaxError) as raised:
         Query.from_text(text)
@@ -181,6 +183,7 @@ def test_an_operator_a_field_does_not_admit_is_a_syntax_error() -> None:
         ("not author:smith", "not author:smith"),
         ("-author:smith", "not author:smith"),
         ("not (smith or jane)", "not (jane or smith)"),
+        ("-(smith or jane)", "not (jane or smith)"),
         ("not a not b", "not a not b"),
         ("not not smith", "smith"),
         ("smith not jane", "not jane smith"),

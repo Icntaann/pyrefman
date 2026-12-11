@@ -1303,7 +1303,10 @@ class _Parser:
         """
         if not self.tokens:
             return MATCH_ALL
-        return self._sequence(in_group=False)
+        query = self._sequence(in_group=False)
+        if self._peek() is not None:
+            raise QuerySyntaxError("a closing parenthesis has no opening parenthesis")
+        return query
 
     def _sequence(self, *, in_group: bool) -> Query:
         """Read a disjunction: conjunctions with ``or`` between them.
