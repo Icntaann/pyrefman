@@ -13,6 +13,7 @@ import sqlite3
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
 from support import paper
 
 from pyrefman import Query, Reference, ReferenceManager
@@ -173,6 +174,20 @@ def test_a_short_term_answers_like_the_scan(tmp_path: Path) -> None:
     store, _ = stored(tmp_path, scan)
 
     for text in ("a", "on", "of", "author:ki", "title:a", "on and a"):
+        assert keys(store.find(text)) == keys(scan.find(text)), text
+
+
+def test_a_narrowing_that_exceeds_one_id_batch_answers_every_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The batch keeps SQLite's parameter list short. Lower it so a handful of records
+    # crosses the boundary; the answer must not depend on how many batches there were.
+    monkeypatch.setattr("pyrefman.adapters.sqlite.ID_BATCH", 2)
+    rng = random.Random(SEED)
+    scan = scanned(tmp_path, generated_records(rng))
+    store, _ = stored(tmp_path, scan)
+
+    for text in generated_queries(rng):
         assert keys(store.find(text)) == keys(scan.find(text)), text
 
 

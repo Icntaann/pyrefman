@@ -46,6 +46,10 @@ INDEXED_KINDS = frozenset({"text", "name", "key", "type", "attachment", "collect
 #: Comparisons whose match implies the folded value occurs in the search text.
 INDEXED_COMPARISONS = frozenset({"", "==", "^"})
 
+#: How many ids one ``IN`` clause names. SQLite takes a few hundred parameters, not the
+#: thousands a broad query in a large library selects.
+ID_BATCH = 500
+
 #: The columns this version adds over the one before it. An older table gets them on
 #: open, so the mechanism that repairs a future change exists before it is needed.
 ADDED_COLUMNS = {
@@ -333,14 +337,19 @@ class SqliteRepository:
         ids = self._narrow(query)
         if ids is None:
             return self.all()
-        if not ids:
-            return []
-        placeholders = ",".join("?" * len(ids))
-        rows = self._connection.execute(
-            f"SELECT document FROM bib_references WHERE id IN ({placeholders})",
-            tuple(ids),
-        ).fetchall()
-        return [reference for reference in map(self._decode, rows) if reference is not None]
+        references: list[Reference] = []
+        ordered = list(ids)
+        for start in range(0, len(ordered), ID_BATCH):
+            chunk = ordered[start : start + ID_BATCH]
+            placeholders = ",".join("?" * len(chunk))
+            rows = self._connection.execute(
+                f"SELECT document FROM bib_references WHERE id IN ({placeholders})",
+                tuple(chunk),
+            ).fetchall()
+            references.extend(
+                reference for reference in map(self._decode, rows) if reference is not None
+            )
+        return references
 
     def _narrow(self, query: Query) -> set[str] | None:
         """The ids a query cannot match outside, or ``None`` for every row.
