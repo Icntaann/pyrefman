@@ -54,6 +54,13 @@ separately, so one entry per package.
   (ADR-0021). `search_text` builds the folded text a record contributes, `matches` and
   `rank` answer a query over it, and `matching` returns the matches most specific first, so
   a Searcher added later can only narrow the candidates (ADR-0020).
+- A library on the SQLite store narrows `find` from folded search text kept beside each
+  record, and the core still decides: `Searcher` is the port, `ReferenceManager` takes one
+  and defaults to the scan, and `SqliteRepository.searcher()` answers the same queries as a
+  scan in the same order (ADR-0020). The store carries the fold version beside the text,
+  rebuilds a row written under another fold on open, and repairs a table from an older
+  schema instead of failing. `check()` reports a `SearchStatus`: what answers a query — the
+  scan or the stored text — and whether what it reads is current.
 
 **Changed**
 

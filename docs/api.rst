@@ -78,6 +78,7 @@ The protocols a plugin implements. A plugin depends on these, never on an adapte
    pyrefman.ports.AttachmentLayout
    pyrefman.ports.Repository
    pyrefman.ports.Organizer
+   pyrefman.ports.Searcher
 
 Selection
 ---------
@@ -151,7 +152,9 @@ created apart from the items it imported: ``added`` holds every record created, 
 ``file_records`` names the stand-alone attachments and notes among them. A warning about
 one record follows the citation key the record was accepted under, and ``record_warnings``
 indexes those lines by that key so a caller can answer for a single record without reading
-the whole list; the flat ``warnings`` stays complete and ordered.
+the whole list; the flat ``warnings`` stays complete and ordered. A conformance report
+carries the layout findings and, when the store can answer, a ``SearchStatus``: what
+answers a query — the scan or the stored text — and whether what it reads is current.
 
 .. autosummary::
    :toctree: generated
@@ -166,6 +169,7 @@ the whole list; the flat ``warnings`` stays complete and ordered.
    pyrefman.core.reconcile.ReconcileReport
    pyrefman.core.reconcile.Finding
    pyrefman.core.conformance.ConformanceReport
+   pyrefman.core.conformance.SearchStatus
    pyrefman.core.conformance.Misplaced
    pyrefman.core.organize.OrganizeReport
    pyrefman.core.resolution.ResolutionReport

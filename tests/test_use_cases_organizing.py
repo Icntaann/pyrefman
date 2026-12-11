@@ -12,6 +12,8 @@ from pathlib import Path
 from support import WIDGETS, context_at
 
 from pyrefman.adapters import DefaultLayout
+from pyrefman.core.keys import default_key
+from pyrefman.plugins import Registry
 from pyrefman.use_cases.context import LibraryContext
 from pyrefman.use_cases.organizing import Organizing
 from pyrefman.use_cases.records import Records
@@ -76,3 +78,23 @@ def test_a_file_the_library_never_wrote_is_reported_as_unknown(tmp_path: Path) -
     report = Organizing(context).check()
 
     assert report.unknown == [stray]
+
+
+class BareRepository:
+    """A repository that answers neither of the check's optional questions."""
+
+
+def test_a_repository_that_cannot_answer_reports_no_search_status(tmp_path: Path) -> None:
+    context = LibraryContext(
+        layout=DefaultLayout(tmp_path / "library"),
+        key_fn=default_key,
+        unique_keys=True,
+        registry=Registry(),
+        importers=None,
+        repository=BareRepository(),
+    )
+
+    report = Organizing(context).check()
+
+    assert report.search is None
+    assert report.total == 0
