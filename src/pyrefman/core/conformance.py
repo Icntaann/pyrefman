@@ -48,7 +48,9 @@ class SearchStatus:
     current : bool
         Whether what the answer is built from is up to date.
     problem : str or None
-        Why it is not current, naming the rows or the version, or ``None`` when it is.
+        Why the answer is narrower than it could be, or why what it is built from is not
+        current: the index is unavailable, or the rows and fold version that made the
+        text stale. ``None`` when there is nothing to report.
     """
 
     mode: str
