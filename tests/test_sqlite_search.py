@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import random
 import sqlite3
+from dataclasses import replace
 from pathlib import Path
 
 from support import paper
@@ -164,6 +165,115 @@ def test_a_query_value_is_answered_alike_too(tmp_path: Path) -> None:
 
     query = Query.term("widgets") | (Query.field("author", "smith") & Query.field("year", ">=2000"))
     assert keys(store.find(query)) == keys(scan.find(query))
+
+
+def test_a_short_term_answers_like_the_scan(tmp_path: Path) -> None:
+    rng = random.Random(SEED)
+    scan = scanned(tmp_path, generated_records(rng))
+    store, _ = stored(tmp_path, scan)
+
+    for text in ("a", "on", "of", "author:ki", "title:a", "on and a"):
+        assert keys(store.find(text)) == keys(scan.find(text)), text
+
+
+def sqlite_library(tmp_path: Path) -> tuple[ReferenceManager, SqliteRepository]:
+    repository = SqliteRepository(tmp_path / "library.sqlite")
+    manager = ReferenceManager(
+        tmp_path / "store",
+        repository=repository,
+        registry=Registry(),
+        searcher=repository.searcher(),
+    )
+    return manager, repository
+
+
+def test_adding_rewriting_and_deleting_keep_the_stored_text_in_step(tmp_path: Path) -> None:
+    manager, _ = sqlite_library(tmp_path)
+    reference = manager.add(
+        {"title": "On Widgets", "author": [{"family": "Smith", "given": "Jane"}]},
+        type="article-journal",
+        key="smith2020",
+    )
+    assert reference is not None
+    assert keys(manager.find("widgets")) == ["smith2020"]
+
+    rewritten = replace(reference, fields={**reference.fields, "title": "Quantum Networks"})
+    manager.repository.save(rewritten)
+
+    assert manager.find("widgets") == [], "the old text is gone"
+    assert keys(manager.find("quantum")) == ["smith2020"], "the new text is there"
+
+    manager.repository.delete(rewritten)
+
+    assert manager.find("quantum") == []
+
+
+def test_a_merge_updates_the_stored_text(tmp_path: Path) -> None:
+    manager, _ = sqlite_library(tmp_path)
+    manager.add(
+        {"title": "On Widgets", "author": [{"family": "Smith", "given": "Jane"}]},
+        type="article-journal",
+        key="smith2020",
+    )
+    manager.add(
+        {
+            "title": "A Gadget Study",
+            "author": [{"family": "Jones", "given": "Ada"}],
+            "DOI": "10.1234/gadget",
+        },
+        type="article-journal",
+        key="jones2021",
+    )
+    assert keys(manager.find("10.1234/gadget")) == ["jones2021"]
+
+    manager.merge("smith2020", "jones2021")
+
+    assert keys(manager.find("10.1234/gadget")) == ["smith2020"], "the survivor took it over"
+
+
+def test_check_reports_the_text_mode_and_a_current_text(tmp_path: Path) -> None:
+    manager, _ = sqlite_library(tmp_path)
+    manager.add(
+        {"title": "On Widgets", "author": [{"family": "Smith", "given": "Jane"}]},
+        type="article-journal",
+        key="smith2020",
+    )
+
+    report = manager.check()
+
+    assert report.search is not None
+    assert (report.search.mode, report.search.current, report.search.problem) == (
+        "text",
+        True,
+        None,
+    )
+    assert report.clean, "total and clean stay about layout findings"
+
+
+def test_a_stale_row_makes_check_name_the_problem(tmp_path: Path) -> None:
+    manager, repository = sqlite_library(tmp_path)
+    reference = manager.add(
+        {"title": "On Widgets", "author": [{"family": "Smith", "given": "Jane"}]},
+        type="article-journal",
+        key="smith2020",
+    )
+    assert reference is not None
+    connection = sqlite3.connect(str(repository.path))
+    connection.execute(
+        "UPDATE bib_references SET fold_version = ? WHERE id = ?",
+        (FOLD_VERSION - 1, reference.id),
+    )
+    connection.commit()
+    connection.close()
+
+    report = manager.check()
+
+    assert report.search is not None
+    assert report.search.mode == "text"
+    assert report.search.current is False
+    assert report.search.problem is not None
+    assert "smith2020" in report.search.problem
+    assert report.clean, "a stale text is a search finding, not a layout one"
 
 
 # --- storage contract: the rows these tests edit directly are not reachable otherwise ---

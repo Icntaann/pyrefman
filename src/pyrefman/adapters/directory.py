@@ -19,6 +19,7 @@ except ImportError:  # pragma: no cover - depends on how PyYAML was built
     from yaml import SafeDumper as _Dumper  # type: ignore[assignment]
     from yaml import SafeLoader as _Loader  # type: ignore[assignment]
 
+from ..core.conformance import SearchStatus
 from ..core.model import Attachment, Reference
 from ..core.reconcile import Finding, ReconcileReport
 from ..ports import AttachmentLayout, Layout
@@ -332,6 +333,16 @@ class DirectoryRepository:
         self._digests[relocated.id] = _digest(target)
         self._note(relocated.id)
         return current, target
+
+    def search_status(self) -> SearchStatus:
+        """Report that the scan answers every query from the records themselves.
+
+        Returns
+        -------
+        SearchStatus
+            Mode ``"scan"``, always current: there is no derived text to fall behind.
+        """
+        return SearchStatus(mode="scan", current=True)
 
     def reconcile(self) -> ReconcileReport:
         """Compare the records on disk with what the last run saw.

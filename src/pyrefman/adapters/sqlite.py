@@ -11,6 +11,7 @@ import sqlite3
 from pathlib import Path
 from typing import Self
 
+from ..core.conformance import SearchStatus
 from ..core.model import Reference
 from ..core.query import (
     FOLD_VERSION,
@@ -216,6 +217,40 @@ class SqliteRepository:
                 "DELETE FROM bib_reference_keys WHERE reference_id = ?", (reference.id,)
             )
 
+    def search_status(self) -> SearchStatus:
+        """Report what answers a query and whether the stored text is current.
+
+        Returns
+        -------
+        SearchStatus
+            Mode ``"text"``. ``current`` is false when a row's text came from another
+            fold version or was blanked while the record still folds to something, and
+            ``problem`` names those rows and the version the text should carry.
+        """
+        rows = self._connection.execute(
+            "SELECT id, citation_key, search_text, fold_version, document "
+            "FROM bib_references ORDER BY citation_key, id"
+        ).fetchall()
+        stale: list[str] = []
+        for reference_id, key, stored, version, document in rows:
+            reference = self._decode((document,))
+            if reference is None:
+                continue
+            if _stale_text(stored, version, search_text(reference)):
+                stale.append(f"{key} ({reference_id})")
+        if not stale:
+            return SearchStatus(mode="text", current=True)
+        named = ", ".join(stale[:3])
+        more = "" if len(stale) <= 3 else f" and {len(stale) - 3} more"
+        return SearchStatus(
+            mode="text",
+            current=False,
+            problem=(
+                f"{len(stale)} record(s) carry search text that is not current "
+                f"(fold version {FOLD_VERSION}): {named}{more}"
+            ),
+        )
+
     def searcher(self) -> Searcher:
         """Return a searcher bound to this repository's connection.
 
@@ -283,7 +318,7 @@ class SqliteRepository:
             if reference is None:
                 continue
             fresh = search_text(reference)
-            if version != FOLD_VERSION or (not stored and bool(fresh)):
+            if _stale_text(stored, version, fresh):
                 updates.append((fresh, FOLD_VERSION, reference_id))
         if not updates:
             return
@@ -367,6 +402,11 @@ class SqliteRepository:
 
     def __exit__(self, *_: object) -> None:
         self.close()
+
+
+def _stale_text(stored: str, version: int, fresh: str) -> bool:
+    """Whether stored search text cannot be trusted for a record folding to ``fresh``."""
+    return version != FOLD_VERSION or (not stored and bool(fresh))
 
 
 def _field_needle(query: Field) -> str | None:

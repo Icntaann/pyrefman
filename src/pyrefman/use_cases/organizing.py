@@ -92,25 +92,26 @@ class Organizing:
         return self._context.repository.reconcile()
 
     def check(self) -> ConformanceReport:
-        """Report files that exist and are unchanged but do not follow the layout.
+        """Report the layout and what answers a query.
 
         Returns
         -------
         ConformanceReport
             ``misplaced`` for files at the wrong path or under the wrong name, ``unknown``
-            for files inside a record's directory that the library never wrote.
-
-        Raises
-        ------
-        NotImplementedError
-            If the repository keeps no files to check.
+            for files inside a record's directory that the library never wrote, and
+            ``search`` for what answers queries when the repository can say. A repository
+            with no files to check reports no layout finding and no raise.
         """
         repository = self._context.repository
+        report = ConformanceReport()
+        search_status = getattr(repository, "search_status", None)
+        if search_status is not None:
+            report.search = search_status()
+
         path_of = getattr(repository, "path_of", None)
         if path_of is None:
-            raise NotImplementedError("this repository keeps no files to check")
+            return report
 
-        report = ConformanceReport()
         for reference in repository.all():
             current = path_of(reference)
             expected = self._context.layout.record_for(reference)

@@ -612,17 +612,20 @@ class ReferenceManager:
         return self._organizing.reconcile()
 
     def check(self) -> ConformanceReport:
-        """Report files that exist and are unchanged but do not follow the layout.
+        """Report the layout, and what answers queries.
 
         A layout named by identity cannot fail this check, which is why that is the default.
         Nothing is moved here: ``organize(dry_run=True)`` shows the plan, ``organize()``
-        carries it out.
+        carries it out. ``report.search`` says whether the store narrows from an index and
+        whether its text is current, when the repository can answer; ``total`` and
+        ``clean`` stay about layout findings only.
 
         Returns
         -------
         ConformanceReport
             ``misplaced`` for files at the wrong path or under the wrong name, ``unknown``
-            for files inside a record's directory that the library never wrote.
+            for files inside a record's directory that the library never wrote, and
+            ``search`` for what answers a query and whether it is current.
         """
         return self._organizing.check()
 
