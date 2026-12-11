@@ -38,7 +38,9 @@ _IDENTITY, _TITLE, _NAME, _OTHER = range(4)
 # How closely a term hit a piece of text, closest first.
 _EQUALITY, _PREFIX, _CONTAINMENT = range(3)
 
-#: The rank every reference gets for :class:`MatchAll`: they all sort together.
+#: The three parts a reference gets when no positive leaf placed it: under :class:`MatchAll`,
+#: and wherever a negation or a disjunction of negations was all that matched. Such records
+#: sort together and the citation key then the identity decide between them.
 _EVERYTHING = (0, 0, 0)
 
 # The kinds of value the register distinguishes. The kind decides how a field's value is
