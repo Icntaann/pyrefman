@@ -106,14 +106,23 @@ separately, so one entry per package.
 - Search results come back most specific first: an exact hit on a key, an alias or an
   identifier leads, then a title hit, then a name, then other text, equality before prefix
   before containment, and the citation key — then the record's identity when two records
-  share a key — ends the tuple, so the order is total. It depends on the records and the
-  query alone: two calls agree, a reopened library agrees, and `find("")` now comes back in
-  citation-key order rather than the order the records were added in. A disjunction is as
-  close as its closest matching branch and a negation adds nothing to the rank, so a record
-  is placed by what it was found by.
+  share a key — ends the tuple, so the order is total. Only an equality counts as identity:
+  a key or an identifier that merely contains the word is other text, so a title that
+  equals the word still leads. The order depends on the records and the query alone: two
+  calls agree, a reopened library agrees, and `find("")` now comes back in citation-key
+  order rather than the order the records were added in. A disjunction is as close as its
+  closest matching branch and a negation adds nothing to the rank, so a record is placed by
+  what it was found by.
 - A query and the stored text are compared folded, so `10.1000/XYZ` finds `10.1000/xyz`,
   `jane` finds the given name it belongs to, and identifiers are reachable by a bare word
   where before only the title, the keys and the family names were.
+- A bare word reaches what makes a reference recognisable and nothing else: the title, every
+  key and alias, every name spelling and the identifiers. An abstract, a publisher, a note,
+  a filed collection or a type is answered only when the query names the field, as the
+  glossary's *Term* says; the search text an index narrows with still carries every field.
+- A regular expression a query cannot compile is refused when the query is built, as
+  `QuerySyntaxError`, rather than when a record happens to be compared: `find("title:~[")`
+  raises on an empty library too.
 
 ## pyrefman-doi 0.1.0a1 — 2026-12-09
 

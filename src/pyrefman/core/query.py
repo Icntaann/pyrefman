@@ -509,8 +509,8 @@ class FieldQuery(Query):
         Raises
         ------
         QuerySyntaxError
-            If the name is not in the register, the field does not admit the operator, or
-            the value is empty.
+            If the name is not in the register, the field does not admit the operator, the
+            value is empty, or the value is not a regular expression Python accepts.
         """
         spec = field_spec(self.name)
         if spec is None:
@@ -520,6 +520,13 @@ class FieldQuery(Query):
         value = self.value.strip()
         if not value:
             raise QuerySyntaxError(f"the field {spec.name!r} needs a value")
+        if self.operator == "~":
+            # A pattern is a mistake in the query, not in a record, so it is refused here:
+            # an empty library would otherwise never notice it.
+            try:
+                re.compile(_folded_pattern(spec.kind, value))
+            except re.error as error:
+                raise QuerySyntaxError(f"{value!r} is not a valid regular expression") from error
         object.__setattr__(self, "name", spec.name)
         object.__setattr__(self, "value", value)
 
@@ -533,6 +540,28 @@ class FieldQuery(Query):
             value would otherwise read as something else.
         """
         return f"{self.name}:{self.operator}{_printed_value(self.operator, self.value)}"
+
+
+def _folded_pattern(kind: str, value: str) -> str:
+    """The pattern a regular-expression comparison compiles.
+
+    The text a record contributes is folded, so the pattern is folded the same way before
+    it is compiled; a collection's pattern is compared against folder paths, whose
+    trailing separator is dropped.
+
+    Parameters
+    ----------
+    kind : str
+        The kind of the field whose value the pattern compares.
+    value : str
+        The value as the query wrote it.
+
+    Returns
+    -------
+    str
+        The folded pattern.
+    """
+    return fold(value.strip().rstrip("/")) if kind == _COLLECTION_KIND else fold(value)
 
 
 def _canonical_children(kind: type[And | Or], children: Iterable[Query]) -> list[Query]:
@@ -1562,7 +1591,7 @@ def search_text(reference: Reference) -> str:
         The folded text: every field the register names, in the spellings its kind
         carries, folded and joined with one space each.
     """
-    return " ".join(text for _, text in _parts(reference) if text)
+    return " ".join(text for _, text in _field_parts(reference) if text)
 
 
 def matches(reference: Reference, query: Query) -> bool:
@@ -1591,7 +1620,9 @@ def rank(reference: Reference, query: Query) -> tuple[int, int, int, str, str] |
     identifier; what kind of text was hit — identity before title, title before names, names
     before other; how close the hit is — equality, then prefix, then containment; and the
     citation key, then the identity, so that the order is total even where two records share
-    a key (ADR-0019). Nothing of it is a score a caller should read: the order is the answer.
+    a key (ADR-0019). Only an equality is identity: a key or an identifier that merely
+    contains the word is other text, so it cannot outrank a title that equals it. Nothing of
+    it is a score a caller should read: the order is the answer.
 
     Parameters
     ----------
@@ -1660,15 +1691,18 @@ def _contribution(reference: Reference, query: Query) -> tuple[bool, tuple[int, 
         return placement is not None, placement
     needle = _term_text(query)
     best: tuple[int, int, int] | None = None
-    for group, text in _parts(reference):
+    for group, text in _term_parts(reference):
         kind = _kind_of(needle, text)
         if kind is None:
             continue
         exact = group == _IDENTITY and kind == _EQUALITY
-        candidate = (0 if exact else 1, group, kind)
+        # Only an equality names the record; a key or an identifier the word merely occurs
+        # in is other text, so a title that equals the word still leads.
+        placed = group if exact or group != _IDENTITY else _OTHER
+        candidate = (0 if exact else 1, placed, kind)
         if best is None or candidate < best:
             best = candidate
-    if best is None and needle in search_text(reference):
+    if best is None and needle in _joined_term_text(reference):
         # A term can span two parts that the joined text puts together.
         best = (1, _OTHER, _CONTAINMENT)
     return best is not None, best
@@ -1747,7 +1781,8 @@ def _field_rank(reference: Reference, query: FieldQuery) -> tuple[int, int, int]
         return None
     group = _group_of(spec)
     exact = group == _IDENTITY and closeness == _EQUALITY
-    return (0 if exact else 1, group, closeness)
+    placed = group if exact or group != _IDENTITY else _OTHER
+    return (0 if exact else 1, placed, closeness)
 
 
 def _group_of(spec: FieldSpec) -> int:
@@ -1848,11 +1883,6 @@ def _text_closeness(needle: str, operator: str, text: str) -> int | None:
     -------
     int or None
         The closeness, or ``None`` for no hit.
-
-    Raises
-    ------
-    ValueError
-        If the value is used as a regular expression and is not one.
     """
     wanted = fold(needle)
     haystack = fold(text)
@@ -1865,11 +1895,8 @@ def _text_closeness(needle: str, operator: str, text: str) -> int | None:
     if operator == "^":
         return _PREFIX if haystack.startswith(wanted) else None
     if operator == "~":
-        try:
-            matched = re.search(wanted, haystack) is not None
-        except re.error as error:
-            raise ValueError(f"{needle!r} is not a valid regular expression") from error
-        return _CONTAINMENT if matched else None
+        # The pattern was compiled when the field query was built.
+        return _CONTAINMENT if re.search(wanted, haystack) else None
     if operator in _ORDERING:
         return _CONTAINMENT if _ORDERING[operator](haystack, wanted) else None
     return None
@@ -1998,11 +2025,8 @@ def _collection_closeness(paths: Iterable[str], operator: str, value: str) -> in
         elif operator == "==":
             closeness = _EQUALITY if haystack == wanted else None
         elif operator == "~":
-            try:
-                matched = re.search(wanted, haystack) is not None
-            except re.error as error:
-                raise ValueError(f"{value!r} is not a valid regular expression") from error
-            closeness = _CONTAINMENT if matched else None
+            # The pattern was compiled when the field query was built.
+            closeness = _CONTAINMENT if re.search(wanted, haystack) else None
         else:
             closeness = None
         if closeness is not None and (best is None or closeness < best):
@@ -2211,11 +2235,11 @@ def _kind_of(needle: str, text: str) -> int | None:
     return None
 
 
-def _parts(reference: Reference) -> Iterator[tuple[int, str]]:
-    """Every folded piece of text a term can reach, with the kind of text it is.
+def _field_parts(reference: Reference) -> Iterator[tuple[int, str]]:
+    """Every folded piece of text the register names, with the kind of text it is.
 
-    The register is the list: every field it names contributes the spellings its kind
-    carries, so a word the register can address is also a word a bare term can find.
+    This is what a record contributes to a search: every field the register names, in the
+    spellings its kind carries, so that naming a field in a query can narrow against it.
 
     Parameters
     ----------
@@ -2229,11 +2253,80 @@ def _parts(reference: Reference) -> Iterator[tuple[int, str]]:
         folded text.
     """
     for spec in FIELDS.values():
-        group = _group_of(spec)
-        for atom in _field_atoms(reference, spec):
-            folded = fold(atom)
-            if folded:
-                yield group, folded
+        yield from _spec_parts(reference, spec)
+    yield from _identifier_parts(reference)
+
+
+def _term_parts(reference: Reference) -> Iterator[tuple[int, str]]:
+    """Every folded piece of text a bare term reaches, with the kind of text it is.
+
+    A term names no field, so it reaches only what makes a reference recognisable: its
+    title, every key and alias, every name spelling and its identifiers. Anything else a
+    record carries — an abstract, a publisher, a note, a filed collection — is answered
+    only when a query names the field.
+
+    Parameters
+    ----------
+    reference : Reference
+        The record to describe.
+
+    Yields
+    ------
+    tuple of (int, str)
+        One of :data:`_IDENTITY`, :data:`_TITLE`, :data:`_NAME` or :data:`_OTHER`, and the
+        folded text.
+    """
+    for spec in FIELDS.values():
+        if not _term_addressable(spec):
+            continue
+        yield from _spec_parts(reference, spec)
+    yield from _identifier_parts(reference)
+
+
+def _term_addressable(spec: FieldSpec) -> bool:
+    """Whether a bare word reaches what one register row names.
+
+    Parameters
+    ----------
+    spec : FieldSpec
+        The register row.
+
+    Returns
+    -------
+    bool
+        ``True`` for the title, the keys and aliases, and the name lists. The identifiers
+        travel beside the register, in :meth:`Reference.identifiers`.
+    """
+    return spec.name == "title" or spec.kind in (_KEY_KIND, _NAME_KIND)
+
+
+def _spec_parts(reference: Reference, spec: FieldSpec) -> Iterator[tuple[int, str]]:
+    """One register row's folded values, each with the kind of text it is."""
+    group = _group_of(spec)
+    for atom in _field_atoms(reference, spec):
+        folded = fold(atom)
+        if folded:
+            yield group, folded
+
+
+def _identifier_parts(reference: Reference) -> Iterator[tuple[int, str]]:
+    """A record's identifiers, the value as identity and the scheme as other text."""
     for scheme, value in reference.identifiers():
         yield _IDENTITY, fold(value)
         yield _OTHER, fold(scheme)
+
+
+def _joined_term_text(reference: Reference) -> str:
+    """The term-addressable text of a record, joined so a phrase may span two parts.
+
+    Parameters
+    ----------
+    reference : Reference
+        The record to describe.
+
+    Returns
+    -------
+    str
+        Every part a bare term reaches, one space apart.
+    """
+    return " ".join(text for _, text in _term_parts(reference) if text)

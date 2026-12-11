@@ -12,9 +12,12 @@ from pathlib import Path
 
 import pytest
 
-from pyrefman import Query, ReferenceManager
-from pyrefman.core.query import FIELDS
+from pyrefman import Query, QuerySyntaxError, ReferenceManager
+from pyrefman.core.query import FIELDS, FieldSpec
 from pyrefman.plugins import Registry
+
+#: The register rows whose value a Reference also carries as an identifier.
+IDENTIFIERS = frozenset({"DOI", "ISBN", "arXiv"})
 
 
 def library(tmp_path: Path) -> ReferenceManager:
@@ -168,6 +171,25 @@ def test_the_model_fields_are_named_like_any_other(tmp_path: Path) -> None:
     assert keys(manager.find("type:article-journal")) == ["smith-widgets-2020"]
 
 
+def term_addressable(spec: FieldSpec) -> bool:
+    """Whether a bare word reaches what this register row names.
+
+    A term reaches the title, every key and alias, the names and the identifiers; any
+    other field is answered only when a query names it.
+
+    Parameters
+    ----------
+    spec : FieldSpec
+        The register row.
+
+    Returns
+    -------
+    bool
+        ``True`` for the title, the keys, the name lists and the identifier fields.
+    """
+    return spec.name == "title" or spec.kind in ("key", "name") or spec.name in IDENTIFIERS
+
+
 def test_every_register_row_is_reachable_by_its_name_and_by_a_bare_word(
     tmp_path: Path,
 ) -> None:
@@ -210,8 +232,12 @@ def test_every_register_row_is_reachable_by_its_name_and_by_a_bare_word(
         expected[spec.name] = (key, value)
 
     for name, (key, value) in expected.items():
+        spec = FIELDS[name]
         assert keys(manager.find(f"{name}:{value}")) == [key], name
-        assert key in keys(manager.find(value)), f"a bare word reaches {name}"
+        if term_addressable(spec):
+            assert key in keys(manager.find(value)), f"a bare word reaches {name}"
+        else:
+            assert keys(manager.find(value)) == [], f"a bare word leaves {name} alone"
 
 
 def test_a_text_field_compares_its_value_as_folded_text(tmp_path: Path) -> None:
@@ -263,3 +289,16 @@ def test_a_field_without_a_value_is_refused() -> None:
         Query.from_text("title:")
     with pytest.raises(ValueError):
         Query.field("volume", value="   ")
+
+
+def test_an_invalid_regular_expression_is_a_syntax_error_when_the_query_is_built(
+    tmp_path: Path,
+) -> None:
+    manager = library(tmp_path)
+
+    # The library is empty, so nothing would evaluate the pattern: the query has to refuse
+    # it when it is built rather than when a record happens to be compared.
+    with pytest.raises(QuerySyntaxError):
+        manager.find("title:~[")
+    with pytest.raises(QuerySyntaxError):
+        Query.field("title", "~", "[")
