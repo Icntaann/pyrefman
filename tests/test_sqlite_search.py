@@ -170,7 +170,9 @@ def test_a_query_value_is_answered_alike_too(tmp_path: Path) -> None:
     scan = scanned(tmp_path, generated_records(rng))
     store, _ = stored(tmp_path, scan)
 
-    query = Query.term("widgets") | (Query.field("author", "smith") & Query.field("year", ">=2000"))
+    query = Query.term("widgets") | (
+        Query.field("author", value="smith") & Query.field("year", ">=", "2000")
+    )
     assert keys(store.find(query)) == keys(scan.find(query))
 
 

@@ -251,7 +251,7 @@ def test_a_program_can_build_a_field_query_without_text(tmp_path: Path) -> None:
         key="smith2020",
     )
 
-    query = Query.field("author", "smith")
+    query = Query.field("author", value="smith")
 
     assert str(query) == "author:smith"
     assert keys(manager.find(query)) == ["smith2020"]
@@ -262,4 +262,4 @@ def test_a_field_without_a_value_is_refused() -> None:
     with pytest.raises(ValueError):
         Query.from_text("title:")
     with pytest.raises(ValueError):
-        Query.field("volume", "   ")
+        Query.field("volume", value="   ")

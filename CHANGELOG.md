@@ -73,6 +73,14 @@ separately, so one entry per package.
 
 **Changed**
 
+- The query nodes are value objects a caller constructs by keyword: `Term`, `FieldQuery`,
+  `And`, `Or`, `Not`, `MatchAll`, `FieldSpec` and `SearchStatus` are all `kw_only`, so a
+  field added to one of them later cannot silently rebind an earlier argument.
+  `FieldQuery` is the node `Field` used to be — the glossary keeps *Field* for a value a
+  Reference carries and *Field query* for the question — and stays reachable through
+  `Query.field(...)`. That constructor now takes the parts in the order the text form
+  writes them, `Query.field(name, operator, value)`, so `author:==smith` is
+  `Query.field("author", "==", "smith")` written down.
 - A Source returns its reading instead of yielding records: `Source.read()` returns a
   `SourceReading` carrying `records` and `warnings`, and the core takes that value whole
   before it writes anything, so a Source that raises still costs the import and leaves no

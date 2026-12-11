@@ -127,7 +127,7 @@ def test_a_query_built_in_code_and_written_as_text_find_the_same_order(tmp_path:
         key="smith-2005",
     )
 
-    built = Query.field("author", "smith") & Query.field("issued", "2010", ">=")
+    built = Query.field("author", value="smith") & Query.field("issued", ">=", "2010")
     from_text = manager.find("author:smith issued:>=2010")
 
     assert keys(from_text) == ["smith-2015"]

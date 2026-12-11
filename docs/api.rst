@@ -48,7 +48,7 @@ and ``rank`` are the one answer every path shares (ADR-0020).
    pyrefman.core.query.MatchAll
    pyrefman.core.query.MATCH_ALL
    pyrefman.core.query.Term
-   pyrefman.core.query.Field
+   pyrefman.core.query.FieldQuery
    pyrefman.core.query.And
    pyrefman.core.query.Or
    pyrefman.core.query.Not

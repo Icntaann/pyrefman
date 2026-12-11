@@ -231,7 +231,7 @@ class Query:
         ValueError
             If ``text`` is empty or holds nothing that survives the fold.
         """
-        return Term(text)
+        return Term(text=text)
 
     @classmethod
     def match_all(cls) -> Query:
@@ -245,7 +245,7 @@ class Query:
         return MATCH_ALL
 
     @classmethod
-    def field(cls, name: str, value: str, operator: str = "") -> Query:
+    def field(cls, name: str, operator: str = "", value: str = "") -> Query:
         """A query that names one field and compares its value.
 
         Parameters
@@ -253,16 +253,16 @@ class Query:
         name : str
             A field name the register knows, in any case. An alias resolves to the field
             it names.
-        value : str
-            The value to compare the field's own value against, as a caller would type it.
         operator : str, optional
             One of the operators the field admits — ``==``, ``^``, ``~``, ``>``, ``>=``,
             ``<`` or ``<=``. Empty, the default, compares the way the field's kind says.
+        value : str
+            The value to compare the field's own value against, as a caller would type it.
 
         Returns
         -------
         Query
-            A :class:`Field`.
+            A :class:`FieldQuery`.
 
         Raises
         ------
@@ -270,7 +270,7 @@ class Query:
             If the name is not in the register, the field does not admit the operator, or
             the value is empty.
         """
-        return Field(name, value, operator)
+        return FieldQuery(name=name, operator=operator, value=value)
 
     @classmethod
     def collection(cls, path: str) -> Query:
@@ -290,14 +290,14 @@ class Query:
         Returns
         -------
         Query
-            A :class:`Field` for ``collection`` with the field's own comparison.
+            A :class:`FieldQuery` for ``collection`` with the field's own comparison.
 
         Raises
         ------
         QuerySyntaxError
             If the path is empty.
         """
-        return Field("collection", path)
+        return FieldQuery(name="collection", value=path)
 
     @classmethod
     def from_text(cls, text: str) -> Query:
@@ -385,7 +385,7 @@ class Query:
         return _negation(self)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class MatchAll(Query):
     """The query that matches every reference, and the empty query's value.
 
@@ -411,7 +411,7 @@ class MatchAll(Query):
 MATCH_ALL = MatchAll()
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Term(Query):
     """A word or phrase in a query that names no field.
 
@@ -452,7 +452,7 @@ class Term(Query):
         return _printed_term(self.text)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class FieldSpec:
     """What the register knows about one field name.
 
@@ -481,8 +481,8 @@ class FieldSpec:
     default_operator: str = ""
 
 
-@dataclass(frozen=True)
-class Field(Query):
+@dataclass(frozen=True, kw_only=True)
+class FieldQuery(Query):
     """A query that names one field and compares its value.
 
     The register decides whether the name exists and which operators the field's kind
@@ -492,16 +492,16 @@ class Field(Query):
     ----------
     name : str
         The canonical field name, in the register's spelling.
-    value : str
-        The value to compare against, as typed, with its operator removed.
     operator : str
         ``==``, ``^``, ``~``, ``>``, ``>=``, ``<``, ``<=``, or empty for the field's
         default comparison.
+    value : str
+        The value to compare against, as typed, with its operator removed.
     """
 
     name: str
-    value: str
     operator: str = ""
+    value: str = ""
 
     def __post_init__(self) -> None:
         """Resolve the name and check the operator and the value.
@@ -605,7 +605,7 @@ def _conjunction(children: Iterable[Query]) -> Query:
     parts = _canonical_children(And, children)
     if not parts:
         raise ValueError("a conjunction needs at least two queries")
-    return parts[0] if len(parts) == 1 else And(tuple(parts))
+    return parts[0] if len(parts) == 1 else And(children=tuple(parts))
 
 
 def _disjunction(children: Iterable[Query]) -> Query:
@@ -629,7 +629,7 @@ def _disjunction(children: Iterable[Query]) -> Query:
     parts = _canonical_children(Or, children)
     if not parts:
         raise ValueError("a disjunction needs at least two queries")
-    return parts[0] if len(parts) == 1 else Or(tuple(parts))
+    return parts[0] if len(parts) == 1 else Or(children=tuple(parts))
 
 
 def _negation(query: Query) -> Query:
@@ -646,10 +646,10 @@ def _negation(query: Query) -> Query:
         The :class:`Not` of the query, or the query itself when it was already negated,
         because two negations cancel.
     """
-    return query.child if isinstance(query, Not) else Not(query)
+    return query.child if isinstance(query, Not) else Not(child=query)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class And(Query):
     """Queries that all have to match.
 
@@ -712,7 +712,7 @@ def _written(child: Query) -> str:
     return f"({text})" if isinstance(child, Or) else text
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Or(Query):
     """Queries of which at least one has to match.
 
@@ -760,7 +760,7 @@ class Or(Query):
         return " or ".join(parts)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Not(Query):
     """A query that has to fail.
 
@@ -818,7 +818,7 @@ def _text_rows(*names: str) -> tuple[FieldSpec, ...]:
     tuple of FieldSpec
         One row per name.
     """
-    return tuple(FieldSpec(name, _TEXT_KIND, _TEXT_OPERATORS) for name in names)
+    return tuple(FieldSpec(name=name, kind=_TEXT_KIND, operators=_TEXT_OPERATORS) for name in names)
 
 
 def _name_rows(*names: str) -> tuple[FieldSpec, ...]:
@@ -834,7 +834,7 @@ def _name_rows(*names: str) -> tuple[FieldSpec, ...]:
     tuple of FieldSpec
         One row per name.
     """
-    return tuple(FieldSpec(name, _NAME_KIND, _TEXT_OPERATORS) for name in names)
+    return tuple(FieldSpec(name=name, kind=_NAME_KIND, operators=_TEXT_OPERATORS) for name in names)
 
 
 def _date_rows(*names: str) -> tuple[FieldSpec, ...]:
@@ -850,7 +850,7 @@ def _date_rows(*names: str) -> tuple[FieldSpec, ...]:
     tuple of FieldSpec
         One row per name.
     """
-    return tuple(FieldSpec(name, _DATE_KIND, _DATE_OPERATORS) for name in names)
+    return tuple(FieldSpec(name=name, kind=_DATE_KIND, operators=_DATE_OPERATORS) for name in names)
 
 
 def _number_rows(*names: str) -> tuple[FieldSpec, ...]:
@@ -866,7 +866,9 @@ def _number_rows(*names: str) -> tuple[FieldSpec, ...]:
     tuple of FieldSpec
         One row per name.
     """
-    return tuple(FieldSpec(name, _NUMBER_KIND, _NUMBER_OPERATORS) for name in names)
+    return tuple(
+        FieldSpec(name=name, kind=_NUMBER_KIND, operators=_NUMBER_OPERATORS) for name in names
+    )
 
 
 #: The field register: every name a query may use, and what the value is. CSL's 1.0.2
@@ -879,8 +881,13 @@ FIELDS: dict[str, FieldSpec] = {
     spec.name: spec
     for spec in (
         # CSL title variables. ``title`` leads the ranking; the rest compare as text.
-        FieldSpec("title", _TEXT_KIND, _TEXT_OPERATORS),
-        FieldSpec("container-title", _TEXT_KIND, _TEXT_OPERATORS, ("journal",)),
+        FieldSpec(name="title", kind=_TEXT_KIND, operators=_TEXT_OPERATORS),
+        FieldSpec(
+            name="container-title",
+            kind=_TEXT_KIND,
+            operators=_TEXT_OPERATORS,
+            aliases=("journal",),
+        ),
         *_text_rows(
             "collection-title",
             "container-title-short",
@@ -948,11 +955,11 @@ FIELDS: dict[str, FieldSpec] = {
             "section",
             "supplement-number",
         ),
-        FieldSpec("page", _TEXT_KIND, _TEXT_OPERATORS, (), "=="),
+        FieldSpec(name="page", kind=_TEXT_KIND, operators=_TEXT_OPERATORS, default_operator="=="),
         # CSL number variables the register compares as numbers.
         *_number_rows("volume", "issue", "number-of-pages"),
         # CSL name variables. A value matches on family, given, literal and joined form.
-        FieldSpec("author", _NAME_KIND, _TEXT_OPERATORS, ("by",)),
+        FieldSpec(name="author", kind=_NAME_KIND, operators=_TEXT_OPERATORS, aliases=("by",)),
         *_name_rows(
             "chair",
             "collection-editor",
@@ -982,13 +989,13 @@ FIELDS: dict[str, FieldSpec] = {
             "translator",
         ),
         # CSL date variables.
-        FieldSpec("issued", _DATE_KIND, _DATE_OPERATORS, ("year",)),
+        FieldSpec(name="issued", kind=_DATE_KIND, operators=_DATE_OPERATORS, aliases=("year",)),
         *_date_rows("accessed", "available-date", "event-date", "original-date", "submitted"),
         # The model's own fields.
-        FieldSpec("key", _KEY_KIND, _TEXT_OPERATORS, ("citation-key",)),
-        FieldSpec("collection", _COLLECTION_KIND, _COLLECTION_OPERATORS),
-        FieldSpec("type", _TYPE_KIND, _TEXT_OPERATORS),
-        FieldSpec("attachment", _ATTACHMENT_KIND, _TEXT_OPERATORS),
+        FieldSpec(name="key", kind=_KEY_KIND, operators=_TEXT_OPERATORS, aliases=("citation-key",)),
+        FieldSpec(name="collection", kind=_COLLECTION_KIND, operators=_COLLECTION_OPERATORS),
+        FieldSpec(name="type", kind=_TYPE_KIND, operators=_TEXT_OPERATORS),
+        FieldSpec(name="attachment", kind=_ATTACHMENT_KIND, operators=_TEXT_OPERATORS),
     )
 }
 
@@ -1229,7 +1236,7 @@ def _word_query(token: _Token) -> Query:
     Returns
     -------
     Query
-        A :class:`Field` when the name before the colon is in the register, and a
+        A :class:`FieldQuery` when the name before the colon is in the register, and a
         :class:`Term` holding the whole word otherwise.
 
     Raises
@@ -1252,7 +1259,7 @@ def _word_query(token: _Token) -> Query:
         if operator:
             raise QuerySyntaxError(f"the operator {operator!r} needs a value")
         raise QuerySyntaxError(f"the field {spec.name!r} needs a value")
-    return Field(spec.name, value, operator)
+    return FieldQuery(name=spec.name, operator=operator, value=value)
 
 
 def _term(text: str) -> Query:
@@ -1275,7 +1282,7 @@ def _term(text: str) -> Query:
     """
     if not fold(text):
         raise QuerySyntaxError("a query word has nothing to look for")
-    return Term(text)
+    return Term(text=text)
 
 
 def _without_leading_minus(token: _Token) -> _Token | None:
@@ -1648,7 +1655,7 @@ def _contribution(reference: Reference, query: Query) -> tuple[bool, tuple[int, 
         if not matched_any:
             return False, None
         return True, closest
-    if isinstance(query, Field):
+    if isinstance(query, FieldQuery):
         placement = _field_rank(reference, query)
         return placement is not None, placement
     needle = _term_text(query)
@@ -1717,14 +1724,14 @@ def _term_text(query: Query) -> str:
     raise TypeError(f"unknown query node: {type(query).__name__}")
 
 
-def _field_rank(reference: Reference, query: Field) -> tuple[int, int, int] | None:
+def _field_rank(reference: Reference, query: FieldQuery) -> tuple[int, int, int] | None:
     """Where a reference sits in the order for one field query.
 
     Parameters
     ----------
     reference : Reference
         The record to place.
-    query : Field
+    query : FieldQuery
         The field, operator and value.
 
     Returns

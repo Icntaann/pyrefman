@@ -16,7 +16,7 @@ from ..core.model import Reference
 from ..core.query import (
     FOLD_VERSION,
     And,
-    Field,
+    FieldQuery,
     MatchAll,
     Not,
     Or,
@@ -550,7 +550,7 @@ class SqliteRepository:
             return union
         if isinstance(query, Term):
             needle: str | None = query.text
-        elif isinstance(query, Field):
+        elif isinstance(query, FieldQuery):
             needle = _field_needle(query)
         else:
             return None
@@ -613,12 +613,12 @@ def _fts_phrase(needle: str) -> str:
     return '"' + needle.replace('"', '""') + '"'
 
 
-def _field_needle(query: Field) -> str | None:
+def _field_needle(query: FieldQuery) -> str | None:
     """The folded text a matching field query cannot avoid containing.
 
     Parameters
     ----------
-    query : Field
+    query : FieldQuery
         The field comparison.
 
     Returns

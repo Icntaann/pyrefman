@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from pyrefman import ReferenceManager
 from pyrefman.adapters import DefaultLayout
+from pyrefman.core.conformance import SearchStatus
 from pyrefman.plugins import Registry
 
 WIDGETS = {
@@ -29,6 +32,13 @@ def test_a_library_named_by_identity_is_always_conformant(tmp_path: Path) -> Non
     report = manager.check()
 
     assert report.total == 0, "nothing depends on a field that can change"
+
+
+def test_a_search_status_is_built_by_keyword_only() -> None:
+    with pytest.raises(TypeError):
+        SearchStatus("scan", True)
+
+    assert SearchStatus(mode="scan", current=True).mode == "scan"
 
 
 def test_check_says_the_scan_answers_every_query(tmp_path: Path) -> None:
