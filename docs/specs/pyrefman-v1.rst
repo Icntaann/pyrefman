@@ -164,9 +164,9 @@ keys there. From the prototype, because it pins the decision more precisely than
    custom:
      refman:
        aliases: [smith2020]
-       attachments: [{path: files/smith2020a.pdf, sha256: …, added: …, source: manual}]
+       attachments: [{path: files/smith2020a.pdf, sha256: …, added: …, origin: manual}]
        collections: [Konferenzen/2024, Leseliste]
-       provenance: {title: {source: bibtex, at: …}, DOI: {source: doi, at: …}}
+       provenance: {title: {origin: bibtex, at: …}, DOI: {origin: doi, at: …}}
 
 **Identity and aliases.** The UUID is the identity. The citation key is an alias and may
 change; the previous key moves into ``aliases`` on rename. Every key of a reference — current
@@ -301,8 +301,8 @@ copied without it reports its records once rather than losing them.
 **API contract.** Twelve methods on ``ReferenceManager``, all returning domain objects or
 reports, never raw data:
 
-``add(fields=None, *, type, key, source, identifier, collections)`` · ``import_from(path, fmt=None)`` · ``import_source(source, collections="store")`` · ``export_to(path, fmt)`` ·
-``find(query=MatchAll())`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path)`` ·
+``add(fields=None, *, type, key, origin, identifier, collections)`` · ``import_from(path, fmt=None)`` · ``import_source(source, collections="store")`` · ``export_to(path, fmt)`` ·
+``find(query=MatchAll())`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path, origin)`` ·
 ``rename(current_key, new_key)`` · ``organize(dry_run=False)`` · ``reconcile()`` · ``check()``
 
 ``rename`` was added when the identity work showed that user stories 14–15 (rename without
@@ -441,8 +441,10 @@ Out of Scope
 
 - **Synchronisation between machines and multi-user operation.** A remote repository is a
   plugin; resolving conflicts between concurrent writers does not belong in the core.
-- **User interface.** No GUI, no web frontend.
-- **CLI.** A command-line tool is its own project built on the library.
+- **User interfaces.** No GUI, no web frontend and no terminal UI in the core; each is a
+  frontend distribution of its own, built only on the façade (ADR-0022).
+- **CLI.** The command-line tool is a frontend distribution under ``frontends/``, not part
+  of the core and not a plugin (ADR-0022).
 - **The plugin implementations themselves.** This spec describes the core and the contracts;
   PDF importer and Crossref resolver are separate efforts. An Enricher or a Renderer begins
   with its port (ADR-0015).

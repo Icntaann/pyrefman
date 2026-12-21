@@ -30,4 +30,6 @@ rejected alternative.
    0019-a-query-is-a-value
    0020-the-index-narrows-the-core-decides
    0021-one-fold-before-the-index
+   0022-frontends-are-distributions-not-plugins
+   0023-provenance-records-an-origin-not-a-source
 

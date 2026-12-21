@@ -56,8 +56,13 @@ the Reference; the same Reference can exist without one.
 
 ## Provenance
 
-The origin of a field value: which source it came from and when it was read there.
-Provenance decides which value wins during a merge.
+The Origin of a field value and when it was read there. Provenance decides which value wins
+during a merge.
+
+## Origin
+
+The label on a value's Provenance or on an Attachment saying what brought it: an Importer, a
+Resolver or `manual`. An Origin is not a Source.
 
 ## Merge
 
@@ -66,7 +71,7 @@ Reference with the older Identity, the better fields of both, and the attachment
 
 ## Payload
 
-What a plugin brings back about fields: the CSL fields, the source of each, our own slots
+What a plugin brings back about fields: the CSL fields, the Origin of each, our own slots
 under `custom.refman` and other tools' custom keys. An Importer returns one Payload per entry,
 a Resolver exactly one. It is a value, not a contract — nothing inherits from a Port, and
 `reference_from()` is the single place that turns a Payload into a Reference.
@@ -110,6 +115,12 @@ Selection is a value, not an action.
 A replaceable building block at the edge of the system: an Importer, a Resolver, an
 Identifier kind, a Layout or a Repository. The core knows only the contracts, never the
 blocks.
+
+## Frontend
+
+A package that presents a Library to a person — at the command line, in a terminal or as a
+GUI. A Frontend is not a Plugin: it implements no port and the core neither discovers nor
+calls it.
 
 ## Resolver
 
