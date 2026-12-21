@@ -36,7 +36,7 @@ testpaths = ["tests"]
 
 [tool.mypy]
 strict = true
-files = ["src", "plugins/*/src"]
+files = ["src", "plugins/*/src", "frontends/*/src"]
 
 [tool.ruff]
 line-length = 100

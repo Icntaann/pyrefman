@@ -154,6 +154,30 @@ separately, so one entry per package.
   `QuerySyntaxError`, rather than when a record happens to be compared: `find("title:~[")`
   raises on an empty library too.
 
+## pyrefman-cli 0.1.0a1 — unreleased
+
+**Added**
+
+- The command-line frontend `pyrefman-cli` lives under `frontends/pyrefman-cli/` as its
+  own distribution built only on the public `pyrefman` package. It installs the `pyrefman`
+  console script and answers `python -m pyrefman_cli`; `--version` needs no library.
+- `find [QUERY]` lists every reference in the façade's order or filters with the query
+  language, exiting 0 when nothing matches. `show KEY` queries the key field exactly,
+  exiting 1 with `not_found` when missing and `failed` listing the keys when ambiguous.
+- `--library PATH` or `PYREFMAN_LIBRARY` names an existing library directory; there is no
+  default, an empty directory is valid, and a missing or unusable path exits 3 with
+  `library` without creating a directory. `--library` and `--json` work before or after
+  the subcommand.
+- Plain text is deterministic without color, pager or table chrome; `--json` writes only
+  the result on stdout, with references as `id`, `citation_key`, `type`, `fields`,
+  `aliases`, `collections`, `attachments` and attachments as `path`, `sha256`, `added`,
+  `origin`, `managed`. Warnings and errors go to stderr as plain text or JSON Lines, with
+  `usage` (2), `not_found`/`failed` (1) and `library` (3) codes; plugin construction
+  warnings are routed there and never change the exit code.
+- `frontends/` is wired into `scripts/dev-setup.sh`, `scripts/check.sh`, mypy, the docs
+  build and the pre-commit allow list; the guide ships as `docs/cli.md` and the core
+  packaging contract discovers every `frontends/pyrefman-*` distribution.
+
 ## pyrefman-doi 0.1.0a1 — 2026-12-09
 
 **Added**

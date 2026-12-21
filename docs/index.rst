@@ -20,6 +20,7 @@ Where to start
 
 - :doc:`readme` --- install it and import your first reference
 - :doc:`guide` --- what the library does, in the order you would use it
+- :doc:`cli` --- the same library from the command line
 - :doc:`api` --- the generated reference for the public API
 - :doc:`plugins` --- which formats and sources ship with it
 - :doc:`adr/index` --- why it is built this way, one decision per page
