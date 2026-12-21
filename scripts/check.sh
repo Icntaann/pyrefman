@@ -32,6 +32,8 @@ if [ "$mode" != "docs" ]; then
     uv run pytest -q
     echo "check: plugin tests, all suites in one process" >&2
     uv run pytest -q plugins/*/tests
+    echo "check: cli tests" >&2
+    uv run pytest -q frontends/pyrefman-cli/tests
 fi
 
 if [ "$mode" != "code" ]; then

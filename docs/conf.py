@@ -10,9 +10,14 @@ if TYPE_CHECKING:
     from sphinx.application import Sphinx
 
 ROOT = Path(__file__).resolve().parent.parent
-# The core and every plugin ship from this repository; each keeps its own source tree.
-# Globbing the plugins tree means a new directory is importable without an entry here.
-SOURCES = [ROOT / "src", *sorted((ROOT / "plugins").glob("*/src"))]
+# The core, every plugin and every frontend ship from this repository; each keeps its own
+# source tree. Globbing the plugins and frontends trees means a new directory is importable
+# without an entry here.
+SOURCES = [
+    ROOT / "src",
+    *sorted((ROOT / "plugins").glob("*/src")),
+    *sorted((ROOT / "frontends").glob("*/src")),
+]
 sys.path[:0] = [str(source) for source in SOURCES]
 
 project = "pyrefman"
