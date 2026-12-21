@@ -61,7 +61,7 @@ def test_a_standalone_note_becomes_a_document_carrying_its_markdown_file(
     assert reference.type == "document"
     note = attachment_named(reference, "KKKK1111-note.md")
     assert note.managed is True
-    assert note.source == "zotero"
+    assert note.origin == "zotero"
     assert (library / note.path).read_bytes() == b"Loose thought."
 
 

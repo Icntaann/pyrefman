@@ -132,7 +132,7 @@ class OvidImporter:
     Attributes
     ----------
     name : str
-        ``"ovid"``, recorded as the provenance source of every field it produces.
+        ``"ovid"``, recorded as the provenance origin of every field it produces.
     extensions : tuple of str
         ``(".txt",)``. Ovid exports as plain text.
     signatures : tuple of Signature

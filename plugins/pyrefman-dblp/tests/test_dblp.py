@@ -197,7 +197,7 @@ def test_the_plugin_creates_a_reference_through_the_api(tmp_path: Path) -> None:
     assert reference is not None
     assert reference.title == "Computer Programming as an Art"
     assert reference.refman_extra["identifiers"] == {"dblp": "journals/cacm/Knuth74"}
-    assert reference.provenance["title"]["source"] == "dblp"
+    assert reference.provenance["title"]["origin"] == "dblp"
 
 
 def test_two_spellings_fold_into_one_reference(tmp_path: Path) -> None:

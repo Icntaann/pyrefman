@@ -23,7 +23,7 @@ class Dialect:
     Attributes
     ----------
     name : str
-        Provenance source recorded on every entry, such as ``"isi"``.
+        Provenance origin recorded on every entry, such as ``"isi"``.
     tag_line : re.Pattern of str
         Matches one tag line. Group 1 is the tag, group 2 the value, or ``None`` for a
         tag with no value.

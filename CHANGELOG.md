@@ -78,6 +78,17 @@ separately, so one entry per package.
 
 **Changed**
 
+- The label on provenance and on an attachment is `origin`, not `source` (ADR-0023).
+  `FieldPayload.origin` and `field_origins`, `Reference.create(..., origin=...,
+  field_origins=...)`, `ReferenceManager.add(..., origin=...)`, `attach(..., origin=...)`,
+  `Records.add`, `Attachments.attach`/`attach_bytes`/`link`, `Attachment.origin` and
+  `FieldDecision.origin` carry the new name, and `custom.refman` stores `origin` for every
+  provenance entry and attachment. This is a breaking change to the public API and to the
+  record. Records written with the old `source` key still load: a legacy `source` is read
+  when `origin` is absent and normalized to `origin`, which the next save writes. A
+  top-level CSL field `source`, `ImportReport.source` and `source_name`,
+  `import_source(source=...)`, the `Source` port and the CSL register entry for `source`
+  are unchanged, because they never meant this label.
 - The SQLite searcher is the store's own again. It is constructed with the connection and
   whether the trigram index answers, and narrows from `bib_references` and the projection
   itself instead of forwarding to the repository. Which comparisons the stored text can

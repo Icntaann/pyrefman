@@ -10,6 +10,11 @@ repositories — is a plugin.
 alpha releases and nothing is promised about data migration. Use it, expect to re-read the
 release notes.
 
+Provenance and attachments carry an `origin`: `add(..., origin=...)`, `attach(...,
+origin=...)` and the model-owned `origin` key in `refman.csl.yaml`. Records written with
+the old `source` key still load and are rewritten with `origin`; the CSL field `source` is
+unrelated.
+
 **What works today:**
 
 - create references and find them again; records land on disk as `refman.csl.yaml`

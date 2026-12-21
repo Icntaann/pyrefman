@@ -45,7 +45,7 @@ class GoogleBooksResolver:
     Attributes
     ----------
     name : str
-        ``"isbn-google"``, recorded as the provenance source of the fields.
+        ``"isbn-google"``, recorded as the provenance origin of the fields.
     schemes : tuple of str
         ``("isbn",)`` — the only scheme it answers for.
     priority : int

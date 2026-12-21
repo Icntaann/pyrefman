@@ -25,7 +25,7 @@ it:
 It asks `https://doi.org/<doi>` for `application/vnd.citationstyles.csl+json`. doi.org
 redirects to whichever registration agency holds the DOI — Crossref, DataCite and the
 rest — so a Zenodo DOI and a Nature DOI both resolve through the same call. The
-provenance source is recorded as `doi`: the source is doi.org, not the agency that
+provenance origin is recorded as `doi`: the service is doi.org, not the agency that
 answered. The resolver declares `priority = 10`, so a resolver with richer fields for one
 agency can answer first; this one is the fallback.
 

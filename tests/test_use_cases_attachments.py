@@ -41,7 +41,7 @@ def test_a_file_is_copied_into_the_records_directory_and_recorded(tmp_path: Path
 
     attachment = Attachments(context).attach("smith2020", paper(tmp_path))
 
-    assert (attachment.managed, attachment.source) == (True, "manual")
+    assert (attachment.managed, attachment.origin) == (True, "manual")
     assert Path(context.layout.root, attachment.path).read_bytes() == b"%PDF widgets"
     assert context.repository.find_by_key("smith2020").attachments == [attachment]
 

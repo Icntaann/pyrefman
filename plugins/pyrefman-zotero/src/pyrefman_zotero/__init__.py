@@ -63,7 +63,7 @@ class ZoteroRdfImporter:
     Attributes
     ----------
     name : str
-        ``"zotero-rdf"``, recorded as the provenance source of every field it produces.
+        ``"zotero-rdf"``, recorded as the provenance origin of every field it produces.
     extensions : tuple of str
         ``(".rdf", ".xml")``. Zotero writes RDF/XML under either suffix.
     signatures : tuple of Signature

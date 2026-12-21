@@ -321,7 +321,7 @@ def test_a_datacite_doi_becomes_a_reference_without_crossref(tmp_path: Path) -> 
     assert reference.title == "More fun with gemini and now even Chat GPT!"
     assert reference.type == "article-journal"
     assert reference.fields["DOI"] == ZENODO_DOI
-    assert reference.provenance["title"]["source"] == "doi"
+    assert reference.provenance["title"]["origin"] == "doi"
     assert manager.last_resolution is not None
     assert manager.last_resolution.notes == (), "the DataCite id must not reach the model"
 

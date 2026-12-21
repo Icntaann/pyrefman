@@ -37,7 +37,7 @@ class BibTeXImporter:
     Attributes
     ----------
     name : str
-        ``"bibtex"``, recorded as the provenance source of every field it produces.
+        ``"bibtex"``, recorded as the provenance origin of every field it produces.
     extensions : tuple of str
         ``(".bib",)``.
     """

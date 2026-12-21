@@ -28,7 +28,7 @@ returns the pages that *cite* the book — a review, a syllabus, a bibliography 
 of the book. There is no rule that turns that set into one book, and the first hit is as
 likely to be a review as the book itself (ADR-0013).
 
-So the source keeps the name Wikipedia, because that is the encyclopaedia whose article a
+So the service keeps the name Wikipedia, because that is the encyclopaedia whose article a
 citation wants, and finds the article through Wikidata: the edition item whose P212 ISBN
 statement carries the requested value, read with `wbgetentities`. The record's provenance
 says `isbn-wikipedia`, the field values are Wikidata's, and the one value that comes from

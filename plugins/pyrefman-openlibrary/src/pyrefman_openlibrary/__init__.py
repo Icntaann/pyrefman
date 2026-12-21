@@ -36,8 +36,8 @@ class OpenLibraryResolver:
     Attributes
     ----------
     name : str
-        ``"isbn-openl"``, recorded as the provenance source of the fields: several
-        sources answer ``isbn``, so the record says which one did.
+        ``"isbn-openl"``, recorded as the provenance origin of the fields: several
+        resolvers answer ``isbn``, so the record says which one did.
     schemes : tuple of str
         ``("isbn",)`` — the only scheme it answers for.
     priority : int

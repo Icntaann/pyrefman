@@ -53,7 +53,7 @@ def test_a_source_record_and_its_file_are_imported_and_named(tmp_path: Path) -> 
         records=[
             SourceRecord(
                 fields=WIDGETS,
-                source="fake",
+                origin="fake",
                 key="smith2020",
                 type="article-journal",
                 files=(SourceFile(path=paper),),
@@ -82,7 +82,7 @@ def test_the_fake_source_satisfies_the_protocol() -> None:
 
 
 def test_a_source_returns_its_reading_instead_of_yielding_records() -> None:
-    record = SourceRecord(fields=WIDGETS, source="fake", key="smith2020")
+    record = SourceRecord(fields=WIDGETS, origin="fake", key="smith2020")
 
     reading = FakeSource(records=[record], warnings=["3 items skipped"]).read()
 
@@ -99,7 +99,7 @@ def test_a_warning_about_one_record_is_prefixed_with_its_key_and_indexed(
             records=[
                 SourceRecord(
                     fields=WIDGETS,
-                    source="fake",
+                    origin="fake",
                     key="smith2020",
                     warnings=("attachment STOR0001: file missing (paper.pdf)",),
                 )
@@ -139,7 +139,7 @@ def test_a_source_record_whose_key_cannot_be_used_is_reported_under_the_new_key(
             records=[
                 SourceRecord(
                     fields=WIDGETS,
-                    source="fake",
+                    origin="fake",
                     key="a/b",
                     warnings=("attachment STOR0003: file missing (paper.pdf)",),
                 )
@@ -164,7 +164,7 @@ def test_a_renamed_key_is_the_one_the_warning_is_prefixed_with(tmp_path: Path) -
         "sources",
         FakeSource(
             name="first",
-            records=[SourceRecord(fields=WIDGETS, source="fake", key="smith2020")],
+            records=[SourceRecord(fields=WIDGETS, origin="fake", key="smith2020")],
         ),
     )
     registry.register(
@@ -178,7 +178,7 @@ def test_a_renamed_key_is_the_one_the_warning_is_prefixed_with(tmp_path: Path) -
                         "author": [{"family": "Smith", "given": "Jane"}],
                         "issued": {"date-parts": [[2021]]},
                     },
-                    source="fake",
+                    origin="fake",
                     key="smith2020",
                     warnings=("attachment GEAR0001: file missing (gears.pdf)",),
                 )
@@ -205,7 +205,7 @@ def test_a_second_run_adds_nothing_and_says_so(tmp_path: Path) -> None:
             records=[
                 SourceRecord(
                     fields=WIDGETS,
-                    source="fake",
+                    origin="fake",
                     key="smith2020",
                     type="article-journal",
                     files=(SourceFile(path=paper),),
@@ -231,7 +231,7 @@ def test_collections_supplied_by_the_source_are_stored(tmp_path: Path) -> None:
             records=[
                 SourceRecord(
                     fields=WIDGETS,
-                    source="fake",
+                    origin="fake",
                     key="smith2020",
                     type="article-journal",
                     collections=("Konferenzen/2024", "Leseliste"),
@@ -253,7 +253,7 @@ def test_ignore_drops_every_collection_before_the_record_is_accepted(tmp_path: P
             records=[
                 SourceRecord(
                     fields=WIDGETS,
-                    source="fake",
+                    origin="fake",
                     key="smith2020",
                     type="article-journal",
                     collections=("Konferenzen/2024",),
@@ -315,7 +315,7 @@ def test_a_source_that_raises_while_reading_leaves_nothing_behind(tmp_path: Path
 
 def test_a_reading_that_raises_mid_iteration_leaves_nothing_behind(tmp_path: Path) -> None:
     def records() -> Generator[SourceRecord]:
-        yield SourceRecord(fields=WIDGETS, source="exploding", key="smith2020")
+        yield SourceRecord(fields=WIDGETS, origin="exploding", key="smith2020")
         raise RuntimeError("database is locked")
 
     class ExplodingSource:
@@ -345,7 +345,7 @@ def test_bytes_become_a_managed_document_under_their_own_name(tmp_path: Path) ->
             records=[
                 SourceRecord(
                     fields={"title": "ABCD1234-note.md"},
-                    source="fake",
+                    origin="fake",
                     key="note2020",
                     type="document",
                     files=(SourceFile(name="ABCD1234-note.md", content=b"# A note\n"),),
@@ -374,7 +374,7 @@ def test_a_path_file_can_be_stored_under_a_chosen_name(tmp_path: Path) -> None:
             records=[
                 SourceRecord(
                     fields=WIDGETS,
-                    source="fake",
+                    origin="fake",
                     key="smith2020",
                     type="article-journal",
                     files=(SourceFile(path=paper, name="smith2020-paper.pdf"),),
@@ -397,7 +397,7 @@ def test_a_missing_file_is_reported_and_the_record_still_imports(tmp_path: Path)
             records=[
                 SourceRecord(
                     fields=WIDGETS,
-                    source="fake",
+                    origin="fake",
                     key="smith2020",
                     type="article-journal",
                     files=(SourceFile(path=tmp_path / "gone.pdf"),),
@@ -428,7 +428,7 @@ def test_a_linked_file_stays_where_it_lies_and_is_recorded_unmanaged(tmp_path: P
             records=[
                 SourceRecord(
                     fields=WIDGETS,
-                    source="fake",
+                    origin="fake",
                     key="smith2020",
                     type="article-journal",
                     files=(SourceFile(path=external, managed=False),),
@@ -455,11 +455,11 @@ def test_a_file_record_is_counted_separately_from_the_items_a_source_imports(
         FakeSource(
             records=[
                 SourceRecord(
-                    fields=WIDGETS, source="fake", key="smith2020", type="article-journal"
+                    fields=WIDGETS, origin="fake", key="smith2020", type="article-journal"
                 ),
                 SourceRecord(
                     fields={"title": "paper.pdf"},
-                    source="fake",
+                    origin="fake",
                     key="",
                     type="document",
                     file_record=True,
@@ -486,7 +486,7 @@ def test_a_file_record_that_folds_into_a_known_one_is_not_counted_as_created(
         records=[
             SourceRecord(
                 fields={"title": "paper.pdf"},
-                source="fake",
+                origin="fake",
                 key="",
                 type="document",
                 file_record=True,

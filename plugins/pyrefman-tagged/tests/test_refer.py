@@ -56,7 +56,7 @@ def test_a_refer_export_maps_its_citation_fields(tmp_path: Path) -> None:
     assert reference.fields["URL"] == "https://example.org/periodical/usynlige-byer"
     assert reference.fields["keyword"] == "libraries, reference management"
     assert reference.fields["abstract"] == "A study of reference-management tools."
-    assert reference.provenance["title"]["source"] == "refer"
+    assert reference.provenance["title"]["origin"] == "refer"
 
 
 def test_two_records_in_one_file_import_separately(tmp_path: Path) -> None:

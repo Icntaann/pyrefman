@@ -732,7 +732,7 @@ class ZoteroSource:
             None,
             SourceRecord(
                 fields=fields,
-                source=self.name,
+                origin=self.name,
                 type=csl_type,
                 collections=tuple(collections.get(item_id, ())),
             ),
@@ -830,7 +830,7 @@ class ZoteroSource:
         """
         return SourceRecord(
             fields={"title": title},
-            source=self.name,
+            origin=self.name,
             type="document",
             file_record=True,
             files=files,
