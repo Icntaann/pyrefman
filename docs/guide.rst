@@ -26,6 +26,9 @@ Add a work
    print(reference.citation_key)  # smith2020 — derived, unique, an alias
    print(reference.id)  # the identity, which never changes
 
+Every field records its provenance ``origin``, ``"manual"`` for a caller unless the call
+names another with ``origin="bibtex"``.
+
 An identifier is enough when an installed kind recognises it and a resolver claims its scheme
 (the DOI value below needs `pyrefman-doi` and `pyrefman-crossref`):
 
@@ -41,9 +44,10 @@ Files belong to the record
 
 .. code:: python
 
-   attachment = manager.attach(reference.citation_key, "/tmp/widgets.pdf")
+   attachment = manager.attach(reference.citation_key, "/tmp/widgets.pdf", origin="download")
    print(attachment.path)  # 2020-smith2020/widgets.pdf — copied into the library
    print(attachment.managed)  # True: the library owns it now
+   print(attachment.origin)  # download — what brought the file
 
 An attached file moves with its record and is removed with it. A path the library did not copy
 — one you pointed at in an older version — stays ``managed=False`` and is never touched.
