@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
+import warnings
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import NoReturn
+from typing import Any, NoReturn
 
 from pyrefman import Query, QuerySyntaxError, ReferenceManager
 
 from .diagnostics import Diagnostics
 from .errors import CliError
 from .render import format_find, format_reference
+from .serialize import jsonable, reference_document
 from .version import __version__
 
 #: The seven plugin entry-point groups, kept on the CLI side because the CLI may import
@@ -36,11 +39,21 @@ class _Parser(argparse.ArgumentParser):
         raise CliError("usage", message)
 
 
-def _global_options(*, suppressed: bool) -> argparse.ArgumentParser:
+def _global_options(*, suppressed: bool) -> _Parser:
     """A parent parser carrying the global options, accepted before or after a verb."""
-    parent = argparse.ArgumentParser(add_help=False)
-    default = argparse.SUPPRESS if suppressed else None
-    parent.add_argument("--library", metavar="PATH", default=default, help="the library root")
+    parent = _Parser(add_help=False)
+    parent.add_argument(
+        "--library",
+        metavar="PATH",
+        default=argparse.SUPPRESS if suppressed else None,
+        help="the library root",
+    )
+    parent.add_argument(
+        "--json",
+        action="store_true",
+        default=argparse.SUPPRESS if suppressed else False,
+        help="write the result as JSON and diagnostics as JSON Lines",
+    )
     parent.add_argument(
         "--version",
         action="store_true",
@@ -75,6 +88,25 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _wants_json(argv: list[str]) -> bool:
+    """Whether ``--json`` appears as an option, for formatting a parse error."""
+    index = 0
+    while index < len(argv):
+        token = argv[index]
+        if token == "--":
+            break
+        if token == "--library":
+            index += 2
+            continue
+        if token.startswith("--library="):
+            index += 1
+            continue
+        if token == "--json":
+            return True
+        index += 1
+    return False
+
+
 def _accept_extras(args: argparse.Namespace, extras: list[str]) -> None:
     """Accept a query that starts with ``-`` as find's positional, reject other extras."""
     if not extras:
@@ -102,10 +134,27 @@ def _resolve_library(args: argparse.Namespace) -> Path:
     return path
 
 
+def _open_manager(library: Path, diagnostics: Diagnostics) -> ReferenceManager:
+    """Open a manager, routing construction warnings to the chosen diagnostic format."""
+    caught: list[warnings.WarningMessage]
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        try:
+            manager = ReferenceManager(library)
+        except OSError as error:
+            raise CliError("library", f"cannot open library {library}: {error}") from error
+    for warning in caught:
+        diagnostics.warning(str(warning.message))
+    return manager
+
+
 def _run_find(args: argparse.Namespace, manager: ReferenceManager) -> int:
     query = args.query if isinstance(args.query, str) else ""
     references = manager.find(query)
-    _write_text(format_find(references))
+    if bool(getattr(args, "json", False)):
+        _write_json([reference_document(reference) for reference in references])
+    else:
+        _write_text(format_find(references))
     return 0
 
 
@@ -117,7 +166,10 @@ def _run_show(args: argparse.Namespace, manager: ReferenceManager) -> int:
     if len(matches) > 1:
         keys = ", ".join(sorted(reference.citation_key for reference in matches))
         raise CliError("failed", f"key {key!r} matches several references: {keys}")
-    _write_text(format_reference(matches[0]))
+    if bool(getattr(args, "json", False)):
+        _write_json(reference_document(matches[0]))
+    else:
+        _write_text(format_reference(matches[0]))
     return 0
 
 
@@ -125,6 +177,11 @@ def _write_text(text: str) -> None:
     """Write a result block, writing nothing at all when it is empty."""
     if text:
         sys.stdout.write(text)
+
+
+def _write_json(value: Any) -> None:
+    """Write one JSON value alone on stdout."""
+    sys.stdout.write(json.dumps(jsonable(value), ensure_ascii=False, indent=2) + "\n")
 
 
 _HANDLERS: dict[str, Callable[[argparse.Namespace, ReferenceManager], int]] = {
@@ -148,9 +205,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         The process exit status: 0 success, 1 refusal or finding, 2 usage, 3 library.
     """
     raw = list(sys.argv[1:] if argv is None else argv)
+    json_mode = _wants_json(raw)
     try:
         parser = _build_parser()
         args, extras = parser.parse_known_args(raw)
+        json_mode = bool(getattr(args, "json", False))
         _accept_extras(args, extras)
         if args.version:
             print(f"pyrefman {__version__}")
@@ -158,14 +217,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command is None:
             raise CliError("usage", "a command is required")
         library = _resolve_library(args)
-        manager = ReferenceManager(library)
+        diagnostics = Diagnostics(json_mode=json_mode)
+        manager = _open_manager(library, diagnostics)
         return _HANDLERS[args.command](args, manager)
     except CliError as error:
-        Diagnostics().error(error)
+        Diagnostics(json_mode=json_mode).error(error)
         return error.exit_status
     except QuerySyntaxError as error:
         failure = CliError("usage", str(error))
-        Diagnostics().error(failure)
+        Diagnostics(json_mode=json_mode).error(failure)
         return failure.exit_status
     except SystemExit as exit_request:
         code = exit_request.code
