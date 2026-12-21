@@ -55,7 +55,7 @@ def test_a_duplicate_folds_into_the_existing_reference(manager: ReferenceManager
         {"DOI": "10.1234/widgets", "page": "1-10"},
         type="article-journal",
         key="from-doi",
-        source="doi",
+        origin="doi",
     )
 
     assert first is not None and second is not None
@@ -136,15 +136,15 @@ def test_the_document_keeps_attachments_and_provenance(tmp_path: Path) -> None:
         manager.add(WIDGETS, type="article-journal", key="smith2020")
         paper = tmp_path / "widgets.pdf"
         paper.write_bytes(b"%PDF")
-        manager.attach("smith2020", paper, source="download")
+        manager.attach("smith2020", paper, origin="download")
 
     connection = sqlite3.connect(str(path))
     (document,) = connection.execute("SELECT document FROM bib_references").fetchone()
     connection.close()
 
     custom = json.loads(document)["custom"]["refman"]
-    assert custom["attachments"][0]["source"] == "download"
-    assert custom["provenance"]["title"]["source"] == "manual"
+    assert custom["attachments"][0]["origin"] == "download"
+    assert custom["provenance"]["title"]["origin"] == "manual"
 
 
 def test_an_unreadable_row_is_reported_instead_of_crashing(tmp_path: Path) -> None:

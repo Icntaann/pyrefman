@@ -28,7 +28,7 @@ class MarcImporter:
     Attributes
     ----------
     name : str
-        ``"marc"``, recorded as the provenance source of every field it produces.
+        ``"marc"``, recorded as the provenance origin of every field it produces.
     extensions : tuple of str
         ``(".xml",)``.
     signatures : tuple of Signature
@@ -302,7 +302,7 @@ def _read_record(record: _Record, position: int) -> tuple[ImportedEntry | None, 
     if language:
         fields["language"] = language
 
-    entry = ImportedEntry(key="", type=_type(record), fields=fields, source="marc")
+    entry = ImportedEntry(key="", type=_type(record), fields=fields, origin="marc")
     return entry, _notes(record, position)
 
 

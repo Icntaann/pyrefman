@@ -83,13 +83,13 @@ def test_an_identifier_is_resolved_into_a_reference(tmp_path: Path) -> None:
     assert reference.fields["DOI"] == "10.1234/widgets"
 
 
-def test_the_resolver_name_becomes_the_source(tmp_path: Path) -> None:
+def test_the_resolver_name_becomes_the_origin(tmp_path: Path) -> None:
     manager = manager_with(tmp_path, FakeResolver(name="crossref", fields=FIELDS))
 
     reference = manager.add(identifier="10.1234/widgets", type="article-journal")
 
     assert reference is not None
-    assert reference.provenance["title"]["source"] == "crossref"
+    assert reference.provenance["title"]["origin"] == "crossref"
 
 
 def test_a_resolved_value_outranks_bibtex_whatever_the_resolver_is_called(tmp_path: Path) -> None:
@@ -99,7 +99,7 @@ def test_a_resolved_value_outranks_bibtex_whatever_the_resolver_is_called(tmp_pa
     manager.add(
         {"DOI": "10.1234/widgets", "title": "On Widgets (from a .bib)"},
         type="article-journal",
-        source="bibtex",
+        origin="bibtex",
     )
 
     assert manager.find("widgets")[0].title == "On Widgets", "an identifier outranks BibTeX"
@@ -182,7 +182,7 @@ def test_a_resolved_field_loses_against_a_manual_edit(tmp_path: Path) -> None:
     manager = manager_with(tmp_path, FakeResolver(fields=FIELDS))
     manager.add(identifier="10.1234/widgets", type="article-journal")
 
-    manager.add({"DOI": "10.1234/widgets", "title": "On Widgets (corrected)"}, source="manual")
+    manager.add({"DOI": "10.1234/widgets", "title": "On Widgets (corrected)"}, origin="manual")
 
     assert manager.find("widgets")[0].title == "On Widgets (corrected)"
 
@@ -209,7 +209,7 @@ def test_the_lowest_priority_resolver_answers_first(tmp_path: Path) -> None:
     assert reference is not None
     assert generic.seen == ["10.1234/widgets"]
     assert rich.seen == []
-    assert reference.provenance["title"]["source"] == "generic"
+    assert reference.provenance["title"]["origin"] == "generic"
 
 
 def test_equal_priorities_keep_registration_order(tmp_path: Path) -> None:
@@ -226,7 +226,7 @@ def test_equal_priorities_keep_registration_order(tmp_path: Path) -> None:
     assert reference is not None
     assert first.seen == ["10.1234/widgets"]
     assert second.seen == []
-    assert reference.provenance["title"]["source"] == "first"
+    assert reference.provenance["title"]["origin"] == "first"
 
 
 def test_a_resolver_without_priority_ranks_as_zero(tmp_path: Path) -> None:

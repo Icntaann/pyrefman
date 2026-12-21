@@ -63,7 +63,7 @@ class WikipediaResolver:
     Attributes
     ----------
     name : str
-        ``"isbn-wikipedia"``, recorded as the provenance source of the fields.
+        ``"isbn-wikipedia"``, recorded as the provenance origin of the fields.
     schemes : tuple of str
         ``("isbn",)`` — the only scheme it answers for.
     priority : int

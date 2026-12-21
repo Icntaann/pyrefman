@@ -239,7 +239,7 @@ def _entry(
             key="",
             type=item_type,
             fields=fields,
-            source=dialect.name,
+            origin=dialect.name,
             custom=custom,
         ),
         type_notes,

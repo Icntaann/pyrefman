@@ -144,7 +144,7 @@ class RefworksImporter:
     Attributes
     ----------
     name : str
-        ``"refworks"``, recorded as the provenance source of every field it produces.
+        ``"refworks"``, recorded as the provenance origin of every field it produces.
     extensions : tuple of str
         ``(".txt",)``. RefWorks exports are plain text files.
     signatures : tuple of Signature

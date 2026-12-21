@@ -1,0 +1,40 @@
+id: 7f3c1e2a-1111-4c3d-9e0f-123456789abc
+type: article-journal
+citation-key: smith2020
+title: On Widgets
+author:
+- family: Smith
+  given: Jane
+issued:
+  date-parts:
+  - - 2020
+DOI: 10.1234/widgets
+source: Widgets Quarterly
+custom:
+  refman:
+    aliases: []
+    attachments:
+    - path: files/smith2020/widgets.pdf
+      sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      added: '2026-01-01T00:00:00+00:00'
+      source: download
+      managed: true
+    - path: files/smith2020/extra.pdf
+      sha256: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      added: '2026-01-02T00:00:00+00:00'
+      origin: zotero
+      source: download
+      managed: true
+    collections: []
+    provenance:
+      title:
+        source: bibtex
+        at: '2026-01-01T00:00:00+00:00'
+      DOI:
+        source: doi
+        scheme: doi
+        at: '2026-01-01T00:00:00+00:00'
+      page:
+        origin: manual
+        source: bibtex
+        at: '2026-01-01T00:00:00+00:00'

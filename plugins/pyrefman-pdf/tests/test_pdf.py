@@ -69,7 +69,7 @@ def test_each_field_says_it_came_from_xmp(tmp_path: Path) -> None:
     manager.import_from(make_pdf(tmp_path, xmp=XMP_WITH_DOI), enrich=False)
 
     reference = manager.find("widgets")[0]
-    assert reference.provenance["title"]["source"] == "pdf-xmp"
+    assert reference.provenance["title"]["origin"] == "pdf-xmp"
 
 
 XMP_TITLE_ONLY = b"""<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF
@@ -79,8 +79,8 @@ XMP_TITLE_ONLY = b"""<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF
 </rdf:Description></rdf:RDF></x:xmpmeta>"""
 
 
-def test_a_field_keeps_the_source_it_was_read_from(tmp_path: Path) -> None:
-    """XMP names the title, DocInfo the author: each value carries its own source."""
+def test_a_field_keeps_the_origin_it_was_read_from(tmp_path: Path) -> None:
+    """XMP names the title, DocInfo the author: each value carries its own origin."""
     manager = manager_for(tmp_path)
     pdf = make_pdf(tmp_path, xmp=XMP_TITLE_ONLY, docinfo={"/Author": "Smith, Jane"})
 
@@ -89,8 +89,8 @@ def test_a_field_keeps_the_source_it_was_read_from(tmp_path: Path) -> None:
     reference = manager.find("widgets")[0]
     assert reference.title == "On Widgets"
     assert reference.authors() == ["Smith, Jane"]
-    assert reference.provenance["title"]["source"] == "pdf-xmp"
-    assert reference.provenance["author"]["source"] == "pdf-docinfo"
+    assert reference.provenance["title"]["origin"] == "pdf-xmp"
+    assert reference.provenance["author"]["origin"] == "pdf-docinfo"
 
 
 def test_docinfo_is_the_fallback(tmp_path: Path) -> None:
@@ -108,7 +108,7 @@ def test_docinfo_is_the_fallback(tmp_path: Path) -> None:
 
     reference = manager.find("DocInfo")[0]
     assert reference.title == "A DocInfo Title"
-    assert reference.provenance["title"]["source"] == "pdf-docinfo"
+    assert reference.provenance["title"]["origin"] == "pdf-docinfo"
     assert reference.year == "", "/CreationDate is when the file was written"
 
 

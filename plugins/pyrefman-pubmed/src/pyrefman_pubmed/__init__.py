@@ -101,7 +101,7 @@ class PubmedResolver:
     Attributes
     ----------
     name : str
-        ``"pubmed"``, recorded as the provenance source of the fields.
+        ``"pubmed"``, recorded as the provenance origin of the fields.
     schemes : tuple of str
         ``("pmid",)``, the only scheme it answers for.
     """

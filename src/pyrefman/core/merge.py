@@ -24,7 +24,7 @@ PRECEDENCE = {
     "pdf-docinfo": 4,
     "pdf-text": 4,
 }
-UNKNOWN_SOURCE = 9
+UNKNOWN_ORIGIN = 9
 
 
 @dataclass(frozen=True)
@@ -41,7 +41,7 @@ class FieldDecision:
     outcome : str
         ``"added"`` when only the folded reference had it, ``"replaced"`` when the
         folded value won, ``"kept"`` when the surviving record's value won.
-    source : str
+    origin : str
         Where the value that ended up in the record came from.
     value : Any
         That value.
@@ -51,7 +51,7 @@ class FieldDecision:
 
     name: str
     outcome: str
-    source: str
+    origin: str
     value: Any
     rejected: Any = None
 
@@ -86,7 +86,7 @@ class MergeReport:
 
     @property
     def conflicts(self) -> list[FieldDecision]:
-        """The decisions where the two sources disagreed, whichever value won.
+        """The decisions where the two records disagreed, whichever value won.
 
         Returns
         -------
@@ -96,14 +96,14 @@ class MergeReport:
         return [decision for decision in self.fields if decision.outcome in {"replaced", "kept"}]
 
 
-def _source(reference: Reference, name: str) -> str:
-    return (reference.provenance.get(name) or {}).get("source", "unknown")
+def _origin(reference: Reference, name: str) -> str:
+    return (reference.provenance.get(name) or {}).get("origin", "unknown")
 
 
 def _rank(reference: Reference, name: str) -> int:
     provenance = reference.provenance.get(name) or {}
-    rank_key = provenance.get("scheme") or provenance.get("source") or "unknown"
-    return PRECEDENCE.get(rank_key, UNKNOWN_SOURCE)
+    rank_key = provenance.get("scheme") or provenance.get("origin") or "unknown"
+    return PRECEDENCE.get(rank_key, UNKNOWN_ORIGIN)
 
 
 def _union_attachments(keep: Reference, other: Reference, report: MergeReport) -> None:
@@ -174,8 +174,8 @@ def merge(keep: Reference, other: Reference) -> tuple[Reference, MergeReport]:
     for name, value in other.fields.items():
         if name not in merged.fields:
             merged.fields[name] = value
-            merged.provenance[name] = other.provenance.get(name, {"source": "unknown", "at": now()})
-            report.fields.append(FieldDecision(name, "added", _source(other, name), value))
+            merged.provenance[name] = other.provenance.get(name, {"origin": "unknown", "at": now()})
+            report.fields.append(FieldDecision(name, "added", _origin(other, name), value))
             continue
 
         if merged.fields[name] == value:
@@ -183,13 +183,13 @@ def merge(keep: Reference, other: Reference) -> tuple[Reference, MergeReport]:
 
         if _rank(other, name) < _rank(merged, name):
             report.fields.append(
-                FieldDecision(name, "replaced", _source(other, name), value, merged.fields[name])
+                FieldDecision(name, "replaced", _origin(other, name), value, merged.fields[name])
             )
             merged.fields[name] = value
-            merged.provenance[name] = other.provenance.get(name, {"source": "unknown", "at": now()})
+            merged.provenance[name] = other.provenance.get(name, {"origin": "unknown", "at": now()})
         else:
             report.fields.append(
-                FieldDecision(name, "kept", _source(merged, name), merged.fields[name], value)
+                FieldDecision(name, "kept", _origin(merged, name), merged.fields[name], value)
             )
 
     _union_attachments(merged, other, report)

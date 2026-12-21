@@ -117,7 +117,7 @@ def test_a_body_that_is_not_an_object_is_an_error_not_an_exception() -> None:
     assert error == "Wikipedia sent an unexpected record: the search answer is not an object"
 
 
-def test_provenance_names_the_source_that_answered(tmp_path: Path) -> None:
+def test_provenance_names_the_resolver_that_answered(tmp_path: Path) -> None:
     registry = Registry()
     registry.register("identifiers", isbn_kind())
     registry.register("resolvers", wikipedia())
@@ -126,7 +126,7 @@ def test_provenance_names_the_source_that_answered(tmp_path: Path) -> None:
     reference = manager.add(identifier=f"isbn:{ISBN13}")
 
     assert reference is not None
-    assert reference.provenance["title"]["source"] == "isbn-wikipedia"
+    assert reference.provenance["title"]["origin"] == "isbn-wikipedia"
     assert reference.identifiers() == [("isbn", ISBN13), ("isbn", ISBN10)]
 
 

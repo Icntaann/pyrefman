@@ -103,7 +103,7 @@ class PdfImporter:
     Attributes
     ----------
     name : str
-        ``"pdf"``, the fallback provenance source.
+        ``"pdf"``, the fallback provenance origin.
     extensions : tuple of str
         ``(".pdf",)``.
     registry : Registry or None
@@ -149,13 +149,13 @@ class PdfImporter:
             xmp_fields, xmp_custom, _, _ = _from_xmp(reader, self.registry)
             info_fields, info_custom, _, _ = _from_docinfo(reader, self.registry)
             # XMP wins per field; DocInfo fills what it left empty. Each value keeps the
-            # source it came from, because the two are not equally trustworthy.
+            # origin it came from, because the two are not equally trustworthy.
             fields = dict(info_fields)
-            sources = {name: DOCINFO for name in info_fields}
+            origins = {name: DOCINFO for name in info_fields}
             for name, value in xmp_fields.items():
                 fields[name] = value
-                sources[name] = XMP
-            source = XMP if sources.get("title") == XMP else DOCINFO
+                origins[name] = XMP
+            origin = XMP if origins.get("title") == XMP else DOCINFO
             custom = _merge_custom(info_custom, xmp_custom)
             warnings: list[str] = []
         except (PdfReadError, OSError, ValueError, RecursionError) as error:
@@ -169,11 +169,11 @@ class PdfImporter:
             return [], [f"{path.name}: no title in XMP or the document information dictionary"]
 
         if not any(name in fields for name in ("DOI", "ISBN")):
-            text_fields, text_custom, text_sources, text_warnings = _from_text(
+            text_fields, text_custom, text_origins, text_warnings = _from_text(
                 reader, path.name, self.registry
             )
             fields.update(text_fields)
-            sources.update(text_sources)
+            origins.update(text_origins)
             custom = _merge_custom(text_custom, custom)
             warnings.extend(text_warnings)
 
@@ -182,8 +182,8 @@ class PdfImporter:
                 key="",
                 type="article",
                 fields=fields,
-                source=source,
-                field_sources=sources,
+                origin=origin,
+                field_origins=origins,
                 custom=custom,
                 warnings=tuple(warnings),
             )
@@ -308,14 +308,14 @@ def _from_text(
         CSL fields the text supplied: ``DOI`` or ``ISBN``.
     custom : dict
         Our own slots, with an arXiv id under ``identifiers.arxiv``.
-    sources : dict
-        The provenance source for each field in ``fields``.
+    origins : dict
+        The provenance origin for each field in ``fields``.
     warnings : list of str
         Conflicts, unreadable pages and the absence of any identifier.
     """
     fields: dict[str, Any] = {}
     custom: dict[str, Any] = {}
-    sources: dict[str, str] = {}
+    origins: dict[str, str] = {}
     warnings: list[str] = []
     collected: dict[str, list[str]] = {}
 
@@ -347,11 +347,11 @@ def _from_text(
             continue
         _store(scheme, distinct[0], fields, custom)
         if not SCHEME_SLOTS[scheme].startswith("custom."):
-            sources[SCHEME_SLOTS[scheme]] = TEXT
+            origins[SCHEME_SLOTS[scheme]] = TEXT
 
     if not collected:
         warnings.append(f"{name}: no identifier in the text")
-    return fields, custom, sources, warnings
+    return fields, custom, origins, warnings
 
 
 def _cut_at_references(text: str) -> tuple[str, bool]:

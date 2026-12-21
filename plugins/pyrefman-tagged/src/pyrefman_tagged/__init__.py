@@ -38,7 +38,7 @@ class IsiImporter:
     Attributes
     ----------
     name : str
-        ``"isi"``, recorded as the provenance source of every field it produces.
+        ``"isi"``, recorded as the provenance origin of every field it produces.
     extensions : tuple of str
         ``(".txt", ".isi")``. A Web of Science export is commonly a plain text file.
     signatures : tuple of Signature

@@ -34,7 +34,7 @@ class EndnoteImporter:
     Attributes
     ----------
     name : str
-        ``"endnote"``, recorded as the provenance source of every field it produces.
+        ``"endnote"``, recorded as the provenance origin of every field it produces.
     extensions : tuple of str
         ``(".xml", ".enw")``.
     signatures : tuple of Signature

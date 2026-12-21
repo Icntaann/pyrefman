@@ -117,7 +117,7 @@ def test_a_note_is_a_managed_attachment_that_moves_with_its_record(tmp_path: Pat
     reference = reference_titled(manager, "On the Origin of Species")
     note = attachment_named(reference, "AAAA1111-note.md")
     assert note.managed is True
-    assert note.source == "zotero"
+    assert note.origin == "zotero"
     assert (tmp_path / "library" / note.path).read_bytes() == b"First line.\n\nSecond line."
     before = Path(note.path)
 

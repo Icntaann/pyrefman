@@ -40,7 +40,7 @@ def test_the_lowest_priority_resolver_answers_first() -> None:
 
     report = resolve("10.1234/widgets", kinds=KINDS, resolvers=[general, precise])
 
-    assert report.source == "precise"
+    assert report.origin == "precise"
     assert report.fields == {"title": "Precise"}
     assert precise.seen == ["10.1234/widgets"]
     assert general.seen == []
@@ -81,7 +81,7 @@ def test_equal_priorities_keep_the_order_given() -> None:
 
     report = resolve("10.1234/widgets", kinds=KINDS, resolvers=[first, second])
 
-    assert report.source == "first"
+    assert report.origin == "first"
     assert report.fields == {"title": "First"}
     assert second.seen == []
 
@@ -92,7 +92,7 @@ def test_a_resolver_without_priority_ranks_as_zero() -> None:
 
     report = resolve("10.1234/widgets", kinds=KINDS, resolvers=[ranked, plain])
 
-    assert report.source == "plain"
+    assert report.origin == "plain"
     assert ranked.seen == []
 
 
@@ -121,7 +121,7 @@ def test_a_raising_resolver_falls_through_to_the_next_candidate() -> None:
     report = resolve("10.1234/widgets", kinds=KINDS, resolvers=[raiser, fallback])
 
     assert report.ok is True
-    assert report.source == "fallback"
+    assert report.origin == "fallback"
     assert report.fields == {"title": "Fallback"}
 
 
@@ -140,7 +140,7 @@ def test_a_non_mapping_answer_falls_through_to_the_next_candidate() -> None:
 
     report = resolve("10.1234/widgets", kinds=KINDS, resolvers=[broken, fallback])
 
-    assert report.source == "fallback"
+    assert report.origin == "fallback"
     assert report.fields == {"title": "Fallback"}
 
 
@@ -159,7 +159,7 @@ def test_an_error_string_falls_through_to_the_next_candidate() -> None:
 
     report = resolve("10.1234/widgets", kinds=KINDS, resolvers=[missing, fallback])
 
-    assert report.source == "fallback"
+    assert report.origin == "fallback"
     assert fallback.seen == ["10.1234/widgets"]
 
 
@@ -169,7 +169,7 @@ def test_an_empty_answer_falls_through_to_the_next_candidate() -> None:
 
     report = resolve("10.1234/widgets", kinds=KINDS, resolvers=[empty, fallback])
 
-    assert report.source == "fallback"
+    assert report.origin == "fallback"
 
 
 def test_an_empty_answer_keeps_the_reason_an_earlier_candidate_gave() -> None:
@@ -276,5 +276,5 @@ def test_the_report_says_what_was_read_and_who_answered() -> None:
 
     assert report.identifier == "10.1234/widgets"
     assert report.scheme == "doi"
-    assert report.source == "crossref"
+    assert report.origin == "crossref"
     assert report.ok is True

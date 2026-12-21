@@ -304,7 +304,7 @@ class BibframeImporter:
     Attributes
     ----------
     name : str
-        ``"bibframe"``, recorded as the provenance source of every field it produces.
+        ``"bibframe"``, recorded as the provenance origin of every field it produces.
     extensions : tuple of str
         ``(".rdf", ".xml")``.
     signatures : tuple of Signature

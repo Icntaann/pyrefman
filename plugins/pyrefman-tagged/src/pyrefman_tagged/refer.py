@@ -29,7 +29,7 @@ class ReferImporter:
     Attributes
     ----------
     name : str
-        ``"refer"``, recorded as the provenance source of every field it produces.
+        ``"refer"``, recorded as the provenance origin of every field it produces.
     extensions : tuple of str
         ``(".txt",)``. A Refer export is a plain text file.
     signatures : tuple of Signature

@@ -192,7 +192,7 @@ def test_the_plugin_creates_a_reference_through_the_api(tmp_path: Path) -> None:
     assert reference is not None
     assert reference.title == "Measured measurement"
     assert reference.type == "article-journal"
-    assert reference.provenance["title"]["source"] == "crossref"
+    assert reference.provenance["title"]["origin"] == "crossref"
 
 
 def test_a_failed_lookup_creates_nothing(tmp_path: Path) -> None:
@@ -262,7 +262,7 @@ def test_a_crossref_doi_is_answered_by_crossref_when_both_resolvers_are_installe
     assert reference is not None
     assert reference.title == "Measured measurement"
     assert reference.fields["container-title"] == "Nature Physics"
-    assert reference.provenance["title"]["source"] == "crossref"
+    assert reference.provenance["title"]["origin"] == "crossref"
 
 
 def test_a_doi_crossref_does_not_know_falls_through_to_the_generic_resolver(
@@ -280,7 +280,7 @@ def test_a_doi_crossref_does_not_know_falls_through_to_the_generic_resolver(
 
     assert reference is not None
     assert reference.title == "More fun with gemini and now even Chat GPT!"
-    assert reference.provenance["title"]["source"] == "doi"
+    assert reference.provenance["title"]["origin"] == "doi"
 
 
 def test_the_package_depends_on_the_kind_owner_and_registers_no_kind_itself() -> None:

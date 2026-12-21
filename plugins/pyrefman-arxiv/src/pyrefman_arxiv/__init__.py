@@ -44,7 +44,7 @@ class ArxivResolver:
     Attributes
     ----------
     name : str
-        ``"arxiv"``, recorded as the provenance source of the fields.
+        ``"arxiv"``, recorded as the provenance origin of the fields.
     schemes : tuple of str
         ``("arxiv",)`` — the only scheme it answers for.
     """

@@ -36,7 +36,7 @@ class Attachments:
         self._context = context
 
     def attach(
-        self, key: str, path: str | Path, source: str = "manual", *, name: str | None = None
+        self, key: str, path: str | Path, origin: str = "manual", *, name: str | None = None
     ) -> Attachment:
         """Copy a file into the library and record it as belonging to a reference.
 
@@ -46,8 +46,8 @@ class Attachments:
             Citation key or alias of the reference the file belongs to.
         path : str or pathlib.Path
             The file to copy. It is read, never moved or modified.
-        source : str, optional
-            How the file arrived, recorded in its provenance. Default ``"manual"``.
+        origin : str, optional
+            How the file arrived, recorded as its origin. Default ``"manual"``.
         name : str, optional
             Store the copy under this name instead of the source file's own. It supplies
             the original name and suffix the layout renders. Default ``None``.
@@ -70,10 +70,10 @@ class Attachments:
         reference = self._reference(key)
         location = Path(path)
         named = Path(name) if name else location
-        return self._copy(reference, named, source, location)
+        return self._copy(reference, named, origin, location)
 
     def attach_bytes(
-        self, key: str, name: str, content: bytes, source: str = "manual"
+        self, key: str, name: str, content: bytes, origin: str = "manual"
     ) -> Attachment:
         """Copy bytes the library produced into itself as an attachment.
 
@@ -90,8 +90,8 @@ class Attachments:
             the original name and suffix the layout renders.
         content : bytes
             The bytes to write. They are not on disk yet.
-        source : str, optional
-            How the file arrived, recorded in its provenance. Default ``"manual"``.
+        origin : str, optional
+            How the file arrived, recorded as its origin. Default ``"manual"``.
 
         Returns
         -------
@@ -109,10 +109,10 @@ class Attachments:
             If the layout in force cannot place attachments.
         """
         reference = self._reference(key)
-        return self._copy(reference, Path(name), source, content)
+        return self._copy(reference, Path(name), origin, content)
 
     def link(
-        self, key: str, path: str | Path, source: str = "manual", *, sha256: str = ""
+        self, key: str, path: str | Path, origin: str = "manual", *, sha256: str = ""
     ) -> Attachment:
         """Record a file that stays where it is as an unmanaged attachment.
 
@@ -126,8 +126,8 @@ class Attachments:
             Citation key or alias of the reference the file belongs to.
         path : str or pathlib.Path
             The file to point at. It is read for its digest and never modified.
-        source : str, optional
-            How the file arrived, recorded in its provenance. Default ``"manual"``.
+        origin : str, optional
+            How the file arrived, recorded as its origin. Default ``"manual"``.
         sha256 : str, optional
             A digest the caller already took. Computed from the file when empty.
 
@@ -156,7 +156,7 @@ class Attachments:
                 path=str(location.resolve()),
                 sha256=digest,
                 added=now(),
-                source=source,
+                origin=origin,
                 managed=False,
             ),
         )
@@ -214,7 +214,7 @@ class Attachments:
                 path=self._relative_to_library(destination),
                 sha256=digest,
                 added=now(),
-                source=origin,
+                origin=origin,
                 managed=True,
             ),
         )
