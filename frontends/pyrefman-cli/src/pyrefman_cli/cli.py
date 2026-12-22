@@ -85,6 +85,28 @@ def _build_parser() -> argparse.ArgumentParser:
         allow_abbrev=False,
     )
     show.add_argument("key", metavar="KEY", help="citation key or alias")
+    add = subparsers.add_parser(
+        "add",
+        parents=[_global_options(suppressed=True)],
+        help="add a reference",
+        allow_abbrev=False,
+    )
+    add.add_argument("--title", default=None, help="the title")
+    add.add_argument(
+        "--author",
+        action="append",
+        default=None,
+        metavar='"Family, Given"',
+        help="an author name; repeatable",
+    )
+    add.add_argument("--year", type=int, default=None, metavar="YYYY", help="the issued year")
+    add.add_argument(
+        "--type",
+        default="article",
+        metavar="TYPE",
+        help="the CSL item type",
+    )
+    add.add_argument("--key", default=None, metavar="KEY", help="the citation key")
     return parser
 
 
@@ -173,6 +195,46 @@ def _run_show(args: argparse.Namespace, manager: ReferenceManager) -> int:
     return 0
 
 
+def _parse_author(text: str) -> dict[str, str]:
+    """Read one ``Family, Given`` name; a value without a comma is the family name.
+
+    Parameters
+    ----------
+    text : str
+        The author as the caller wrote it.
+
+    Returns
+    -------
+    dict
+        A CSL name object with ``family`` and, when supplied, ``given``.
+    """
+    family, comma, given = text.partition(",")
+    family = family.strip()
+    given = given.strip()
+    name: dict[str, str] = {"family": family}
+    if comma and given:
+        name["given"] = given
+    return name
+
+
+def _run_add(args: argparse.Namespace, manager: ReferenceManager) -> int:
+    fields: dict[str, Any] = {}
+    if args.title is not None:
+        fields["title"] = args.title
+    if args.author:
+        fields["author"] = [_parse_author(author) for author in args.author]
+    if args.year is not None:
+        fields["issued"] = {"date-parts": [[args.year]]}
+    reference = manager.add(fields, type=args.type, key=args.key)
+    if reference is None:
+        raise CliError("failed", "the reference could not be created")
+    if bool(getattr(args, "json", False)):
+        _write_json(reference_document(reference))
+    else:
+        _write_text(format_reference(reference))
+    return 0
+
+
 def _write_text(text: str) -> None:
     """Write a result block, writing nothing at all when it is empty."""
     if text:
@@ -187,6 +249,7 @@ def _write_json(value: Any) -> None:
 _HANDLERS: dict[str, Callable[[argparse.Namespace, ReferenceManager], int]] = {
     "find": _run_find,
     "show": _run_show,
+    "add": _run_add,
 }
 
 
