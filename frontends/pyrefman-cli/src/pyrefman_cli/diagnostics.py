@@ -23,15 +23,21 @@ class Diagnostics:
     def __init__(self, *, json_mode: bool = False, stream: TextIO | None = None) -> None:
         self.json_mode = json_mode
         self._stream = stream if stream is not None else sys.stderr
+        self._warned: set[str] = set()
 
     def warning(self, message: str) -> None:
-        """Write one warning line.
+        """Write one warning line, once per distinct message.
 
         Parameters
         ----------
         message : str
-            The warning sentence.
+            The warning sentence. A message already written to this object is
+            skipped, so a plugin warning raised while opening the library and read
+            back in a command's result appears only once.
         """
+        if message in self._warned:
+            return
+        self._warned.add(message)
         if self.json_mode:
             self._stream.write(json.dumps({"warning": message}, ensure_ascii=False) + "\n")
         else:

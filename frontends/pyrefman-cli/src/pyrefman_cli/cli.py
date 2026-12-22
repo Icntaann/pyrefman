@@ -22,22 +22,23 @@ from .render import (
     format_import_report,
     format_merge_report,
     format_organize_report,
+    format_plugins,
     format_reconcile_report,
     format_reference,
 )
 from .serialize import attachment_document, jsonable, reference_document
 from .version import __version__
 
-#: The seven plugin entry-point groups, kept on the CLI side because the CLI may import
-#: only public ``pyrefman`` names and never ``pyrefman.plugins``.
+#: The seven plugin kinds, in the order the CLI lists them. Kept on the CLI side because
+#: the CLI may import only public ``pyrefman`` names and never ``pyrefman.plugins``.
 PLUGIN_GROUPS: tuple[str, ...] = (
-    "pyrefman.importers",
-    "pyrefman.sources",
-    "pyrefman.exporters",
-    "pyrefman.resolvers",
-    "pyrefman.layouts",
-    "pyrefman.repositories",
-    "pyrefman.identifiers",
+    "importers",
+    "sources",
+    "exporters",
+    "resolvers",
+    "layouts",
+    "repositories",
+    "identifiers",
 )
 
 
@@ -227,6 +228,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "check",
         parents=[_global_options(suppressed=True)],
         help="report layout conformance and search status",
+        allow_abbrev=False,
+    )
+    subparsers.add_parser(
+        "plugins",
+        parents=[_global_options(suppressed=True)],
+        help="list installed plugins and load warnings",
         allow_abbrev=False,
     )
     return parser
@@ -544,6 +551,20 @@ def _run_check(
     return 0 if report.clean else 1
 
 
+def _run_plugins(
+    args: argparse.Namespace, manager: ReferenceManager, diagnostics: Diagnostics
+) -> int:
+    plugins = {group: sorted(manager.registry.of(group)) for group in PLUGIN_GROUPS}
+    warnings = list(manager.plugin_warnings)
+    for warning in warnings:
+        diagnostics.warning(warning)
+    if bool(getattr(args, "json", False)):
+        _write_json({"plugins": plugins, "warnings": warnings})
+    else:
+        _write_text(format_plugins(plugins, warnings))
+    return 0
+
+
 def _write_text(text: str) -> None:
     """Write a result block, writing nothing at all when it is empty."""
     if text:
@@ -568,6 +589,7 @@ _HANDLERS: dict[str, Callable[[argparse.Namespace, ReferenceManager, Diagnostics
     "organize": _run_organize,
     "reconcile": _run_reconcile,
     "check": _run_check,
+    "plugins": _run_plugins,
 }
 
 
