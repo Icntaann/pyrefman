@@ -177,6 +177,26 @@ separately, so one entry per package.
 - `frontends/` is wired into `scripts/dev-setup.sh`, `scripts/check.sh`, mypy, the docs
   build and the pre-commit allow list; the guide ships as `docs/cli.md` and the core
   packaging contract discovers every `frontends/pyrefman-*` distribution.
+- `add` creates a manual reference from `--title`, repeatable `--author "Family, Given"`
+  (family-only without a comma), `--year YYYY`, repeatable `--field NAME=VALUE` (strings
+  unless a value starts with `{` or `[`, then JSON; malformed input is a usage error),
+  repeatable `--collection`, `--type`, `--key`, `--origin` (default `manual`) and
+  `--identifier` (resolved through the facade; unresolved exits 1 `not_found` with
+  `last_resolution`'s reason on stderr, while `--field DOI=…` stores the field without a
+  lookup). The resulting reference is reported like `show`.
+- `import PATH` takes `--fmt` and `--enrich`/`--no-enrich`; `import --source NAME` takes
+  `--collections store|ignore`. A path and `--source` are mutually exclusive and either
+  being absent or both supplied is a usage error. Import reports render concisely in text
+  and as their public `ImportReport` fields in JSON (`source`, `source_name`, `added`,
+  `merged`, `skipped`, `files`, `warnings`, `file_records`, `record_warnings`), with every
+  warning on stderr and warnings never changing a success exit code.
+- `export PATH --fmt` writes through the selected exporter plugin and prints the path
+  (a JSON string under `--json`); an unknown format exits 2 `usage`. `cite KEY --style`
+  renders `author-year` by default or `numeric`, prints the citation (a JSON string under
+  `--json`), exits 2 `usage` for an unknown style and 1 `not_found` for a missing key.
+- Facade refusals such as an invalid citation key or an unknown Source map to `failed`
+  (exit 1) with the reason on stderr, while missing keys and unresolved identifiers map to
+  `not_found`; diagnostics remain JSON Lines under `--json`.
 
 ## pyrefman-doi 0.1.0a1 — 2026-12-09
 
