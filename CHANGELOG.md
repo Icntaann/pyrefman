@@ -194,6 +194,20 @@ separately, so one entry per package.
   (a JSON string under `--json`); an unknown format exits 2 `usage`. `cite KEY --style`
   renders `author-year` by default or `numeric`, prints the citation (a JSON string under
   `--json`), exits 2 `usage` for an unknown style and 1 `not_found` for a missing key.
+- `rename OLD NEW` renames through the facade and reports the reference like `show`, with
+  the old key kept as an alias; `merge KEEP OTHER` requires `--yes` (without it nothing
+  changes and it exits 2 `usage`) and renders the `MergeReport` public fields including
+  each `FieldDecision`'s `origin`, `value` and `rejected`; `attach KEY FILE` takes
+  `--origin` (default `manual`) and reports the exact attachment object. Missing keys in
+  mutations map to `not_found`; other facade or filesystem refusals map to `failed` with
+  the reason on stderr.
+- `organize` plans by default (`dry_run=True`, exit 0, no file moved) and moves only with
+  `--apply`, rendering `moves`, `renames` and the text `moved` count; `reconcile` renders
+  `missing`, `changed`, `adopted` and `orphaned` findings and exits 0; `check` renders
+  `misplaced`, `unknown` and `search` status, exiting 0 when clean and 1 on layout findings
+  while still writing the report to stdout. Every report writes its public fields with
+  nested values intact and paths as strings, and a stale search status alone does not make
+  `check` fail.
 - Facade refusals such as an invalid citation key or an unknown Source map to `failed`
   (exit 1) with the reason on stderr, while missing keys and unresolved identifiers map to
   `not_found`; diagnostics remain JSON Lines under `--json`.
