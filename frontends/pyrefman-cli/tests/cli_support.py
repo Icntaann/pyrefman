@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
+import re
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
+
+import pyrefman_cli.cli as cli_module
 
 from pyrefman import Reference, ReferenceManager
+from pyrefman.core.importing import ImportedEntry, SourceReading, SourceRecord
+from pyrefman.core.resolution import IdentifierKind
+from pyrefman.plugins import Registry
 
 
 def new_library(tmp_path: Path) -> Path:
@@ -67,3 +75,69 @@ def add_reference(
     stored = manager.add(fields, type=type, key=key, collections=collections)
     assert stored is not None
     return stored
+
+
+@dataclass
+class StubResolver:
+    """A resolver that answers with exactly what a test handed it."""
+
+    name: str = "stub"
+    schemes: tuple[str, ...] = ("doi",)
+    fields: dict[str, Any] | None = None
+    error: str | None = None
+    seen: list[str] = field(default_factory=list)
+
+    def resolve(self, identifier: str) -> tuple[dict[str, Any] | None, str | None]:
+        self.seen.append(identifier)
+        if self.error is not None:
+            return None, self.error
+        return self.fields, None
+
+
+def stub_doi_kind() -> IdentifierKind:
+    """An offline DOI identifier kind for tests that never touch the network."""
+    pattern = re.compile(r"(?:doi:)?10\.\d{4,9}/\S+", re.IGNORECASE)
+
+    def canonical(candidate: str) -> str:
+        prefix, separator, rest = candidate.partition(":")
+        return rest if separator and prefix.casefold() == "doi" else candidate
+
+    return IdentifierKind(scheme="doi", patterns=(pattern,), validate=canonical)
+
+
+@dataclass
+class StubImporter:
+    """An importer that reports what it was asked to read and returns fixed entries."""
+
+    name: str
+    extensions: tuple[str, ...]
+    entries: list[ImportedEntry] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    loads: list[Path] = field(default_factory=list)
+
+    def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]:
+        self.loads.append(Path(path))
+        return list(self.entries), list(self.warnings)
+
+
+@dataclass
+class StubSource:
+    """A Source that returns the reading a test prepared."""
+
+    name: str
+    records: list[SourceRecord] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    reads: int = 0
+
+    def read(self) -> SourceReading:
+        self.reads += 1
+        return SourceReading(records=tuple(self.records), warnings=tuple(self.warnings))
+
+
+def use_registry(monkeypatch: Any, registry: Registry) -> None:
+    """Make the CLI open a real manager carrying a test's registry and no discovery."""
+
+    def factory(library: Path) -> ReferenceManager:
+        return ReferenceManager(library, registry=registry)
+
+    monkeypatch.setattr(cli_module, "ReferenceManager", factory)

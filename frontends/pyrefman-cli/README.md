@@ -47,6 +47,66 @@ Show the one reference whose citation key (or alias) is `KEY` exactly. Fields, c
 and attachments are printed. A missing key exits 1 with `not_found`; a key matching several
 references exits 1 with `failed` and names the keys on stderr.
 
+### `add [OPTIONS]`
+
+Create a manual reference. The options map onto the facade's `add()`:
+
+- `--title TEXT` sets the title.
+- `--author "Family, Given"` adds one author; repeat it to build the list in order. A value
+  without a comma is a family name only.
+- `--year YYYY` sets `issued` to `{"date-parts": [[YYYY]]}` with an integer year.
+- `--type TYPE` sets the CSL item type (default `article`).
+- `--key KEY` sets the citation key; `--collection PATH` files the reference in one
+  collection and is repeatable.
+- `--origin NAME` sets the provenance origin (default `manual`).
+- `--field NAME=VALUE` sets an arbitrary CSL field and is repeatable. The value is a string
+  unless it begins with `{` or `[`, in which case it is parsed as JSON, so structured CSL
+  values such as names and dates are reachable. Malformed JSON or a missing `=` exits 2
+  with `usage`.
+- `--identifier ID` resolves a DOI, ISBN or arXiv id through the facade's resolver stage
+  and records the result. An unresolvable identifier exits 1 with `not_found` and the
+  resolution reason on stderr. `--field DOI=…` only stores the field and never performs a
+  lookup.
+
+The resulting reference is printed in the same text block as `show`, or as one reference
+object under `--json`.
+
+```sh
+pyrefman --library ~/library add --title "On Widgets" \
+  --author "Smith, Jane" --year 2020 --type article-journal --key smith2020
+pyrefman --library ~/library add --title "A Dataset" \
+  --field 'author=[{"literal": "World Health Organization"}]' --field volume=12
+```
+
+### `import PATH` / `import --source NAME`
+
+Import records either from a file (`import PATH`) or from a registered Source
+(`import --source NAME`); a path and `--source` are mutually exclusive, and supplying
+neither or both exits 2 with `usage`.
+
+For a file import, `--fmt FORMAT` selects the importer by name instead of suffix and
+signature detection, and `--enrich` / `--no-enrich` resolve or skip identifiers the
+importer supplied. For a Source import, `--collections store|ignore` keeps or drops the
+Source's collections (default `store`).
+
+The result is an `ImportReport`. Plain text prints a concise summary naming the source
+and counting `added`, `merged`, `skipped`, `files`, `file_records`, `warnings` and
+`record_warnings` by key. Every report warning is written to stderr in the normal
+diagnostic format and does not change the exit code on success. Unknown Source names and
+other facade refusals exit 1 with `failed`.
+
+### `export PATH --fmt FORMAT`
+
+Export the library through the exporter registered under `FORMAT` (default `bibtex`).
+Plain text prints the path written; `--json` writes that path as a JSON string. An unknown
+format exits 2 with `usage` without writing a file.
+
+### `cite KEY [--style STYLE]`
+
+Render one reference as an inline citation. The default style is `author-year`; `numeric`
+is also available. An unknown style exits 2 with `usage`, and a missing key exits 1 with
+`not_found`. Plain text prints the citation; `--json` writes the citation string as JSON.
+
 ## Output
 
 Without `--json`, output is deterministic plain text: no color, pager or table chrome.
@@ -55,10 +115,11 @@ With `--json`, the result alone is written to stdout:
 - a reference has exactly `id`, `citation_key`, `type`, `fields`, `aliases`, `collections`
   and `attachments`;
 - an attachment has exactly `path`, `sha256`, `added`, `origin` and `managed`;
-- `find` writes an array of references; `show` writes one reference object.
-
-Later commands write report objects as their public fields, with nested values intact and
-paths as strings.
+- `find` writes an array of references; `show` and `add` write one reference object;
+- `import` writes the report's public fields as one object: `source`, `source_name`,
+  `added`, `merged`, `skipped`, `files`, `warnings`, `file_records` and
+  `record_warnings`, with nested values intact and paths as strings;
+- `export` writes the written path as a JSON string; `cite` writes the citation string.
 
 Warnings and errors always go to stderr. Without `--json` they are plain lines; with
 `--json` they are JSON Lines:
@@ -74,9 +135,12 @@ routed to stderr in that format rather than left as Python warning noise.
 ## Exit codes and error codes
 
 - `0` — success, including `find` with no matches.
-- `1` — `not_found` (a requested key does not exist) or `failed` (a refusal, including an
-  ambiguous `show` key).
-- `2` — `usage`, including an unknown option or command and a query syntax error.
+- `1` — `not_found` (a requested key does not exist or an identifier did not resolve) or
+  `failed` (a facade refusal, including an ambiguous `show` key, an invalid citation key or
+  an unknown Source name).
+- `2` — `usage`, including an unknown option or command, a query syntax error, an unknown
+  citation style or export format, malformed `--field` JSON, and missing or conflicting
+  `import` arguments.
 - `3` — `library`, when the library is missing, unset, not a directory or unusable.
 
 `--version` needs no library and prints the version.
