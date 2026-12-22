@@ -66,7 +66,7 @@ class CrossrefResolver:
     Attributes
     ----------
     name : str
-        ``"crossref"``, recorded as the provenance source of the fields.
+        ``"crossref"``, recorded as the provenance origin of the fields.
     schemes : tuple of str
         ``("doi",)`` — the only scheme it answers for.
     priority : int

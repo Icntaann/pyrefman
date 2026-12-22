@@ -141,7 +141,7 @@ def test_a_record_without_a_title_names_the_isbn() -> None:
 
 
 def test_the_resolver_states_its_provenance_scheme_and_priority() -> None:
-    assert OpenLibraryResolver.name == "isbn-openl", "provenance says which source answered"
+    assert OpenLibraryResolver.name == "isbn-openl", "provenance says which resolver answered"
     assert OpenLibraryResolver.schemes == ("isbn",)
     assert OpenLibraryResolver.priority == 10, "the first of the ISBN sources"
 
@@ -170,7 +170,7 @@ def test_the_package_depends_on_the_kind_owner_and_registers_no_kind() -> None:
 # --- through the library -----------------------------------------------------
 
 
-def test_provenance_names_the_source_that_answered(tmp_path: Path) -> None:
+def test_provenance_names_the_resolver_that_answered(tmp_path: Path) -> None:
     registry = Registry()
     registry.register("identifiers", isbn_kind())
     registry.register("resolvers", open_library())
@@ -180,7 +180,7 @@ def test_provenance_names_the_source_that_answered(tmp_path: Path) -> None:
 
     assert reference is not None
     assert reference.title == "Introduction to Algorithms"
-    assert reference.provenance["title"]["source"] == "isbn-openl"
+    assert reference.provenance["title"]["origin"] == "isbn-openl"
     assert reference.identifiers() == [("isbn", ISBN13), ("isbn", ISBN10)]
 
 

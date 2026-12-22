@@ -61,7 +61,7 @@ def test_fields_and_type_come_across(tmp_path: Path) -> None:
     assert reference.type == "article-journal"
     assert reference.fields["title"] == "On Widgets"
     assert reference.fields["DOI"] == "10.1234/widgets"
-    assert reference.provenance["title"]["source"] == "csl-json"
+    assert reference.provenance["title"]["origin"] == "csl-json"
 
 
 def test_an_item_without_a_type_is_skipped_and_named(tmp_path: Path) -> None:

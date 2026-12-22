@@ -208,7 +208,7 @@ def test_the_plugin_creates_a_reference_with_its_own_provenance(tmp_path: Path) 
 
     assert reference is not None
     assert reference.title == ("Ecoregions: The Ecosystem Geography of the Oceans and Continents")
-    assert reference.provenance["title"]["source"] == "isbn-google"
+    assert reference.provenance["title"]["origin"] == "isbn-google"
     assert manager.last_resolution is not None
     assert manager.last_resolution.error is None
 

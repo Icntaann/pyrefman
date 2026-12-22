@@ -165,7 +165,7 @@ def test_the_plugin_creates_a_reference_from_a_pmid(tmp_path: Path) -> None:
         "The INs and OUTs of pattern recognition receptors at the cell surface."
     )
     assert reference.type == "article-journal"
-    assert reference.provenance["title"]["source"] == "pubmed"
+    assert reference.provenance["title"]["origin"] == "pubmed"
     assert ("pmid", "22664220") in reference.identifiers()
 
 

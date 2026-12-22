@@ -37,7 +37,7 @@ packages state it (ADR-0014).
 A miss is an ordinary answer: `resolve()` returns `(None, error)` and never raises. The
 error names Open Library and the ISBN, whether the book is unknown, the service answered
 an HTTP status, the request timed out, or the body was not the shape expected. The record's
-provenance says `isbn-openl`, so a library records which source answered instead of a
+provenance says `isbn-openl`, so a library records which resolver answered instead of a
 generic `isbn`.
 
 ## What the mapping reads

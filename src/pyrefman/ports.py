@@ -24,8 +24,8 @@ class Importer(Protocol):
     Attributes
     ----------
     name : str
-        Recorded as the provenance source of the fields it produces, unless an entry
-        names a source per field.
+        Recorded as the provenance origin of the fields it produces, unless an entry
+        names an origin per field.
     extensions : tuple of str
         Suffixes this importer answers for, such as ``(".pdf",)``.
 
@@ -147,7 +147,7 @@ class Resolver(Protocol):
     Attributes
     ----------
     name : str
-        Recorded as the provenance source of the fields it returns.
+        Recorded as the provenance origin of the fields it returns.
     schemes : tuple of str
         Identifier schemes it accepts, such as ``("doi",)``. The library picks a
         resolver by scheme, not by name.

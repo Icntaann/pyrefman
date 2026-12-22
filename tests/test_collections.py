@@ -122,7 +122,7 @@ def test_a_file_payload_cannot_file_a_reference(tmp_path: Path) -> None:
                 key="smith2020",
                 type="article-journal",
                 fields={"title": "On Widgets"},
-                source="stub",
+                origin="stub",
                 custom={"collections": ["Konferenzen/2024"]},
             )
         ],

@@ -192,7 +192,7 @@ class DoiResolver:
     Attributes
     ----------
     name : str
-        ``"doi"``, recorded as the provenance source. The source is doi.org, not the
+        ``"doi"``, recorded as the provenance origin. The service is doi.org, not the
         registration agency behind it (ADR-0010).
     schemes : tuple of str
         ``("doi",)`` — the only scheme it answers for.

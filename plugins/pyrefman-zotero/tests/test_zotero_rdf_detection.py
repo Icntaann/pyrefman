@@ -76,7 +76,7 @@ def test_the_zotero_namespace_wins_whatever_the_registration_order(
     record = manager.find("declaration")[0]
     assert record.fields["title"] == "Claimed by its declaration"
     assert record.type == "article-journal"
-    assert record.provenance["title"]["source"] == "zotero-rdf"
+    assert record.provenance["title"]["origin"] == "zotero-rdf"
 
 
 def test_a_bibframe_document_is_left_to_the_bibframe_reader(tmp_path: Path) -> None:
@@ -86,7 +86,7 @@ def test_a_bibframe_document_is_left_to_the_bibframe_reader(tmp_path: Path) -> N
 
     record = manager.find("BIBFRAME book")[0]
     assert record.fields["title"] == "A BIBFRAME book"
-    assert record.provenance["title"]["source"] == "bibframe"
+    assert record.provenance["title"]["origin"] == "bibframe"
 
 
 def test_an_xml_export_is_chosen_among_the_installed_xml_importers(tmp_path: Path) -> None:
@@ -97,7 +97,7 @@ def test_an_xml_export_is_chosen_among_the_installed_xml_importers(tmp_path: Pat
     assert len(report.added) == 1, report.warnings
     record = manager.find("declaration")[0]
     assert record.fields["title"] == "Claimed by its declaration"
-    assert record.provenance["title"]["source"] == "zotero-rdf"
+    assert record.provenance["title"]["origin"] == "zotero-rdf"
 
 
 def test_the_zotero_namespace_is_recognised_under_any_prefix(tmp_path: Path) -> None:
@@ -108,4 +108,4 @@ def test_the_zotero_namespace_is_recognised_under_any_prefix(tmp_path: Path) -> 
 
     record = manager.find("declaration")[0]
     assert record.fields["title"] == "Claimed by its declaration"
-    assert record.provenance["title"]["source"] == "zotero-rdf"
+    assert record.provenance["title"]["origin"] == "zotero-rdf"

@@ -19,23 +19,23 @@ class FieldPayload:
     Attributes
     ----------
     fields : dict
-        CSL fields, as the source spelled them. Identity keys are ignored when the record
-        is built, so a payload may safely carry a whole item.
-    source : str
-        The name recorded as provenance for every field without an override.
-    field_sources : dict
-        Per-field overrides of ``source`` — a PDF that read the title from XMP and the
+        CSL fields, as the importer or Source spelled them. Identity keys are ignored when
+        the record is built, so a payload may safely carry a whole item.
+    origin : str
+        The name recorded as provenance origin for every field without an override.
+    field_origins : dict
+        Per-field overrides of ``origin`` — a PDF that read the title from XMP and the
         author from the document information dictionary says so here.
     custom : dict
         Our own extra slots, stored under ``custom.refman``: identifiers CSL has no field
-        for, and whatever a source wants remembered.
+        for, and whatever an importer or Source wants remembered.
     foreign_custom : dict
         Other tools' keys under ``custom``, kept so a rewrite stays lossless.
     """
 
     fields: dict[str, Any] = field(default_factory=dict)
-    source: str = ""
-    field_sources: dict[str, str] = field(default_factory=dict)
+    origin: str = ""
+    field_origins: dict[str, str] = field(default_factory=dict)
     custom: dict[str, Any] = field(default_factory=dict)
     foreign_custom: dict[str, Any] = field(default_factory=dict)
 
@@ -92,8 +92,8 @@ def reference_from(payload: FieldPayload, *, key: str, type: str) -> Reference:
         type=type,
         citation_key=key,
         fields=payload.fields,
-        source=payload.source,
-        field_sources=payload.field_sources,
+        origin=payload.origin,
+        field_origins=payload.field_origins,
     )
     reference.refman_extra.update(
         {name: value for name, value in payload.custom.items() if name not in MODEL_OWNED}

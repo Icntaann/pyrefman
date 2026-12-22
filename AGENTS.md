@@ -34,7 +34,7 @@ Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
   order pulls a released core (or fails outright when a plugin needs an unpublished version),
   and tests then run against a release. `tests/test_documentation_contract.py` fails if the
   imported package is not the tree.
-- The pre-commit hook refuses files outside `src/`, `tests/`, `plugins/`, `docs/`,
+- The pre-commit hook refuses files outside `src/`, `tests/`, `plugins/`, `frontends/`, `docs/`,
   `scripts/`, `.github/`, `.githooks/` and the root documents. If a file genuinely belongs
   somewhere else, widen the pattern in `.githooks/pre-commit` rather than skipping the hook.
 - Shared test helpers live in `tests/support.py`; a helper copied into a second test file

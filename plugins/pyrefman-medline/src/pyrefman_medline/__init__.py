@@ -126,7 +126,7 @@ class MedlineImporter:
     Attributes
     ----------
     name : str
-        ``"medline"``, recorded as the provenance source of every field it produces.
+        ``"medline"``, recorded as the provenance origin of every field it produces.
     extensions : tuple of str
         ``(".nbib", ".xml")``.
     signatures : tuple of Signature
@@ -298,7 +298,7 @@ def _entry_from_values(
             key="",
             type=_item_type(values.get("PT", [])),
             fields=fields,
-            source="medline",
+            origin="medline",
             custom=_pmid_identifiers(pmid),
         ),
         [],
@@ -510,7 +510,7 @@ def _xml_entry(record: ET.Element, position: int) -> tuple[ImportedEntry | None,
             key="",
             type=_item_type(publication_types),
             fields=fields,
-            source="medline",
+            origin="medline",
             custom=_pmid_identifiers(pmid),
         ),
         [],

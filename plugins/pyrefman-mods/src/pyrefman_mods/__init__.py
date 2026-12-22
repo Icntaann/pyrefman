@@ -312,7 +312,7 @@ class ModsImporter:
     Attributes
     ----------
     name : str
-        ``"mods"``, recorded as the provenance source of every field it produces.
+        ``"mods"``, recorded as the provenance origin of every field it produces.
     extensions : tuple of str
         ``(".xml",)``.
     signatures : tuple of Signature

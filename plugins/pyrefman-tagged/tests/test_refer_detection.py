@@ -58,7 +58,7 @@ def test_a_refer_file_reaches_refer_not_endnote_when_both_claim_txt(tmp_path: Pa
 
     assert len(report.added) == 1, report.warnings
     reference = manager.find("Usynlige byer")[0]
-    assert reference.provenance["title"]["source"] == "refer"
+    assert reference.provenance["title"]["origin"] == "refer"
 
 
 def test_a_refer_file_that_opens_with_another_tag_is_claimed_by_the_regex(
@@ -72,7 +72,7 @@ def test_a_refer_file_that_opens_with_another_tag_is_claimed_by_the_regex(
     report = manager.import_from(write(tmp_path / "export.txt", TITLE_FIRST))
 
     assert len(report.added) == 1, report.warnings
-    assert manager.find("Corn")[0].provenance["title"]["source"] == "refer"
+    assert manager.find("Corn")[0].provenance["title"]["origin"] == "refer"
 
 
 def test_endnote_still_reads_its_own_percent_tagged_file(tmp_path: Path) -> None:
@@ -86,7 +86,7 @@ def test_endnote_still_reads_its_own_percent_tagged_file(tmp_path: Path) -> None
     report = manager.import_from(path)
 
     assert len(report.added) == 1, report.warnings
-    assert manager.find("An EndNote record")[0].provenance["title"]["source"] == "endnote"
+    assert manager.find("An EndNote record")[0].provenance["title"]["origin"] == "endnote"
 
 
 def test_the_signatures_claim_refer_by_prefix_before_regex() -> None:

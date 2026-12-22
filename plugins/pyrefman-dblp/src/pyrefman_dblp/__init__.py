@@ -236,7 +236,7 @@ class DblpResolver:
     Attributes
     ----------
     name : str
-        ``"dblp"``, recorded as the provenance source of the fields.
+        ``"dblp"``, recorded as the provenance origin of the fields.
     schemes : tuple of str
         ``("dblp",)`` — the only scheme it answers for.
     """

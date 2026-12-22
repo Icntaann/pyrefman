@@ -80,14 +80,14 @@ def test_oversized_metadata_is_reported_not_raised(tmp_path: Path) -> None:
     assert any("unreadable" in warning for warning in report.warnings)
 
 
-def test_per_field_sources_are_recorded(tmp_path: Path) -> None:
+def test_per_field_origins_are_recorded(tmp_path: Path) -> None:
     manager = manager_for(tmp_path)
 
     manager.import_from(make_pdf(tmp_path), enrich=False)
 
     reference = manager.find("widgets")[0]
-    assert reference.provenance["title"]["source"] == "pdf-xmp"
-    assert reference.provenance["DOI"]["source"] == "pdf-xmp"
+    assert reference.provenance["title"]["origin"] == "pdf-xmp"
+    assert reference.provenance["DOI"]["origin"] == "pdf-xmp"
 
 
 def test_a_failing_resolver_is_reported(tmp_path: Path) -> None:
@@ -109,7 +109,7 @@ def test_enrichment_merges_what_the_resolver_knows(tmp_path: Path) -> None:
 
     reference = manager.find("widgets")[0]
     assert reference.fields["page"] == "1-10"
-    assert reference.provenance["page"]["source"] == "crossref"
+    assert reference.provenance["page"]["origin"] == "crossref"
 
 
 def test_an_importer_that_asks_for_no_enrichment_stays_local(tmp_path: Path) -> None:

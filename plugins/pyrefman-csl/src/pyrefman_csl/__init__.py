@@ -48,7 +48,7 @@ class CslJsonImporter:
     Attributes
     ----------
     name : str
-        ``"csl-json"``, recorded as the provenance source of every field it produces.
+        ``"csl-json"``, recorded as the provenance origin of every field it produces.
     extensions : tuple of str
         ``(".json",)``.
     """
@@ -170,7 +170,7 @@ def _entry_of(item: Any, position: int) -> tuple[ImportedEntry | None, list[str]
             key=key,
             type=item_type.strip(),
             fields=fields,
-            source="csl-json",
+            origin="csl-json",
             custom=extras,
             foreign_custom=foreign,
         ),

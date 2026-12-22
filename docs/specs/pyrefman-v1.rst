@@ -168,6 +168,10 @@ keys there. From the prototype, because it pins the decision more precisely than
        collections: [Konferenzen/2024, Leseliste]
        provenance: {title: {origin: bibtex, at: …}, DOI: {origin: doi, at: …}}
 
+A record written before the rename stores ``source`` instead of ``origin`` under
+``custom.refman``; reading normalises it to ``origin`` and the next save writes ``origin``.
+The CSL field ``source`` is unrelated and survives untouched.
+
 **Identity and aliases.** The UUID is the identity. The citation key is an alias and may
 change; the previous key moves into ``aliases`` on rename. Every key of a reference — current
 one and aliases alike — is globally unique.

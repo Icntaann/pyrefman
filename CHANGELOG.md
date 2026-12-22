@@ -78,6 +78,17 @@ separately, so one entry per package.
 
 **Changed**
 
+- The label on provenance and on an attachment is `origin`, not `source` (ADR-0023).
+  `FieldPayload.origin` and `field_origins`, `Reference.create(..., origin=...,
+  field_origins=...)`, `ReferenceManager.add(..., origin=...)`, `attach(..., origin=...)`,
+  `Records.add`, `Attachments.attach`/`attach_bytes`/`link`, `Attachment.origin` and
+  `FieldDecision.origin` carry the new name, and `custom.refman` stores `origin` for every
+  provenance entry and attachment. This is a breaking change to the public API and to the
+  record. Records written with the old `source` key still load: a legacy `source` is read
+  when `origin` is absent and normalized to `origin`, which the next save writes. A
+  top-level CSL field `source`, `ImportReport.source` and `source_name`,
+  `import_source(source=...)`, the `Source` port and the CSL register entry for `source`
+  are unchanged, because they never meant this label.
 - The SQLite searcher is the store's own again. It is constructed with the connection and
   whether the trigram index answers, and narrows from `bib_references` and the projection
   itself instead of forwarding to the repository. Which comparisons the stored text can
@@ -142,6 +153,77 @@ separately, so one entry per package.
 - A regular expression a query cannot compile is refused when the query is built, as
   `QuerySyntaxError`, rather than when a record happens to be compared: `find("title:~[")`
   raises on an empty library too.
+
+## pyrefman-cli 0.1.0a1 — unreleased
+
+**Added**
+
+- The command-line frontend `pyrefman-cli` lives under `frontends/pyrefman-cli/` as its
+  own distribution built only on the public `pyrefman` package. It installs the `pyrefman`
+  console script and answers `python -m pyrefman_cli`; `--version` needs no library.
+- `find [QUERY]` lists every reference in the façade's order or filters with the query
+  language, exiting 0 when nothing matches. `show KEY` queries the key field exactly,
+  exiting 1 with `not_found` when missing and `failed` listing the keys when ambiguous.
+- `--library PATH` or `PYREFMAN_LIBRARY` names an existing library directory; there is no
+  default, an empty directory is valid, and a missing or unusable path exits 3 with
+  `library` without creating a directory. `--library` and `--json` work before or after
+  the subcommand.
+- Plain text is deterministic without color, pager or table chrome; `--json` writes only
+  the result on stdout, with references as `id`, `citation_key`, `type`, `fields`,
+  `aliases`, `collections`, `attachments` and attachments as `path`, `sha256`, `added`,
+  `origin`, `managed`. Warnings and errors go to stderr as plain text or JSON Lines, with
+  `usage` (2), `not_found`/`failed` (1) and `library` (3) codes; plugin construction
+  warnings are routed there and never change the exit code.
+- `frontends/` is wired into `scripts/dev-setup.sh`, `scripts/check.sh`, mypy, the docs
+  build and the pre-commit allow list; the guide ships as `docs/cli.md` and the core
+  packaging contract discovers every `frontends/pyrefman-*` distribution.
+- `add` creates a manual reference from `--title`, repeatable `--author "Family, Given"`
+  (family-only without a comma), `--year YYYY`, repeatable `--field NAME=VALUE` (strings
+  unless a value starts with `{` or `[`, then JSON; malformed input is a usage error),
+  repeatable `--collection`, `--type`, `--key`, `--origin` (default `manual`) and
+  `--identifier` (resolved through the facade; unresolved exits 1 `not_found` with
+  `last_resolution`'s reason on stderr, while `--field DOI=…` stores the field without a
+  lookup). The resulting reference is reported like `show`.
+- `import PATH` takes `--fmt` and `--enrich`/`--no-enrich`; `import --source NAME` takes
+  `--collections store|ignore`. A path and `--source` are mutually exclusive and either
+  being absent or both supplied is a usage error. Import reports render concisely in text
+  and as their public `ImportReport` fields in JSON (`source`, `source_name`, `added`,
+  `merged`, `skipped`, `files`, `warnings`, `file_records`, `record_warnings`), with every
+  warning on stderr and warnings never changing a success exit code.
+- `export PATH --fmt` writes through the selected exporter plugin and prints the path
+  (a JSON string under `--json`); an unknown format exits 2 `usage`. `cite KEY --style`
+  renders `author-year` by default or `numeric`, prints the citation (a JSON string under
+  `--json`), exits 2 `usage` for an unknown style and 1 `not_found` for a missing key.
+- `rename OLD NEW` renames through the facade and reports the reference like `show`, with
+  the old key kept as an alias; `merge KEEP OTHER` requires `--yes` (without it nothing
+  changes and it exits 2 `usage`) and renders the `MergeReport` public fields including
+  each `FieldDecision`'s `origin`, `value` and `rejected`; `attach KEY FILE` takes
+  `--origin` (default `manual`) and reports the exact attachment object. Missing keys in
+  mutations map to `not_found`; other facade or filesystem refusals map to `failed` with
+  the reason on stderr.
+- `organize` plans by default (`dry_run=True`, exit 0, no file moved) and moves only with
+  `--apply`, rendering `moves`, `renames` and the text `moved` count; `reconcile` renders
+  `missing`, `changed`, `adopted` and `orphaned` findings and exits 0; `check` renders
+  `misplaced`, `unknown` and `search` status, exiting 0 when clean and 1 on layout findings
+  while still writing the report to stdout. Every report writes its public fields with
+  nested values intact and paths as strings, and a stale search status alone does not make
+  `check` fail.
+- Facade refusals such as an invalid citation key or an unknown Source map to `failed`
+  (exit 1) with the reason on stderr, while missing keys and unresolved identifiers map to
+  `not_found`; diagnostics remain JSON Lines under `--json`.
+- `plugins` lists all seven plugin groups (`importers`, `sources`, `exporters`,
+  `resolvers`, `layouts`, `repositories`, `identifiers`) with their installed names sorted,
+  including empty groups, plus the load warnings from `ReferenceManager.plugin_warnings`.
+  Plain text prints each group and the warnings; `--json` writes exactly `{"plugins":
+  {…all seven groups…}, "warnings": [...]}`. Warnings also go to stderr in the diagnostic
+  format without changing exit 0, and a missing library still exits 3 with `library`.
+- `frontends/pyrefman-cli/README.md` is the complete CLI user guide: install and both
+  entry points, `--library`/`PYREFMAN_LIBRARY`, every command and option, the `--origin`
+  versus `--source` distinction, text and JSON shapes for references, attachments, reports
+  and plugins, JSON Lines stderr diagnostics, exit and error codes, and the safety flags of
+  `organize` and `merge`. The packaging contract test checks the README names every command,
+  global option, exit code and the origin/source distinction; `uv build` produces the wheel
+  and sdist for `pyrefman-cli` and both pass `twine check`.
 
 ## pyrefman-doi 0.1.0a1 — 2026-12-09
 

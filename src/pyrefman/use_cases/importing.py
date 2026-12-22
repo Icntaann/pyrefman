@@ -206,7 +206,7 @@ class Importing:
             return report
 
         for entry in entries:
-            payload = entry if entry.source else replace(entry, source=importer.name)
+            payload = entry if entry.origin else replace(entry, origin=importer.name)
             try:
                 reference = self._records.accept(
                     reference_from(payload, key=entry.key, type=entry.type),
@@ -312,7 +312,7 @@ class Importing:
         report: ImportReport,
     ) -> Reference:
         """Take one Source record through the ordinary accept path."""
-        payload = record if record.source else replace(record, source=source_name)
+        payload = record if record.origin else replace(record, origin=source_name)
         incoming = _with_memberships(
             reference_from(payload, key=record.key, type=record.type), record, collections
         )

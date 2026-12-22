@@ -118,7 +118,7 @@ def test_the_plugin_creates_a_reference_through_the_api(tmp_path: Path) -> None:
     assert reference is not None
     assert reference.title == "A Study of Widgets"
     assert reference.identifiers() == [("arxiv", "2101.00001")]
-    assert reference.provenance["title"]["source"] == "arxiv"
+    assert reference.provenance["title"]["origin"] == "arxiv"
 
 
 def test_two_preprints_from_arxiv_fold_into_one(tmp_path: Path) -> None:

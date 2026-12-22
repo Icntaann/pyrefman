@@ -18,16 +18,16 @@ WIDGETS = {
 }
 
 
-def test_attaching_a_file_records_its_hash_and_source(tmp_path: Path) -> None:
+def test_attaching_a_file_records_its_hash_and_origin(tmp_path: Path) -> None:
     manager = ReferenceManager(tmp_path)
     manager.add(WIDGETS, type="article-journal", key="smith2020")
     paper = tmp_path / "widgets.pdf"
     paper.write_bytes(b"%PDF-1.4 widgets")
 
-    attachment = manager.attach("smith2020", paper, source="download")
+    attachment = manager.attach("smith2020", paper, origin="download")
 
     assert attachment.sha256 == hashlib.sha256(paper.read_bytes()).hexdigest()
-    assert attachment.source == "download"
+    assert attachment.origin == "download"
     assert attachment.added
 
 
@@ -149,10 +149,10 @@ def test_the_record_on_disk_lists_the_attachment(tmp_path: Path) -> None:
     paper = tmp_path / "widgets.pdf"
     paper.write_bytes(b"%PDF-1.4 widgets")
 
-    manager.attach("smith2020", paper, source="download")
+    manager.attach("smith2020", paper, origin="download")
 
     document = yaml.safe_load(next(tmp_path.rglob(RECORD_NAME)).read_text(encoding="utf-8"))
     (attachment,) = document["custom"]["refman"]["attachments"]
     assert attachment["path"] == "2020-smith2020/widgets.pdf"
-    assert attachment["source"] == "download"
+    assert attachment["origin"] == "download"
     assert len(attachment["sha256"]) == 64

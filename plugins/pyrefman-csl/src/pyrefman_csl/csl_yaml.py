@@ -95,7 +95,7 @@ class CslYamlImporter:
     Attributes
     ----------
     name : str
-        ``"csl-yaml"``, recorded as the provenance source of every field it produces.
+        ``"csl-yaml"``, recorded as the provenance origin of every field it produces.
     extensions : tuple of str
         ``(".yaml",)``.
     signatures : tuple of Signature
@@ -223,7 +223,7 @@ def _entry_of(item: Any, position: int) -> tuple[ImportedEntry | None, list[str]
             key=key,
             type=item_type.strip(),
             fields=fields,
-            source="csl-yaml",
+            origin="csl-yaml",
             custom=extras,
             foreign_custom=foreign,
         ),

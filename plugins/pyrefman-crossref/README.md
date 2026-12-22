@@ -23,7 +23,7 @@ package is enough for a DOI to be recognised.
 the lower number answers first: Crossref carries fields the CSL-JSON view leaves out. When
 Crossref does not know a DOI — a DataCite handle such as `10.5281/zenodo.…` — the same
 `add()` call falls through to `doi.org`, and the record's provenance says `doi` instead of
-`crossref`. When neither source has it, `add()` returns `None` and
+`crossref`. When neither resolver has it, `add()` returns `None` and
 `manager.last_resolution.error` says why.
 
 **Status: alpha.** The translation covers the fields that matter for citation — title,

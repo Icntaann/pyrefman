@@ -124,7 +124,7 @@ class CffImporter:
     Attributes
     ----------
     name : str
-        ``"cff"``, recorded as the provenance source of every field it produces.
+        ``"cff"``, recorded as the provenance origin of every field it produces.
     extensions : tuple of str
         ``(".cff",)``. The suffix is unique among the formats pyrefman reads, so a CFF
         file needs no signature.
@@ -276,7 +276,7 @@ def _read_entry(
 
     version = _text(item.get("cff-version")) or document_version
     custom = {"cff-version": version} if version else {}
-    entry = ImportedEntry(key="", type=entry_type, fields=fields, source="cff", custom=custom)
+    entry = ImportedEntry(key="", type=entry_type, fields=fields, origin="cff", custom=custom)
     return entry, notes
 
 

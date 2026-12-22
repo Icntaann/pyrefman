@@ -87,7 +87,7 @@ class Attachment:
         decides whether two attachments are the same file.
     added : str
         Timestamp of the attach, as :func:`now` writes it.
-    source : str
+    origin : str
         Where the file came from: ``"manual"`` for a caller, else the name of the
         importer that found it.
     managed : bool
@@ -97,7 +97,7 @@ class Attachment:
     path: str
     sha256: str
     added: str
-    source: str = "manual"
+    origin: str = "manual"
     managed: bool = False
 
     @classmethod
@@ -122,7 +122,7 @@ class Attachment:
             path=str(document.get("path", "")),
             sha256=str(document.get("sha256", "")),
             added=str(document.get("added", "")),
-            source=str(document.get("source", "manual")),
+            origin=str(document.get("origin", document.get("source", "manual"))),
             managed=bool(document.get("managed", False)),
         )
 
@@ -157,8 +157,8 @@ class Reference:
         ``Konferenzen/2024``. A place in this library, not a fact about the work: filing
         never moves a file, and membership of a parent is not inherited.
     provenance : dict
-        Per field, where the value came from and when, so a merge can prefer a better
-        source and a reader can see why a value is what it is.
+        Per field, its origin and when it was read, so a merge can prefer a better
+        origin and a reader can see why a value is what it is.
     foreign_custom : dict
         Everything other tools left under ``custom`` that is not ours. Kept so a
         rewrite stays lossless for records shared with other applications.
@@ -185,8 +185,8 @@ class Reference:
         type: str,
         citation_key: str,
         fields: dict[str, Any],
-        source: str = "manual",
-        field_sources: dict[str, str] | None = None,
+        origin: str = "manual",
+        field_origins: dict[str, str] | None = None,
     ) -> Reference:
         """Mint a new reference.
 
@@ -200,10 +200,10 @@ class Reference:
         fields : dict
             CSL fields. Reserved names are dropped rather than raised about, because an
             importer may hand over everything it read.
-        source : str, default: "manual"
-            Recorded as the provenance of every accepted field.
-        field_sources : dict, optional
-            Per field overrides of ``source``, for an importer that read each field
+        origin : str, default: "manual"
+            Recorded as the provenance origin of every accepted field.
+        field_origins : dict, optional
+            Per field overrides of ``origin``, for an importer that read each field
             somewhere else.
 
         Returns
@@ -213,9 +213,9 @@ class Reference:
         """
         accepted = {name: value for name, value in fields.items() if name not in RESERVED}
         reference = cls(id=str(uuid.uuid4()), type=type, citation_key=citation_key, fields=accepted)
-        overrides = field_sources or {}
+        overrides = field_origins or {}
         for name in accepted:
-            reference.provenance[name] = {"source": overrides.get(name, source), "at": now()}
+            reference.provenance[name] = {"origin": overrides.get(name, origin), "at": now()}
         return reference
 
     def identifiers(self) -> list[tuple[str, str]]:
@@ -349,7 +349,7 @@ class Reference:
                 Attachment.from_dict(attachment) for attachment in ours.get("attachments", [])
             ],
             collections=[str(path) for path in ours.get("collections", [])],
-            provenance=dict(ours.get("provenance", {})),
+            provenance=_normalised_provenance(ours.get("provenance", {})),
             foreign_custom=custom,
             refman_extra=extra,
         )
@@ -394,3 +394,24 @@ class Reference:
             if isinstance(name, dict):
                 names.append(str(name.get("family") or name.get("literal") or ""))
         return [name for name in names if name]
+
+
+def _normalised_provenance(raw: Any) -> dict[str, dict[str, str]]:
+    """Read provenance entries under the ``origin`` key, accepting a legacy ``source``.
+
+    An entry carrying both keeps ``origin`` and drops the legacy key, so a rewritten
+    record stores only ``origin``. Other keys such as ``at`` and ``scheme`` stay as read.
+    """
+    if not isinstance(raw, dict):
+        return {}
+    provenance: dict[str, dict[str, str]] = {}
+    for name, entry in raw.items():
+        if not isinstance(entry, dict):
+            provenance[str(name)] = entry
+            continue
+        normalised = dict(entry)
+        if "source" in normalised:
+            normalised.setdefault("origin", normalised["source"])
+            del normalised["source"]
+        provenance[str(name)] = normalised
+    return provenance

@@ -210,7 +210,7 @@ def resolve(
     -------
     ResolutionReport
         The fields of the first candidate that answered, cleaned of what the model owns,
-        with the resolver's name as ``source`` and a note for every field it had to
+        with the resolver's name as ``origin`` and a note for every field it had to
         ignore. When nobody answers, ``error`` says why: an unknown or invalid
         identifier, a scheme no resolver claims, or the last candidate's failure.
 
@@ -295,7 +295,7 @@ def resolve(
         return ResolutionReport(
             identifier=identifier,
             scheme=scheme,
-            source=resolver.name,
+            origin=resolver.name,
             fields={
                 name: field_value
                 for name, field_value in fields.items()

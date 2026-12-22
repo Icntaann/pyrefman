@@ -413,7 +413,7 @@ class ReferenceManager:
         *,
         type: str = "article",
         key: str | None = None,
-        source: str = "manual",
+        origin: str = "manual",
         identifier: str | None = None,
         collections: list[str] | None = None,
     ) -> Reference | None:
@@ -428,7 +428,7 @@ class ReferenceManager:
             CSL type, default ``"article"``. A resolver may override it.
         key : str, optional
             Citation key. Derived from author and year when omitted.
-        source : str, optional
+        origin : str, optional
             Where the values came from. Default ``"manual"``.
         identifier : str, optional
             A DOI, ISBN or arXiv id, resolved through the resolver stage.
@@ -452,7 +452,7 @@ class ReferenceManager:
             fields,
             type=type,
             key=key,
-            source=source,
+            origin=origin,
             identifier=identifier,
             collections=collections,
         )
@@ -535,7 +535,7 @@ class ReferenceManager:
         """
         return self._records.merge(keep_key, other_key)
 
-    def attach(self, key: str, path: str | Path, source: str = "manual") -> Attachment:
+    def attach(self, key: str, path: str | Path, origin: str = "manual") -> Attachment:
         """Copy a file into the library and record it as belonging to a reference.
 
         The same bytes are attached once: the hash decides, not the path, so a copy under
@@ -549,8 +549,8 @@ class ReferenceManager:
             Citation key or alias of the reference the file belongs to.
         path : str or pathlib.Path
             The file to copy. It is read, never moved or modified.
-        source : str, optional
-            How the file arrived, recorded in its provenance. Default ``"manual"``.
+        origin : str, optional
+            How the file arrived, recorded as its origin. Default ``"manual"``.
 
         Returns
         -------
@@ -572,7 +572,7 @@ class ReferenceManager:
         >>> manager.attach("smith2020", "/tmp/widgets.pdf").path
         '2020-smith2020/widgets.pdf'
         """
-        return self._attachments.attach(key, path, source)
+        return self._attachments.attach(key, path, origin)
 
     def organize(self, dry_run: bool = False) -> OrganizeReport:
         """

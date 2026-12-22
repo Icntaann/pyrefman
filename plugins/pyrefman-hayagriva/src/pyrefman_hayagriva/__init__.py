@@ -107,7 +107,7 @@ class HayagrivaImporter:
     Attributes
     ----------
     name : str
-        ``"hayagriva"``, recorded as the provenance source of every field it produces.
+        ``"hayagriva"``, recorded as the provenance origin of every field it produces.
     extensions : tuple of str
         ``(".yaml",)``.
     signatures : tuple of Signature
@@ -289,7 +289,7 @@ def _read_entry(
         key=_SPACES.sub("-", key.strip()) if key.strip() else "",
         type=entry_type,
         fields=fields,
-        source="hayagriva",
+        origin="hayagriva",
     )
     return [entry], notes
 

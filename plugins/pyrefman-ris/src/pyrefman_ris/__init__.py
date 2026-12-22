@@ -44,7 +44,7 @@ class RisImporter:
     Attributes
     ----------
     name : str
-        ``"ris"``, recorded as the provenance source of every field it produces.
+        ``"ris"``, recorded as the provenance origin of every field it produces.
     extensions : tuple of str
         ``(".ris",)``.
     signatures : tuple of Signature

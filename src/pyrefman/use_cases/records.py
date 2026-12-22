@@ -39,7 +39,7 @@ class Records:
         *,
         type: str = "article",
         key: str | None = None,
-        source: str = "manual",
+        origin: str = "manual",
         identifier: str | None = None,
         collections: list[str] | None = None,
     ) -> Reference | None:
@@ -53,7 +53,7 @@ class Records:
             CSL type, default ``"article"``. A resolver may override it.
         key : str, optional
             Citation key. Derived from author and year when omitted.
-        source : str, optional
+        origin : str, optional
             Where the values came from. Default ``"manual"``.
         identifier : str, optional
             A DOI, ISBN or arXiv id, resolved through the resolver stage.
@@ -86,7 +86,7 @@ class Records:
         else:
             if fields is None:
                 raise ValueError("add() needs fields or an identifier")
-            payload = FieldPayload(fields=fields, source=source)
+            payload = FieldPayload(fields=fields, origin=origin)
 
         if key:
             validate_key(key)

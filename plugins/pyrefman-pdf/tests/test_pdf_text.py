@@ -39,7 +39,7 @@ def test_a_doi_in_the_first_pages_text_becomes_the_records_doi(tmp_path: Path) -
     reference = manager.find("widgets")[0]
     assert reference.title == "On Widgets"
     assert reference.fields["DOI"] == "10.1234/widgets"
-    assert reference.provenance["DOI"]["source"] == "pdf-text"
+    assert reference.provenance["DOI"]["origin"] == "pdf-text"
 
 
 def test_a_metadata_identifier_keeps_the_text_from_being_read(tmp_path: Path) -> None:
@@ -54,7 +54,7 @@ def test_a_metadata_identifier_keeps_the_text_from_being_read(tmp_path: Path) ->
 
     reference = manager.find("widgets")[0]
     assert reference.fields["DOI"] == "10.1111/meta"
-    assert reference.provenance["DOI"]["source"] == "pdf-docinfo"
+    assert reference.provenance["DOI"]["origin"] == "pdf-docinfo"
 
 
 def test_the_scan_uses_the_registry_the_manager_hands_the_importer(tmp_path: Path) -> None:
@@ -275,7 +275,7 @@ def test_an_isbn_in_the_text_lands_in_the_isbn_field(tmp_path: Path) -> None:
 
     reference = manager.find("widgets")[0]
     assert reference.fields["ISBN"] == "9783161484100"
-    assert reference.provenance["ISBN"]["source"] == "pdf-text"
+    assert reference.provenance["ISBN"]["origin"] == "pdf-text"
 
 
 def test_a_year_and_a_page_range_are_not_read_as_an_isbn(tmp_path: Path) -> None:
