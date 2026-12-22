@@ -211,6 +211,19 @@ separately, so one entry per package.
 - Facade refusals such as an invalid citation key or an unknown Source map to `failed`
   (exit 1) with the reason on stderr, while missing keys and unresolved identifiers map to
   `not_found`; diagnostics remain JSON Lines under `--json`.
+- `plugins` lists all seven plugin groups (`importers`, `sources`, `exporters`,
+  `resolvers`, `layouts`, `repositories`, `identifiers`) with their installed names sorted,
+  including empty groups, plus the load warnings from `ReferenceManager.plugin_warnings`.
+  Plain text prints each group and the warnings; `--json` writes exactly `{"plugins":
+  {…all seven groups…}, "warnings": [...]}`. Warnings also go to stderr in the diagnostic
+  format without changing exit 0, and a missing library still exits 3 with `library`.
+- `frontends/pyrefman-cli/README.md` is the complete CLI user guide: install and both
+  entry points, `--library`/`PYREFMAN_LIBRARY`, every command and option, the `--origin`
+  versus `--source` distinction, text and JSON shapes for references, attachments, reports
+  and plugins, JSON Lines stderr diagnostics, exit and error codes, and the safety flags of
+  `organize` and `merge`. The packaging contract test checks the README names every command,
+  global option, exit code and the origin/source distinction; `uv build` produces the wheel
+  and sdist for `pyrefman-cli` and both pass `twine check`.
 
 ## pyrefman-doi 0.1.0a1 — 2026-12-09
 
