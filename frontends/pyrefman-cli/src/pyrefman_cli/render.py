@@ -130,6 +130,179 @@ def format_import_report(report: Any) -> str:
     return "\n".join(lines) + "\n"
 
 
+def format_attachment(attachment: Attachment) -> str:
+    """Render one attachment as a plain-text block.
+
+    Parameters
+    ----------
+    attachment : Attachment
+        The attachment to show.
+
+    Returns
+    -------
+    str
+        One line per public field, ending in a newline.
+    """
+    return (
+        "\n".join(
+            (
+                f"path: {attachment.path}",
+                f"sha256: {attachment.sha256}",
+                f"added: {attachment.added}",
+                f"origin: {attachment.origin}",
+                f"managed: {str(attachment.managed).lower()}",
+            )
+        )
+        + "\n"
+    )
+
+
+def format_merge_report(report: Any) -> str:
+    """Render a merge report: identities, each field decision and alias counts.
+
+    Parameters
+    ----------
+    report : MergeReport
+        The report returned by the facade's ``merge``.
+
+    Returns
+    -------
+    str
+        The kept and folded identities, every decision with its outcome, origin,
+        value and rejected value, then the attachment and alias counts, ending in a
+        newline.
+    """
+    lines = [
+        f"kept_id: {report.kept_id}",
+        f"folded_id: {report.folded_id}",
+        "fields:",
+    ]
+    if report.fields:
+        for decision in report.fields:
+            rejected = "none" if decision.rejected is None else _format_value(decision.rejected)
+            lines.extend(
+                (
+                    f"  {decision.name}: {decision.outcome}",
+                    f"    origin: {decision.origin}",
+                    f"    value: {_format_value(decision.value)}",
+                    f"    rejected: {rejected}",
+                )
+            )
+    else:
+        lines.append("  (none)")
+    aliases_added = ", ".join(report.aliases_added) or "none"
+    aliases_dropped = ", ".join(report.aliases_dropped) or "none"
+    lines.extend(
+        (
+            f"attachments_added: {report.attachments_added}",
+            f"aliases_added: {aliases_added}",
+            f"aliases_dropped: {aliases_dropped}",
+        )
+    )
+    return "\n".join(lines) + "\n"
+
+
+def format_organize_report(report: Any) -> str:
+    """Render an organize report: moved count and the move and rename plan.
+
+    Parameters
+    ----------
+    report : OrganizeReport
+        The report returned by the facade's ``organize``.
+
+    Returns
+    -------
+    str
+        The moved count, then one ``old -> new`` line per move and rename, ending
+        in a newline.
+    """
+    lines = [f"moved: {report.moved}", "moves:"]
+    if report.moves:
+        lines.extend(f"  {move.old} -> {move.new}" for move in report.moves)
+    else:
+        lines.append("  (none)")
+    lines.append("renames:")
+    if report.renames:
+        lines.extend(f"  {move.old} -> {move.new}" for move in report.renames)
+    else:
+        lines.append("  (none)")
+    return "\n".join(lines) + "\n"
+
+
+def format_reconcile_report(report: Any) -> str:
+    """Render a reconcile report: one section per kind of finding.
+
+    Parameters
+    ----------
+    report : ReconcileReport
+        The report returned by the facade's ``reconcile``.
+
+    Returns
+    -------
+    str
+        A count and one line per finding naming its path and reference identity,
+        ending in a newline.
+    """
+    lines: list[str] = []
+    for label, findings in (
+        ("missing", report.missing),
+        ("changed", report.changed),
+        ("adopted", report.adopted),
+        ("orphaned", report.orphaned),
+    ):
+        lines.append(f"{label}: {len(findings)}")
+        if findings:
+            for finding in findings:
+                reference_id = finding.reference_id if finding.reference_id is not None else "none"
+                lines.append(f"  {finding.path} (reference_id: {reference_id})")
+        else:
+            lines.append("  (none)")
+    return "\n".join(lines) + "\n"
+
+
+def format_check_report(report: Any) -> str:
+    """Render a conformance report: misplaced and unknown files plus search status.
+
+    Parameters
+    ----------
+    report : ConformanceReport
+        The report returned by the facade's ``check``.
+
+    Returns
+    -------
+    str
+        Misplaced entries with their paths, identity and reason, unknown paths, and
+        the search mode, currency and problem, ending in a newline.
+    """
+    lines = [f"misplaced: {len(report.misplaced)}"]
+    if report.misplaced:
+        for item in report.misplaced:
+            lines.append(
+                f"  {item.actual} -> {item.expected} "
+                f"(reference_id: {item.reference_id}, reason: {item.reason})"
+            )
+    else:
+        lines.append("  (none)")
+    lines.append(f"unknown: {len(report.unknown)}")
+    if report.unknown:
+        lines.extend(f"  {path}" for path in report.unknown)
+    else:
+        lines.append("  (none)")
+    if report.search is None:
+        lines.append("search: none")
+    else:
+        problem = report.search.problem if report.search.problem is not None else "none"
+        lines.extend(
+            (
+                "search:",
+                f"  mode: {report.search.mode}",
+                f"  current: {str(report.search.current).lower()}",
+                f"  problem: {problem}",
+            )
+        )
+    return "\n".join(lines) + "\n"
+
+
 def _format_value(value: Any) -> str:
     """Write one field value: text as is, structured values as deterministic JSON."""
     if isinstance(value, str):

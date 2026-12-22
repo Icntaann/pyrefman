@@ -107,6 +107,63 @@ Render one reference as an inline citation. The default style is `author-year`; 
 is also available. An unknown style exits 2 with `usage`, and a missing key exits 1 with
 `not_found`. Plain text prints the citation; `--json` writes the citation string as JSON.
 
+### `rename OLD NEW`
+
+Give the reference known by `OLD` (a key or alias) the new key `NEW`; the old key stays an
+alias, so `find` and `show` still resolve it. The renamed reference is reported in the same
+text block as `show`, or as one reference object under `--json`. A missing key exits 1 with
+`not_found`; a taken or malformed key exits 1 with `failed` and the reason on stderr.
+
+### `merge KEEP OTHER --yes`
+
+Fold the reference `OTHER` into `KEEP`. Without `--yes` nothing changes and the command
+exits 2 with `usage`; with `--yes` the facade merges the records, moving the folded
+record's attachments and aliases into the survivor, and prints the `MergeReport`.
+
+Plain text prints `kept_id`, `folded_id`, every field decision with its `outcome`, `origin`,
+`value` and `rejected` value, then `attachments_added`, `aliases_added` and
+`aliases_dropped`; `--json` writes the same public fields with nested values intact. A
+missing key exits 1 with `not_found`; merging a reference into itself exits 1 with `failed`
+and the reason on stderr.
+
+### `attach KEY FILE [--origin NAME]`
+
+Copy `FILE` into the library and attach it to the reference `KEY`. `--origin` records how
+the file arrived and defaults to `manual`. Plain text prints the attachment's `path`,
+`sha256`, `added`, `origin` and `managed`; `--json` writes exactly those keys. A missing key
+exits 1 with `not_found`; other facade or filesystem refusals, such as a missing source file
+or a reserved destination name, exit 1 with `failed` and the reason on stderr.
+
+### `organize [--apply]`
+
+Move records and managed attachments onto the layout in force. Without `--apply` it is a
+dry run: the plan is printed, no file moves, and the exit code is 0. With `--apply` the
+planned moves and renames are carried out.
+
+Plain text prints the `moved` count followed by the `moves` and `renames` lines (each
+`old -> new`); `--json` writes the `OrganizeReport`'s public fields `moves` and `renames`,
+with each entry's `old` and `new` paths as strings.
+
+### `reconcile`
+
+Compare records on disk with what the index last saw and report the findings without
+repairing them: `missing`, `changed`, `adopted` and `orphaned`. Plain text prints a count
+and one line per finding with its path and `reference_id`; `--json` writes those four
+lists with each finding's `path` as a string and `reference_id` (or `null`). The exit code
+is 0 even when there are findings.
+
+### `check`
+
+Report layout conformance and what answers a query. The report lists `misplaced` files
+(with `reference_id`, `expected`, `actual` and `reason`), `unknown` files in a record's
+directory, and the `search` status (`mode`, `current`, `problem`, or `null` when the store
+cannot answer). Plain text prints the counts, paths and search status; `--json` writes the
+public fields with paths as strings.
+
+`check` exits 0 when the library is clean and 1 when there are layout findings
+(`misplaced` or `unknown`), still writing the report to stdout. A stale search status alone
+does not make the library unclean or change the exit code.
+
 ## Output
 
 Without `--json`, output is deterministic plain text: no color, pager or table chrome.
@@ -115,10 +172,19 @@ With `--json`, the result alone is written to stdout:
 - a reference has exactly `id`, `citation_key`, `type`, `fields`, `aliases`, `collections`
   and `attachments`;
 - an attachment has exactly `path`, `sha256`, `added`, `origin` and `managed`;
-- `find` writes an array of references; `show` and `add` write one reference object;
+- `find` writes an array of references; `show`, `add` and `rename` write one reference
+  object; `attach` writes one attachment object;
 - `import` writes the report's public fields as one object: `source`, `source_name`,
   `added`, `merged`, `skipped`, `files`, `warnings`, `file_records` and
   `record_warnings`, with nested values intact and paths as strings;
+- `merge` writes the `MergeReport` fields `kept_id`, `folded_id`, `fields` (each with
+  `name`, `outcome`, `origin`, `value` and `rejected`), `attachments_added`, `aliases_added`
+  and `aliases_dropped`;
+- `organize` writes `moves` and `renames`, each a list of `old` and `new` paths as strings;
+- `reconcile` writes `missing`, `changed`, `adopted` and `orphaned`, each a list of
+  findings with `path` and `reference_id`;
+- `check` writes `misplaced` (each with `reference_id`, `expected`, `actual`, `reason`),
+  `unknown` (paths as strings) and `search` (`mode`, `current`, `problem`) or `null`;
 - `export` writes the written path as a JSON string; `cite` writes the citation string.
 
 Warnings and errors always go to stderr. Without `--json` they are plain lines; with
@@ -134,13 +200,15 @@ routed to stderr in that format rather than left as Python warning noise.
 
 ## Exit codes and error codes
 
-- `0` — success, including `find` with no matches.
-- `1` — `not_found` (a requested key does not exist or an identifier did not resolve) or
-  `failed` (a facade refusal, including an ambiguous `show` key, an invalid citation key or
-  an unknown Source name).
+- `0` — success, including `find` with no matches and `reconcile` or dry-run `organize`
+  with findings.
+- `1` — a check finding or refusal: `not_found` (a requested key does not exist or an
+  identifier did not resolve) or `failed` (a facade refusal, including an ambiguous `show`
+  key, an invalid citation key, a missing attachment source or an unknown Source name), or
+  `check` with layout findings.
 - `2` — `usage`, including an unknown option or command, a query syntax error, an unknown
-  citation style or export format, malformed `--field` JSON, and missing or conflicting
-  `import` arguments.
+  citation style or export format, malformed `--field` JSON, missing or conflicting
+  `import` arguments, and `merge` without `--yes`.
 - `3` — `library`, when the library is missing, unset, not a directory or unusable.
 
 `--version` needs no library and prints the version.
