@@ -132,6 +132,74 @@ def test_the_cli_readme_is_the_cli_guide_and_is_linked() -> None:
     assert ":doc:`cli`" in index, "docs/index.rst does not link docs/cli.md"
 
 
+def test_the_cli_readme_documents_the_whole_contract() -> None:
+    readme = (ROOT / "frontends" / "pyrefman-cli" / "README.md").read_text(encoding="utf-8")
+
+    for command in (
+        "find",
+        "show",
+        "add",
+        "import",
+        "export",
+        "cite",
+        "rename",
+        "merge",
+        "attach",
+        "organize",
+        "reconcile",
+        "check",
+        "plugins",
+    ):
+        assert f"### `{command}" in readme, f"README does not document the {command} command"
+
+    for option in (
+        "--library",
+        "--json",
+        "--version",
+        "--title",
+        "--author",
+        "--year",
+        "--type",
+        "--key",
+        "--field",
+        "--collection",
+        "--origin",
+        "--identifier",
+        "--fmt",
+        "--enrich",
+        "--no-enrich",
+        "--source",
+        "--collections",
+        "--style",
+        "--yes",
+        "--apply",
+    ):
+        assert f"`{option}" in readme, f"README does not document {option}"
+    assert "`PYREFMAN_LIBRARY`" in readme
+    assert "python -m pyrefman_cli" in readme
+
+    for group in (
+        "importers",
+        "sources",
+        "exporters",
+        "resolvers",
+        "layouts",
+        "repositories",
+        "identifiers",
+    ):
+        assert group in readme, f"README does not name the {group} plugin group"
+
+    for code in ("0", "1", "2", "3"):
+        assert f"`{code}`" in readme, f"README does not document exit code {code}"
+    for error_code in ("usage", "not_found", "failed", "library"):
+        assert f"`{error_code}`" in readme, f"README does not document the {error_code} code"
+
+    assert "**Origin**" in readme and "**Source**" in readme
+    assert "CSL field" in readme and "`--origin`" in readme and "`--source`" in readme
+    assert "Without `--apply`" in readme and "Without `--yes`" in readme
+    assert "interactive" in readme
+
+
 def test_the_cli_is_wired_into_setup_check_mypy_and_docs() -> None:
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     checked = {

@@ -303,6 +303,35 @@ def format_check_report(report: Any) -> str:
     return "\n".join(lines) + "\n"
 
 
+def format_plugins(groups: dict[str, list[str]], warnings: list[str]) -> str:
+    """Render the installed plugins: one line per group, then the warnings.
+
+    Parameters
+    ----------
+    groups : dict
+        Group name to the installed plugin names, already sorted. Every group is
+        present, including an empty one.
+    warnings : list of str
+        The plugin load warnings reported by the manager.
+
+    Returns
+    -------
+    str
+        One ``group: names`` line per group, an empty group shown as ``(none)``,
+        then either ``warnings: none`` or a ``warnings:`` header with one indented
+        line per warning; ends in a newline.
+    """
+    lines = [
+        f"{group}: {', '.join(names) if names else '(none)'}" for group, names in groups.items()
+    ]
+    if warnings:
+        lines.append("warnings:")
+        lines.extend(f"  {warning}" for warning in warnings)
+    else:
+        lines.append("warnings: none")
+    return "\n".join(lines) + "\n"
+
+
 def _format_value(value: Any) -> str:
     """Write one field value: text as is, structured values as deterministic JSON."""
     if isinstance(value, str):
