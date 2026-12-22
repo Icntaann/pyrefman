@@ -107,6 +107,22 @@ def _build_parser() -> argparse.ArgumentParser:
         help="the CSL item type",
     )
     add.add_argument("--key", default=None, metavar="KEY", help="the citation key")
+    add.add_argument(
+        "--field",
+        action="append",
+        default=None,
+        metavar="NAME=VALUE",
+        help="a CSL field; a value starting with { or [ is JSON; repeatable",
+    )
+    add.add_argument(
+        "--collection",
+        action="append",
+        default=None,
+        metavar="PATH",
+        help="a collection to file the reference in; repeatable",
+    )
+    add.add_argument("--origin", default="manual", help="the provenance origin")
+    add.add_argument("--identifier", default=None, help="a DOI, ISBN or arXiv id to resolve")
     return parser
 
 
@@ -217,17 +233,66 @@ def _parse_author(text: str) -> dict[str, str]:
     return name
 
 
+def _parse_field(spec: str) -> tuple[str, Any]:
+    """Read one ``NAME=VALUE`` field, parsing a JSON object or array value.
+
+    Parameters
+    ----------
+    spec : str
+        The field as the caller wrote it.
+
+    Returns
+    -------
+    tuple of (str, Any)
+        The CSL field name and its value: a string unless the value starts with
+        ``{`` or ``[``, in which case it is parsed as JSON.
+
+    Raises
+    ------
+    CliError
+        With code ``usage`` when there is no ``=`` or the JSON is malformed.
+    """
+    name, separator, raw = spec.partition("=")
+    if not separator or not name:
+        raise CliError("usage", f"invalid --field {spec!r}: expected NAME=VALUE")
+    if raw.startswith(("{", "[")):
+        try:
+            value: Any = json.loads(raw)
+        except json.JSONDecodeError as error:
+            raise CliError("usage", f"invalid JSON in --field {name}: {error.msg}") from error
+    else:
+        value = raw
+    return name, value
+
+
 def _run_add(args: argparse.Namespace, manager: ReferenceManager) -> int:
     fields: dict[str, Any] = {}
+    for spec in args.field or []:
+        name, value = _parse_field(spec)
+        fields[name] = value
     if args.title is not None:
         fields["title"] = args.title
     if args.author:
         fields["author"] = [_parse_author(author) for author in args.author]
     if args.year is not None:
         fields["issued"] = {"date-parts": [[args.year]]}
-    reference = manager.add(fields, type=args.type, key=args.key)
+    reference = manager.add(
+        fields or None,
+        type=args.type,
+        key=args.key,
+        origin=args.origin,
+        identifier=args.identifier,
+        collections=args.collection or None,
+    )
     if reference is None:
-        raise CliError("failed", "the reference could not be created")
+        resolution = manager.last_resolution
+        reason = (
+            resolution.error
+            if resolution is not None and resolution.error
+            else "identifier could not be resolved"
+        )
+        detail = f"cannot resolve {args.identifier}: {reason}" if args.identifier else reason
+        raise CliError("not_found", detail)
     if bool(getattr(args, "json", False)):
         _write_json(reference_document(reference))
     else:
@@ -288,6 +353,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         return error.exit_status
     except QuerySyntaxError as error:
         failure = CliError("usage", str(error))
+        Diagnostics(json_mode=json_mode).error(failure)
+        return failure.exit_status
+    except ValueError as error:
+        failure = CliError("failed", str(error))
+        Diagnostics(json_mode=json_mode).error(failure)
+        return failure.exit_status
+    except KeyError as error:
+        failure = CliError("not_found", str(error))
+        Diagnostics(json_mode=json_mode).error(failure)
+        return failure.exit_status
+    except OSError as error:
+        failure = CliError("failed", str(error))
         Diagnostics(json_mode=json_mode).error(failure)
         return failure.exit_status
     except SystemExit as exit_request:
