@@ -167,6 +167,14 @@ def _build_parser() -> argparse.ArgumentParser:
     cite_verb.add_argument(
         "--style", default="author-year", metavar="STYLE", help="the citation style"
     )
+    rename = subparsers.add_parser(
+        "rename",
+        parents=[_global_options(suppressed=True)],
+        help="give a reference a new citation key",
+        allow_abbrev=False,
+    )
+    rename.add_argument("old", metavar="OLD", help="the current key or alias")
+    rename.add_argument("new", metavar="NEW", help="the new citation key")
     return parser
 
 
@@ -400,6 +408,21 @@ def _run_cite(
     return 0
 
 
+def _run_rename(
+    args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics
+) -> int:
+    try:
+        reference = manager.rename(str(args.old), str(args.new))
+    except KeyError as error:
+        key = error.args[0] if error.args else args.old
+        raise CliError("not_found", f"no reference with key {key!r}") from error
+    if bool(getattr(args, "json", False)):
+        _write_json(reference_document(reference))
+    else:
+        _write_text(format_reference(reference))
+    return 0
+
+
 def _write_text(text: str) -> None:
     """Write a result block, writing nothing at all when it is empty."""
     if text:
@@ -418,6 +441,7 @@ _HANDLERS: dict[str, Callable[[argparse.Namespace, ReferenceManager, Diagnostics
     "import": _run_import,
     "export": _run_export,
     "cite": _run_cite,
+    "rename": _run_rename,
 }
 
 
