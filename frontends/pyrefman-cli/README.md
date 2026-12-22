@@ -196,8 +196,9 @@ planned moves and renames are carried out. The dry run is the default so a typo 
 nothing.
 
 Plain text prints the `moved` count followed by the `moves` and `renames` sections, each a
-`  old -> new` line or `  (none)`; `--json` writes the `OrganizeReport`'s public fields
-`moves` and `renames`, each entry holding `old` and `new` paths as strings.
+`  old -> new` line or `  (none)`; `--json` writes `moved` (the count of moved records,
+not counting renames), `moves` and `renames`, each list entry holding `old` and `new`
+paths as strings.
 
 ### `reconcile`
 
@@ -281,7 +282,8 @@ JSON document:
 - `merge` writes the `MergeReport` public fields `kept_id`, `folded_id`, `fields` (each with
   `name`, `outcome`, `origin`, `value` and `rejected`), `attachments_added`, `aliases_added`
   and `aliases_dropped`;
-- `organize` writes `moves` and `renames`, each a list of `old` and `new` paths as strings;
+- `organize` writes `moved`, plus `moves` and `renames`, each a list of `old` and `new`
+  paths as strings;
 - `reconcile` writes `missing`, `changed`, `adopted` and `orphaned`, each a list of
   findings with `path` and `reference_id`;
 - `check` writes `misplaced` (each with `reference_id`, `expected`, `actual`, `reason`),

@@ -523,7 +523,7 @@ def _run_organize(
 ) -> int:
     report = manager.organize(dry_run=not bool(args.apply))
     if bool(getattr(args, "json", False)):
-        _write_json(report)
+        _write_json({"moved": report.moved, "moves": report.moves, "renames": report.renames})
     else:
         _write_text(format_organize_report(report))
     return 0

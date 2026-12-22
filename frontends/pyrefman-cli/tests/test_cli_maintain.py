@@ -579,7 +579,8 @@ def test_organize_json_dry_run_has_public_fields_and_nested_moves(
     assert code == 0
     assert captured.err == ""
     document = json.loads(captured.out)
-    assert set(document) == {"moves", "renames"}
+    assert set(document) == {"moved", "moves", "renames"}
+    assert document["moved"] == 1
     assert document["moves"] == [{"old": str(actual), "new": str(expected)}]
     assert document["renames"] == []
     assert actual.is_file()
@@ -606,6 +607,28 @@ def test_organize_apply_moves_the_record_and_a_following_check_is_clean(
     assert check_captured.err == ""
     assert "misplaced: 0" in check_captured.out
     assert "unknown: 0" in check_captured.out
+
+
+def test_organize_apply_json_reports_moved_count_and_plan(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library, reference, expected, actual = _misplace_record(tmp_path)
+
+    code = main(["--library", str(library), "--json", "organize", "--apply"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    document = json.loads(captured.out)
+    assert set(document) == {"moved", "moves", "renames"}
+    assert document == {
+        "moved": 1,
+        "moves": [{"old": str(actual), "new": str(expected)}],
+        "renames": [],
+    }
+    assert expected.is_file()
+    assert not actual.exists()
+    assert ReferenceManager(library).find("")[0].id == reference.id
 
 
 def _reconcile_library(
@@ -864,6 +887,7 @@ def test_organize_dry_run_reports_attachment_renames_without_moving(
     assert json_captured.err == ""
     document = json.loads(json_captured.out)
     assert document == {
+        "moved": 0,
         "moves": [],
         "renames": [{"old": str(original), "new": str(target)}],
     }
