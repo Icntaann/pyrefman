@@ -127,7 +127,7 @@ directory wins during a test run and you would test something other than what sh
        HTTP call every resolver shares (``core.http``) is the exception
    * - ``ports``
      - Protocols: ``Repository``, ``Importer``, ``Exporter``, ``Resolver``, ``Layout``,
-       ``Searcher``, ``SearchStatusProvider``
+       ``AttachmentLayout``, ``Organizer``, ``Searcher``, ``SearchStatusProvider``
    * - ``adapters``
      - ``InMemoryRepository``, ``DirectoryRepository``, ``DefaultLayout``
    * - ``api``
