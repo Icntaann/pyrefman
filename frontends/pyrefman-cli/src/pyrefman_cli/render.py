@@ -3,12 +3,179 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any, Protocol
 
 from pyrefman import Attachment, Reference
 
+from .serialize import ATTACHMENT_FIELDS
+
 #: How many characters of a title a one-line listing shows.
 SHORT_TITLE_LIMIT = 60
+
+
+class _ImportReportLike(Protocol):
+    """The import-report attributes the text renderer reads."""
+
+    @property
+    def source(self) -> Path | None: ...
+
+    @property
+    def source_name(self) -> str: ...
+
+    @property
+    def added(self) -> Sequence[str]: ...
+
+    @property
+    def merged(self) -> Sequence[str]: ...
+
+    @property
+    def skipped(self) -> Sequence[str]: ...
+
+    @property
+    def files(self) -> Sequence[str]: ...
+
+    @property
+    def file_records(self) -> Sequence[str]: ...
+
+    @property
+    def warnings(self) -> Sequence[str]: ...
+
+    @property
+    def record_warnings(self) -> Mapping[str, Sequence[str]]: ...
+
+
+class _FieldDecisionLike(Protocol):
+    """One merge field decision read by the text renderer."""
+
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def outcome(self) -> str: ...
+
+    @property
+    def origin(self) -> str: ...
+
+    @property
+    def value(self) -> Any: ...
+
+    @property
+    def rejected(self) -> Any: ...
+
+
+class _MergeReportLike(Protocol):
+    """The merge-report attributes the text renderer reads."""
+
+    @property
+    def kept_id(self) -> str: ...
+
+    @property
+    def folded_id(self) -> str: ...
+
+    @property
+    def fields(self) -> Sequence[_FieldDecisionLike]: ...
+
+    @property
+    def attachments_added(self) -> int: ...
+
+    @property
+    def aliases_added(self) -> Sequence[str]: ...
+
+    @property
+    def aliases_dropped(self) -> Sequence[str]: ...
+
+
+class _MoveLike(Protocol):
+    """One planned move read by the organize renderer."""
+
+    @property
+    def old(self) -> Path: ...
+
+    @property
+    def new(self) -> Path: ...
+
+
+class _OrganizeReportLike(Protocol):
+    """The organize-report attributes the text renderer reads."""
+
+    @property
+    def moved(self) -> int: ...
+
+    @property
+    def moves(self) -> Sequence[_MoveLike]: ...
+
+    @property
+    def renames(self) -> Sequence[_MoveLike]: ...
+
+
+class _FindingLike(Protocol):
+    """One reconcile finding read by the text renderer."""
+
+    @property
+    def path(self) -> Path: ...
+
+    @property
+    def reference_id(self) -> str | None: ...
+
+
+class _ReconcileReportLike(Protocol):
+    """The reconcile-report attributes the text renderer reads."""
+
+    @property
+    def missing(self) -> Sequence[_FindingLike]: ...
+
+    @property
+    def changed(self) -> Sequence[_FindingLike]: ...
+
+    @property
+    def adopted(self) -> Sequence[_FindingLike]: ...
+
+    @property
+    def orphaned(self) -> Sequence[_FindingLike]: ...
+
+
+class _MisplacedLike(Protocol):
+    """One misplaced entry read by the check renderer."""
+
+    @property
+    def reference_id(self) -> str: ...
+
+    @property
+    def expected(self) -> Path: ...
+
+    @property
+    def actual(self) -> Path: ...
+
+    @property
+    def reason(self) -> str: ...
+
+
+class _SearchStatusLike(Protocol):
+    """The search status read by the check renderer."""
+
+    @property
+    def mode(self) -> str: ...
+
+    @property
+    def current(self) -> bool: ...
+
+    @property
+    def problem(self) -> str | None: ...
+
+
+class _ConformanceReportLike(Protocol):
+    """The conformance-report attributes the text renderer reads."""
+
+    @property
+    def misplaced(self) -> Sequence[_MisplacedLike]: ...
+
+    @property
+    def unknown(self) -> Sequence[Path]: ...
+
+    @property
+    def search(self) -> _SearchStatusLike | None: ...
 
 
 def short_title(title: str, limit: int = SHORT_TITLE_LIMIT) -> str:
@@ -94,7 +261,7 @@ def format_reference(reference: Reference) -> str:
     return "\n".join(lines) + "\n"
 
 
-def format_import_report(report: Any) -> str:
+def format_import_report(report: _ImportReportLike) -> str:
     """Render an import report as a concise plain-text summary.
 
     Parameters
@@ -144,20 +311,12 @@ def format_attachment(attachment: Attachment) -> str:
         One line per public field, ending in a newline.
     """
     return (
-        "\n".join(
-            (
-                f"path: {attachment.path}",
-                f"sha256: {attachment.sha256}",
-                f"added: {attachment.added}",
-                f"origin: {attachment.origin}",
-                f"managed: {str(attachment.managed).lower()}",
-            )
-        )
+        "\n".join(f"{name}: {_attachment_value(attachment, name)}" for name in ATTACHMENT_FIELDS)
         + "\n"
     )
 
 
-def format_merge_report(report: Any) -> str:
+def format_merge_report(report: _MergeReportLike) -> str:
     """Render a merge report: identities, each field decision and alias counts.
 
     Parameters
@@ -202,7 +361,7 @@ def format_merge_report(report: Any) -> str:
     return "\n".join(lines) + "\n"
 
 
-def format_organize_report(report: Any) -> str:
+def format_organize_report(report: _OrganizeReportLike) -> str:
     """Render an organize report: moved count and the move and rename plan.
 
     Parameters
@@ -229,7 +388,7 @@ def format_organize_report(report: Any) -> str:
     return "\n".join(lines) + "\n"
 
 
-def format_reconcile_report(report: Any) -> str:
+def format_reconcile_report(report: _ReconcileReportLike) -> str:
     """Render a reconcile report: one section per kind of finding.
 
     Parameters
@@ -260,7 +419,7 @@ def format_reconcile_report(report: Any) -> str:
     return "\n".join(lines) + "\n"
 
 
-def format_check_report(report: Any) -> str:
+def format_check_report(report: _ConformanceReportLike) -> str:
     """Render a conformance report: misplaced and unknown files plus search status.
 
     Parameters
@@ -341,10 +500,16 @@ def _format_value(value: Any) -> str:
 
 def _format_attachment(attachment: Attachment) -> list[str]:
     """Write one attachment block."""
-    return [
-        f"  - path: {attachment.path}",
-        f"    sha256: {attachment.sha256}",
-        f"    added: {attachment.added}",
-        f"    origin: {attachment.origin}",
-        f"    managed: {str(attachment.managed).lower()}",
-    ]
+    lines = []
+    for index, name in enumerate(ATTACHMENT_FIELDS):
+        prefix = "  - " if index == 0 else "    "
+        lines.append(f"{prefix}{name}: {_attachment_value(attachment, name)}")
+    return lines
+
+
+def _attachment_value(attachment: Attachment, name: str) -> str:
+    """Render one attachment field as text, lowercasing the boolean ``managed``."""
+    value = getattr(attachment, name)
+    if name == "managed":
+        return str(value).lower()
+    return str(value)

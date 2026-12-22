@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
+#: Every failure code the command line emits.
+ErrorCode = Literal["usage", "not_found", "failed", "library"]
+
 #: Every failure code the command line emits, mapped to its process exit status.
-EXIT_STATUS: dict[str, int] = {
+EXIT_STATUS: dict[ErrorCode, int] = {
     "usage": 2,
     "not_found": 1,
     "failed": 1,
@@ -16,14 +21,14 @@ class CliError(Exception):
 
     Parameters
     ----------
-    code : str
+    code : ErrorCode
         One of the keys in :data:`EXIT_STATUS`.
     message : str
         What went wrong, written to stderr.
 
     Attributes
     ----------
-    code : str
+    code : ErrorCode
         The machine-readable failure code.
     message : str
         The human-readable explanation.
@@ -31,7 +36,7 @@ class CliError(Exception):
         The process exit status this failure returns.
     """
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: ErrorCode, message: str) -> None:
         super().__init__(message)
         self.code = code
         self.message = message

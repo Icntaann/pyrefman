@@ -299,16 +299,59 @@ def _open_manager(library: Path, diagnostics: Diagnostics) -> ReferenceManager:
     return manager
 
 
+def _key_error(error: KeyError, fallback: object) -> CliError:
+    """Turn a facade key-lookup failure into a ``not_found`` CLI error.
+
+    Parameters
+    ----------
+    error : KeyError
+        The failure raised by the facade.
+    fallback : object
+        The key to name when the exception carries no argument.
+
+    Returns
+    -------
+    CliError
+        With code ``not_found`` and the missing key in the message.
+    """
+    key = error.args[0] if error.args else fallback
+    return CliError("not_found", f"no reference with key {key!r}")
+
+
+def _emit(args: argparse.Namespace, *, document: Any, text: str) -> int:
+    """Write one command result as JSON under ``--json`` or plain text otherwise.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        The parsed arguments; a true ``json`` attribute selects JSON.
+    document : Any
+        The result value to serialise under ``--json``.
+    text : str
+        The plain-text block to write otherwise.
+
+    Returns
+    -------
+    int
+        Always ``0`` so a handler can return this call directly.
+    """
+    if bool(getattr(args, "json", False)):
+        _write_json(document)
+    else:
+        _write_text(text)
+    return 0
+
+
 def _run_find(
     args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics
 ) -> int:
     query = args.query if isinstance(args.query, str) else ""
     references = manager.find(query)
-    if bool(getattr(args, "json", False)):
-        _write_json([reference_document(reference) for reference in references])
-    else:
-        _write_text(format_find(references))
-    return 0
+    return _emit(
+        args,
+        document=[reference_document(reference) for reference in references],
+        text=format_find(references),
+    )
 
 
 def _run_show(
@@ -321,11 +364,11 @@ def _run_show(
     if len(matches) > 1:
         keys = ", ".join(sorted(reference.citation_key for reference in matches))
         raise CliError("failed", f"key {key!r} matches several references: {keys}")
-    if bool(getattr(args, "json", False)):
-        _write_json(reference_document(matches[0]))
-    else:
-        _write_text(format_reference(matches[0]))
-    return 0
+    return _emit(
+        args,
+        document=reference_document(matches[0]),
+        text=format_reference(matches[0]),
+    )
 
 
 def _parse_author(text: str) -> dict[str, str]:
@@ -410,11 +453,11 @@ def _run_add(args: argparse.Namespace, manager: ReferenceManager, _diagnostics: 
         )
         detail = f"cannot resolve {args.identifier}: {reason}" if args.identifier else reason
         raise CliError("not_found", detail)
-    if bool(getattr(args, "json", False)):
-        _write_json(reference_document(reference))
-    else:
-        _write_text(format_reference(reference))
-    return 0
+    return _emit(
+        args,
+        document=reference_document(reference),
+        text=format_reference(reference),
+    )
 
 
 def _run_import(
@@ -430,11 +473,7 @@ def _run_import(
         report = manager.import_from(args.path, fmt=args.fmt, enrich=args.enrich)
     for warning in report.warnings:
         diagnostics.warning(warning)
-    if bool(getattr(args, "json", False)):
-        _write_json(report)
-    else:
-        _write_text(format_import_report(report))
-    return 0
+    return _emit(args, document=report, text=format_import_report(report))
 
 
 def _run_export(
@@ -444,11 +483,7 @@ def _run_export(
         written = manager.export_to(args.path, fmt=args.fmt)
     except ValueError as error:
         raise CliError("usage", str(error)) from error
-    if bool(getattr(args, "json", False)):
-        _write_json(str(written))
-    else:
-        _write_text(f"{written}\n")
-    return 0
+    return _emit(args, document=str(written), text=f"{written}\n")
 
 
 def _run_cite(
@@ -461,12 +496,8 @@ def _run_cite(
     try:
         citation = manager.cite(str(args.key), style)
     except KeyError as error:
-        raise CliError("not_found", f"no reference with key {args.key!r}") from error
-    if bool(getattr(args, "json", False)):
-        _write_json(citation)
-    else:
-        _write_text(f"{citation}\n")
-    return 0
+        raise _key_error(error, args.key) from error
+    return _emit(args, document=citation, text=f"{citation}\n")
 
 
 def _run_rename(
@@ -475,13 +506,12 @@ def _run_rename(
     try:
         reference = manager.rename(str(args.old), str(args.new))
     except KeyError as error:
-        key = error.args[0] if error.args else args.old
-        raise CliError("not_found", f"no reference with key {key!r}") from error
-    if bool(getattr(args, "json", False)):
-        _write_json(reference_document(reference))
-    else:
-        _write_text(format_reference(reference))
-    return 0
+        raise _key_error(error, args.old) from error
+    return _emit(
+        args,
+        document=reference_document(reference),
+        text=format_reference(reference),
+    )
 
 
 def _run_merge(
@@ -492,13 +522,8 @@ def _run_merge(
     try:
         report = manager.merge(str(args.keep), str(args.other))
     except KeyError as error:
-        key = error.args[0] if error.args else args.keep
-        raise CliError("not_found", f"no reference with key {key!r}") from error
-    if bool(getattr(args, "json", False)):
-        _write_json(report)
-    else:
-        _write_text(format_merge_report(report))
-    return 0
+        raise _key_error(error, args.keep) from error
+    return _emit(args, document=report, text=format_merge_report(report))
 
 
 def _run_attach(
@@ -507,47 +532,39 @@ def _run_attach(
     try:
         attachment = manager.attach(str(args.key), args.file, origin=str(args.origin))
     except KeyError as error:
-        key = error.args[0] if error.args else args.key
-        raise CliError("not_found", f"no reference with key {key!r}") from error
+        raise _key_error(error, args.key) from error
     except (ValueError, NotImplementedError, OSError) as error:
         raise CliError("failed", str(error)) from error
-    if bool(getattr(args, "json", False)):
-        _write_json(attachment_document(attachment))
-    else:
-        _write_text(format_attachment(attachment))
-    return 0
+    return _emit(
+        args,
+        document=attachment_document(attachment),
+        text=format_attachment(attachment),
+    )
 
 
 def _run_organize(
     args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics
 ) -> int:
     report = manager.organize(dry_run=not bool(args.apply))
-    if bool(getattr(args, "json", False)):
-        _write_json({"moved": report.moved, "moves": report.moves, "renames": report.renames})
-    else:
-        _write_text(format_organize_report(report))
-    return 0
+    return _emit(
+        args,
+        document={"moved": report.moved, "moves": report.moves, "renames": report.renames},
+        text=format_organize_report(report),
+    )
 
 
 def _run_reconcile(
     args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics
 ) -> int:
     report = manager.reconcile()
-    if bool(getattr(args, "json", False)):
-        _write_json(report)
-    else:
-        _write_text(format_reconcile_report(report))
-    return 0
+    return _emit(args, document=report, text=format_reconcile_report(report))
 
 
 def _run_check(
     args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics
 ) -> int:
     report = manager.check()
-    if bool(getattr(args, "json", False)):
-        _write_json(report)
-    else:
-        _write_text(format_check_report(report))
+    _emit(args, document=report, text=format_check_report(report))
     return 0 if report.clean else 1
 
 
@@ -558,11 +575,11 @@ def _run_plugins(
     warnings = list(manager.plugin_warnings)
     for warning in warnings:
         diagnostics.warning(warning)
-    if bool(getattr(args, "json", False)):
-        _write_json({"plugins": plugins, "warnings": warnings})
-    else:
-        _write_text(format_plugins(plugins, warnings))
-    return 0
+    return _emit(
+        args,
+        document={"plugins": plugins, "warnings": warnings},
+        text=format_plugins(plugins, warnings),
+    )
 
 
 def _write_text(text: str) -> None:

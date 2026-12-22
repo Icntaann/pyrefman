@@ -10,6 +10,9 @@ from typing import Any
 
 from pyrefman import Attachment, Reference
 
+#: The attachment fields the CLI exposes, in the order JSON and text emit them.
+ATTACHMENT_FIELDS: tuple[str, ...] = ("path", "sha256", "added", "origin", "managed")
+
 
 def jsonable(value: Any) -> Any:
     """Convert a value into something ``json.dumps`` writes deterministically.
@@ -63,13 +66,7 @@ def attachment_document(attachment: Attachment) -> dict[str, Any]:
     dict
         Exactly ``path``, ``sha256``, ``added``, ``origin`` and ``managed``.
     """
-    return {
-        "path": attachment.path,
-        "sha256": attachment.sha256,
-        "added": attachment.added,
-        "origin": attachment.origin,
-        "managed": attachment.managed,
-    }
+    return {name: getattr(attachment, name) for name in ATTACHMENT_FIELDS}
 
 
 def reference_document(reference: Reference) -> dict[str, Any]:
