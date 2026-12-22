@@ -483,3 +483,60 @@ def test_add_malformed_field_json_under_json_is_a_usage_line(
     assert captured.out == ""
     payload = json.loads(captured.err.splitlines()[0])
     assert payload["error"]["code"] == "usage"
+
+
+def test_add_invalid_key_under_json_is_a_failed_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+
+    code = main(
+        [
+            "--library",
+            str(library),
+            "--json",
+            "add",
+            "--title",
+            "On Widgets",
+            "--key",
+            "bad/key",
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert code == 1
+    assert captured.out == ""
+    payload = json.loads(captured.err.splitlines()[0])
+    assert payload["error"]["code"] == "failed"
+    assert "invalid citation key" in payload["error"]["message"]
+
+
+def test_added_reference_is_returned_by_find(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    added = main(
+        [
+            "--library",
+            str(library),
+            "add",
+            "--title",
+            "On Widgets",
+            "--author",
+            "Smith, Jane",
+            "--year",
+            "2020",
+            "--type",
+            "article-journal",
+            "--key",
+            "smith2020",
+        ]
+    )
+    capsys.readouterr()
+
+    found = main(["--library", str(library), "find", "smith2020"])
+
+    captured = capsys.readouterr()
+    assert added == 0
+    assert found == 0
+    assert captured.out == "smith2020  article-journal  On Widgets  2020\n"

@@ -149,6 +149,24 @@ def _build_parser() -> argparse.ArgumentParser:
         default="store",
         help="keep or drop the Source's collections",
     )
+    export_verb = subparsers.add_parser(
+        "export",
+        parents=[_global_options(suppressed=True)],
+        help="export the library in a plugin format",
+        allow_abbrev=False,
+    )
+    export_verb.add_argument("path", metavar="PATH", help="the file to write")
+    export_verb.add_argument("--fmt", default="bibtex", metavar="FORMAT", help="the exporter name")
+    cite_verb = subparsers.add_parser(
+        "cite",
+        parents=[_global_options(suppressed=True)],
+        help="render one reference as a citation",
+        allow_abbrev=False,
+    )
+    cite_verb.add_argument("key", metavar="KEY", help="citation key or alias")
+    cite_verb.add_argument(
+        "--style", default="author-year", metavar="STYLE", help="the citation style"
+    )
     return parser
 
 
@@ -350,6 +368,38 @@ def _run_import(
     return 0
 
 
+def _run_export(
+    args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics
+) -> int:
+    try:
+        written = manager.export_to(args.path, fmt=args.fmt)
+    except ValueError as error:
+        raise CliError("usage", str(error)) from error
+    if bool(getattr(args, "json", False)):
+        _write_json(str(written))
+    else:
+        _write_text(f"{written}\n")
+    return 0
+
+
+def _run_cite(
+    args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics
+) -> int:
+    style = str(args.style)
+    if style not in manager.available_styles:
+        available = ", ".join(manager.available_styles)
+        raise CliError("usage", f"unknown citation style {style!r}: try one of {available}")
+    try:
+        citation = manager.cite(str(args.key), style)
+    except KeyError as error:
+        raise CliError("not_found", f"no reference with key {args.key!r}") from error
+    if bool(getattr(args, "json", False)):
+        _write_json(citation)
+    else:
+        _write_text(f"{citation}\n")
+    return 0
+
+
 def _write_text(text: str) -> None:
     """Write a result block, writing nothing at all when it is empty."""
     if text:
@@ -366,6 +416,8 @@ _HANDLERS: dict[str, Callable[[argparse.Namespace, ReferenceManager, Diagnostics
     "show": _run_show,
     "add": _run_add,
     "import": _run_import,
+    "export": _run_export,
+    "cite": _run_cite,
 }
 
 
