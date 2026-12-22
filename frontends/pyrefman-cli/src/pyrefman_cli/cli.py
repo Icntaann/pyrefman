@@ -15,7 +15,7 @@ from pyrefman import Query, QuerySyntaxError, ReferenceManager
 
 from .diagnostics import Diagnostics
 from .errors import CliError
-from .render import format_find, format_reference
+from .render import format_find, format_import_report, format_reference
 from .serialize import jsonable, reference_document
 from .version import __version__
 
@@ -123,6 +123,32 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     add.add_argument("--origin", default="manual", help="the provenance origin")
     add.add_argument("--identifier", default=None, help="a DOI, ISBN or arXiv id to resolve")
+    import_verb = subparsers.add_parser(
+        "import",
+        parents=[_global_options(suppressed=True)],
+        help="import references from a file or a Source",
+        allow_abbrev=False,
+    )
+    import_verb.add_argument("path", nargs="?", metavar="PATH", help="the file to import")
+    import_verb.add_argument("--fmt", default=None, metavar="FORMAT", help="the importer name")
+    import_verb.add_argument(
+        "--enrich",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="resolve identifiers the importer supplied",
+    )
+    import_verb.add_argument(
+        "--source",
+        default=None,
+        metavar="NAME",
+        help="import from a registered Source instead of a file",
+    )
+    import_verb.add_argument(
+        "--collections",
+        choices=("store", "ignore"),
+        default="store",
+        help="keep or drop the Source's collections",
+    )
     return parser
 
 
@@ -186,7 +212,9 @@ def _open_manager(library: Path, diagnostics: Diagnostics) -> ReferenceManager:
     return manager
 
 
-def _run_find(args: argparse.Namespace, manager: ReferenceManager) -> int:
+def _run_find(
+    args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics
+) -> int:
     query = args.query if isinstance(args.query, str) else ""
     references = manager.find(query)
     if bool(getattr(args, "json", False)):
@@ -196,7 +224,9 @@ def _run_find(args: argparse.Namespace, manager: ReferenceManager) -> int:
     return 0
 
 
-def _run_show(args: argparse.Namespace, manager: ReferenceManager) -> int:
+def _run_show(
+    args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics
+) -> int:
     key = str(args.key)
     matches = manager.find(Query.field("key", "==", key))
     if not matches:
@@ -265,7 +295,7 @@ def _parse_field(spec: str) -> tuple[str, Any]:
     return name, value
 
 
-def _run_add(args: argparse.Namespace, manager: ReferenceManager) -> int:
+def _run_add(args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics) -> int:
     fields: dict[str, Any] = {}
     for spec in args.field or []:
         name, value = _parse_field(spec)
@@ -300,6 +330,26 @@ def _run_add(args: argparse.Namespace, manager: ReferenceManager) -> int:
     return 0
 
 
+def _run_import(
+    args: argparse.Namespace, manager: ReferenceManager, diagnostics: Diagnostics
+) -> int:
+    if args.path is not None and args.source is not None:
+        raise CliError("usage", "import takes a PATH or --source NAME, not both")
+    if args.path is None and args.source is None:
+        raise CliError("usage", "import needs a PATH or --source NAME")
+    if args.source is not None:
+        report = manager.import_source(args.source, collections=args.collections)
+    else:
+        report = manager.import_from(args.path, fmt=args.fmt, enrich=args.enrich)
+    for warning in report.warnings:
+        diagnostics.warning(warning)
+    if bool(getattr(args, "json", False)):
+        _write_json(report)
+    else:
+        _write_text(format_import_report(report))
+    return 0
+
+
 def _write_text(text: str) -> None:
     """Write a result block, writing nothing at all when it is empty."""
     if text:
@@ -311,10 +361,11 @@ def _write_json(value: Any) -> None:
     sys.stdout.write(json.dumps(jsonable(value), ensure_ascii=False, indent=2) + "\n")
 
 
-_HANDLERS: dict[str, Callable[[argparse.Namespace, ReferenceManager], int]] = {
+_HANDLERS: dict[str, Callable[[argparse.Namespace, ReferenceManager, Diagnostics], int]] = {
     "find": _run_find,
     "show": _run_show,
     "add": _run_add,
+    "import": _run_import,
 }
 
 
@@ -347,7 +398,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         library = _resolve_library(args)
         diagnostics = Diagnostics(json_mode=json_mode)
         manager = _open_manager(library, diagnostics)
-        return _HANDLERS[args.command](args, manager)
+        return _HANDLERS[args.command](args, manager, diagnostics)
     except CliError as error:
         Diagnostics(json_mode=json_mode).error(error)
         return error.exit_status

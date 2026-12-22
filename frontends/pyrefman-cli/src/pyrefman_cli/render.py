@@ -94,6 +94,42 @@ def format_reference(reference: Reference) -> str:
     return "\n".join(lines) + "\n"
 
 
+def format_import_report(report: Any) -> str:
+    """Render an import report as a concise plain-text summary.
+
+    Parameters
+    ----------
+    report : ImportReport
+        The report returned by the facade's ``import_from`` or ``import_source``.
+
+    Returns
+    -------
+    str
+        One line naming the source, one count per list field, and the record
+        warnings by key, ending in a newline.
+    """
+    if report.source is not None:
+        source = str(report.source)
+    else:
+        source = report.source_name or "(none)"
+    lines = [
+        f"source: {source}",
+        f"added: {len(report.added)}",
+        f"merged: {len(report.merged)}",
+        f"skipped: {len(report.skipped)}",
+        f"files: {len(report.files)}",
+        f"file_records: {len(report.file_records)}",
+        f"warnings: {len(report.warnings)}",
+    ]
+    if report.record_warnings:
+        lines.append("record_warnings:")
+        for key, warnings in report.record_warnings.items():
+            lines.append(f"  {key}: {len(warnings)}")
+    else:
+        lines.append("record_warnings: none")
+    return "\n".join(lines) + "\n"
+
+
 def _format_value(value: Any) -> str:
     """Write one field value: text as is, structured values as deterministic JSON."""
     if isinstance(value, str):
