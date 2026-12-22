@@ -4,9 +4,9 @@
 # 1. Refuses a commit that stages files outside the places this project keeps them. A review
 #    sub-agent once wrote a scratch library into the repo and `git add -A` swept it into a
 #    commit.
-# 2. Runs the same four checks CI runs. Twice a green local run hid a red one, because
-#    `ruff check` passes while `ruff format --check` fails; a commit that cannot pass CI
-#    should not be made.
+# 2. Runs the same four code checks CI runs, plus the test suite of any plugin or frontend
+#    the commit touches. Twice a green local run hid a red one, because `ruff check` passes
+#    while `ruff format --check` fails; a commit that cannot pass CI should not be made.
 set -eu
 
 allowed='^(src/|tests/|plugins/|frontends/|docs/|scripts/|\.github/|\.githooks/|AGENTS\.md$|CODING_STANDARDS\.md$|CHANGELOG\.md$|GLOSSARY\.md$|README\.md$|pyproject\.toml$|\.gitignore$|LICENSE)'
@@ -41,8 +41,26 @@ if ! .venv/bin/mypy >/dev/null 2>&1; then
   .venv/bin/mypy >&2
   exit 1
 fi
-if ! .venv/bin/python -m pytest -q >/dev/null 2>&1; then
-  echo "tests failed" >&2
-  .venv/bin/python -m pytest -q >&2
-  exit 1
-fi
+run_tests() {
+  label=$1
+  shift
+  if ! .venv/bin/python -m pytest -q "$@" >/dev/null 2>&1; then
+    echo "tests failed ($label)" >&2
+    .venv/bin/python -m pytest -q "$@" >&2
+    exit 1
+  fi
+}
+run_tests core
+
+# A touched package's own suite runs with the commit; the full plugin and frontend suites
+# stay in scripts/check.sh and CI so a one-package commit does not pay for every suite.
+touched_plugins=$(printf '%s\n' "$staged" | sed -n 's|^plugins/\([^/][^/]*\)/.*|\1|p' | sort -u)
+for plugin in $touched_plugins; do
+  run_tests "plugins/$plugin" "plugins/$plugin/tests"
+done
+touched_frontends=$(printf '%s\n' "$staged" | sed -n 's|^frontends/\([^/][^/]*\)/.*|\1|p' | sort -u)
+for frontend in $touched_frontends; do
+  if [ -d "frontends/$frontend/tests" ]; then
+    run_tests "frontends/$frontend" "frontends/$frontend/tests"
+  fi
+done

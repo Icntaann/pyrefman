@@ -48,6 +48,7 @@ MIT. See [LICENSE](LICENSE).
 - `docs/adr/` — the decisions behind it, with the rejected alternatives
 - `plugins/` — the plugin packages (BibTeX, CSL, CSV, Crossref, arXiv, Hayagriva, PDF,
   RIS), each installable on its own
+- `frontends/` — frontend distributions such as `pyrefman-cli`, each installable on its own
 - `GLOSSARY.md` — the vocabulary the spec and the code use
 - `docs/agents/` — how the engineering skills operate in this repo
 - branch `prototype/refman-proto` — the throwaway prototype that answered the open questions

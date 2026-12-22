@@ -12,10 +12,15 @@ Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
   The check runs ruff, mypy, the core suite, every plugin suite in one process and the
   warning-free docs build; it fails when that build changes tracked generated files. A new
   public object means a row in `docs/api.rst` plus the regenerated `docs/generated` stub in
-  the same commit. The pre-commit hook runs the four code checks only.
+  the same commit. The pre-commit hook runs the four code checks plus the tests of every
+  touched plugin or frontend; the docs build stays in `scripts/check.sh`.
 - With a PR open, `gh pr checks --watch` is the direct CI signal; after a plain push,
   `gh run list --limit 1`. CI has failed twice while the local loop looked green.
 - Docs only: `scripts/check.sh --docs-only` after setup.
+- **Frontend work** starts at `frontends/pyrefman-cli/README.md` (the CLI contract) and
+  `frontends/pyrefman-cli/tests/cli_support.py` (the offline registry seam). The
+  public-import boundary applies to `frontends/*/src`: public `pyrefman` names and the
+  standard library only. Frontend tests may import core and plugin types for stubs.
 - Search with `rg`: it honours `.gitignore`. Every plugin keeps its own `.venv`, so a
   recursive `grep` over `plugins/` walks site-packages and buries the answer in dependency
   source.

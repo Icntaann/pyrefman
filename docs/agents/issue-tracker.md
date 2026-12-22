@@ -13,6 +13,7 @@ Issues and specs for this repo live as GitHub issues in `Icntaann/pyrefman`. Use
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: post the explanation with `gh issue comment <number> --body "..."`, then `gh issue close <number>`.
+- **Describe JSON output**: when a ticket fixes a JSON or machine-readable output shape, name the exact keys and distinguish a dataclass field from a computed property (for example a `moves` list versus a `moved` count), so the implementer and reviewer can match each key to the report without guessing.
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
