@@ -26,6 +26,9 @@ tickets kept finding.
 - **A refactor may not weaken an existing assertion.** An assertion that pins a behaviour
   stays exactly as it is while the code moves around it. If the behaviour genuinely
   changed, say so in the commit message and change that test there, on its own.
+- **A frozen table copy is a contract, not duplicated code.** `AGENTS.md` requires every
+  mapping table to have a `test_<name>_table_contract.py` holding the mapping as literals;
+  that literal copy is intentional, so do not ask it to import the production constant.
 
 ## Reports, not exceptions
 

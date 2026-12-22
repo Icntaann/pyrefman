@@ -35,3 +35,18 @@ jobs:
 
       - name: Build docs
         run: scripts/check.sh --docs-only
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build frontend
+        run: uv build frontends/pyrefman-cli
+
+      - name: Check packages
+        run: uvx twine check frontends/pyrefman-cli/dist/*
