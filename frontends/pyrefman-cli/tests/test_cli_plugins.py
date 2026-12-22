@@ -8,10 +8,13 @@ from types import SimpleNamespace
 
 import pytest
 from cli_support import new_library, use_registry
+from pyrefman_cli import cli as cli_module
 from pyrefman_cli import main
 
 from pyrefman.plugins import Registry
 
+#: Frozen copy of the CLI's seven-group order. AGENTS.md requires every mapping table to
+#: keep a literal test-side copy so a changed row or order fails here.
 GROUPS = (
     "importers",
     "sources",
@@ -42,6 +45,10 @@ def _warning_registry(warning: str) -> Registry:
     registry = Registry()
     registry.warnings.append(warning)
     return registry
+
+
+def test_plugin_groups_table_contract_matches_the_frozen_literal() -> None:
+    assert cli_module.PLUGIN_GROUPS == GROUPS
 
 
 def test_plugins_text_lists_all_seven_groups_and_installed_names(

@@ -1,4 +1,8 @@
-"""The CLI imports only the public ``pyrefman`` package and the standard library."""
+"""The CLI source imports only the public ``pyrefman`` package and the standard library.
+
+Only ``src/pyrefman_cli`` is under test here. The CLI test modules under ``tests/`` may
+import core and plugin types to build offline stubs and assert stored state.
+"""
 
 from __future__ import annotations
 
@@ -8,6 +12,7 @@ from pathlib import Path
 
 import pyrefman
 
+#: Only the CLI source is scanned; test modules are outside the import boundary.
 SOURCE = Path(__file__).resolve().parent.parent / "src" / "pyrefman_cli"
 
 #: Packages under ``pyrefman`` a frontend may never import: they are behind the façade.

@@ -196,8 +196,9 @@ planned moves and renames are carried out. The dry run is the default so a typo 
 nothing.
 
 Plain text prints the `moved` count followed by the `moves` and `renames` sections, each a
-`  old -> new` line or `  (none)`; `--json` writes the `OrganizeReport`'s public fields
-`moves` and `renames`, each entry holding `old` and `new` paths as strings.
+`  old -> new` line or `  (none)`; `--json` writes `moved` (the count of moved records,
+not counting renames), `moves` and `renames`, each list entry holding `old` and `new`
+paths as strings.
 
 ### `reconcile`
 
@@ -228,37 +229,89 @@ groups are always shown, in this order, even when a group is empty:
 
 Plain text prints one `group: name, name` line per group with names sorted, an empty group as
 `group: (none)`, then `warnings: none` or a `warnings:` header with one indented line per
-warning:
+warning. For example, with all the in-tree plugins installed:
 
 ```text
-importers: bibtex, ris
+importers: bibframe, bibtex, cff, csl-json, csl-yaml, endnote, hayagriva, isi, marc, medline, mods, ovid, pdf, refer, refworks, ris, zotero-rdf
 sources: zotero
-exporters: bibtex, csl-yaml
-resolvers: crossref, doi
-layouts: default
-repositories: directory
-identifiers: doi, isbn
+exporters: bibframe, bibtex, cff, csl-json, csl-yaml, csv, endnote, hayagriva, mods, ris, tei, zotero-rdf
+resolvers: arxiv, crossref, dblp, doi, googlebooks, openlibrary, pubmed, wikipedia
+layouts: (none)
+repositories: (none)
+identifiers: arxiv, dblp, doi, isbn, pmid
 warnings: none
 ```
 
 With `--json` the document has exactly `plugins` (an object with all seven group keys, each
 a sorted array of names, empty when the group is empty) and `warnings` (an array of
-strings):
+strings). The same installation prints:
 
 ```json
 {
   "plugins": {
-    "importers": ["bibtex", "ris"],
-    "sources": ["zotero"],
-    "exporters": ["bibtex", "csl-yaml"],
-    "resolvers": ["crossref", "doi"],
-    "layouts": ["default"],
-    "repositories": ["directory"],
-    "identifiers": ["doi", "isbn"]
+    "importers": [
+      "bibframe",
+      "bibtex",
+      "cff",
+      "csl-json",
+      "csl-yaml",
+      "endnote",
+      "hayagriva",
+      "isi",
+      "marc",
+      "medline",
+      "mods",
+      "ovid",
+      "pdf",
+      "refer",
+      "refworks",
+      "ris",
+      "zotero-rdf"
+    ],
+    "sources": [
+      "zotero"
+    ],
+    "exporters": [
+      "bibframe",
+      "bibtex",
+      "cff",
+      "csl-json",
+      "csl-yaml",
+      "csv",
+      "endnote",
+      "hayagriva",
+      "mods",
+      "ris",
+      "tei",
+      "zotero-rdf"
+    ],
+    "resolvers": [
+      "arxiv",
+      "crossref",
+      "dblp",
+      "doi",
+      "googlebooks",
+      "openlibrary",
+      "pubmed",
+      "wikipedia"
+    ],
+    "layouts": [],
+    "repositories": [],
+    "identifiers": [
+      "arxiv",
+      "dblp",
+      "doi",
+      "isbn",
+      "pmid"
+    ]
   },
   "warnings": []
 }
 ```
+
+The built-in default layout and directory repository are wired by the core directly, not
+registered as entry-point plugins, so `layouts` and `repositories` are `(none)` and `[]`
+unless an installed plugin registers one.
 
 Load warnings also go to stderr in the diagnostic format, on both text and `--json` runs,
 and never change the exit code: the command still exits 0. A missing library exits 3 with
@@ -281,7 +334,8 @@ JSON document:
 - `merge` writes the `MergeReport` public fields `kept_id`, `folded_id`, `fields` (each with
   `name`, `outcome`, `origin`, `value` and `rejected`), `attachments_added`, `aliases_added`
   and `aliases_dropped`;
-- `organize` writes `moves` and `renames`, each a list of `old` and `new` paths as strings;
+- `organize` writes `moved`, plus `moves` and `renames`, each a list of `old` and `new`
+  paths as strings;
 - `reconcile` writes `missing`, `changed`, `adopted` and `orphaned`, each a list of
   findings with `path` and `reference_id`;
 - `check` writes `misplaced` (each with `reference_id`, `expected`, `actual`, `reason`),
@@ -330,11 +384,14 @@ before exiting 1.
 
 ## Implementation boundary
 
-The CLI builds only on public `pyrefman` names (`ReferenceManager`, `Reference`,
-`Attachment`, `Query`, `QuerySyntaxError` and the public registry and report types reached
-through the facade) and the Python standard library. It never imports `pyrefman.core`,
-`pyrefman.adapters`, `pyrefman.plugins`, `pyrefman.ports` or `pyrefman.use_cases`; a contract
-test parses the CLI source and fails on any such import. Plugins are discovered at runtime
-through the facade's registry, not imported by the CLI.
+The CLI source (`src/pyrefman_cli`) builds only on public `pyrefman` names
+(`ReferenceManager`, `Reference`, `Attachment`, `Query`, `QuerySyntaxError` and the public
+registry and report types reached through the facade) and the Python standard library. It
+never imports `pyrefman.core`, `pyrefman.adapters`, `pyrefman.plugins`, `pyrefman.ports`
+or `pyrefman.use_cases`; a contract test parses the CLI source tree and fails on any such
+import. That boundary applies to CLI source, not to the CLI test suite: the tests may
+import core and plugin modules to construct offline stubs and assert stored state and
+plugin registry behaviour. Plugins are discovered at runtime through the facade's
+registry, not imported by the CLI.
 
 **Status: alpha.**
