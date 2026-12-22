@@ -1,4 +1,8 @@
-"""Provenance and attachments carry an origin, not a source."""
+"""Provenance and attachments carry an origin, not a source.
+
+The tests cover the payload and model contract through the public API, plus
+storage-contract assertions on the record YAML written to disk.
+"""
 
 from __future__ import annotations
 
@@ -8,9 +12,8 @@ from pathlib import Path
 
 import yaml
 
-from pyrefman import ReferenceManager
+from pyrefman import Attachment, Reference, ReferenceManager
 from pyrefman.adapters import RECORD_NAME
-from pyrefman.core.model import Attachment, Reference
 from pyrefman.core.payload import FieldPayload, reference_from
 
 WIDGETS = {
@@ -38,7 +41,7 @@ def test_the_public_label_is_named_origin_not_source() -> None:
     assert "field_sources" not in inspect.signature(Reference.create).parameters
 
 
-def test_add_records_origin_as_provenance(tmp_path: Path) -> None:
+def test_add_storage_contract_records_origin_as_provenance(tmp_path: Path) -> None:
     manager = ReferenceManager(tmp_path)
 
     reference = manager.add(WIDGETS, type="article-journal", key="smith2020", origin="bibtex")
@@ -51,7 +54,9 @@ def test_add_records_origin_as_provenance(tmp_path: Path) -> None:
     assert "source" not in provenance["title"]
 
 
-def test_attach_records_origin_as_the_attachment_label(tmp_path: Path) -> None:
+def test_attach_storage_contract_records_origin_as_the_attachment_label(
+    tmp_path: Path,
+) -> None:
     manager = ReferenceManager(tmp_path)
     manager.add(WIDGETS, type="article-journal", key="smith2020")
     paper = tmp_path / "widgets.pdf"
@@ -138,7 +143,7 @@ def test_a_legacy_record_loads_with_its_origins_intact(tmp_path: Path) -> None:
     assert reference.fields["source"] == "Widgets Quarterly"
 
 
-def test_rewriting_a_legacy_record_writes_origin_and_keeps_the_csl_source_field(
+def test_rewriting_a_legacy_record_storage_contract_writes_origin_and_keeps_the_csl_source_field(
     tmp_path: Path,
 ) -> None:
     manager = legacy_library(tmp_path)
