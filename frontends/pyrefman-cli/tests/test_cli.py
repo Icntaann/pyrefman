@@ -52,7 +52,7 @@ def test_library_comes_from_the_environment(
 
     captured = capsys.readouterr()
     assert code == 0
-    assert captured.out.splitlines()[0].startswith("smith2020  article-journal  On Widgets  2020")
+    assert captured.out == "smith2020  article-journal  On Widgets  2020\n"
     assert captured.err == ""
 
 
@@ -67,7 +67,7 @@ def test_library_option_wins_over_the_environment(
 
     captured = capsys.readouterr()
     assert code == 0
-    assert "smith2020" in captured.out
+    assert captured.out == "smith2020  article-journal  On Widgets  2020\n"
     assert captured.err == ""
 
 
@@ -256,9 +256,16 @@ def test_show_prints_exactly_the_matching_key(
 
     captured = capsys.readouterr()
     assert code == 0
-    assert "smith2020" in captured.out
-    assert "On Widgets" in captured.out
-    assert "A Different Work" not in captured.out
+    assert captured.out == (
+        "key: smith2020\n"
+        "type: article-journal\n"
+        "fields:\n"
+        '  author: [{"family": "Smith", "given": "Jane"}]\n'
+        '  issued: {"date-parts": [[2020]]}\n'
+        "  title: On Widgets\n"
+        "collections: none\n"
+        "attachments: none\n"
+    )
     assert captured.err == ""
 
 
