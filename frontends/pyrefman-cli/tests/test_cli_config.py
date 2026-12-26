@@ -241,18 +241,23 @@ def test_configured_library_file_path_exits_3(
     assert "not a directory" in captured.err
 
 
-def test_unique_keys_is_an_unknown_key_until_a_later_ticket(
+def test_configured_unique_keys_false_keeps_a_colliding_explicit_key(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    config = write_config(tmp_path / "xdg", "unique_keys = false\n")
+    library = new_library(tmp_path)
+    write_config(tmp_path / "xdg", f'library = "{library}"\nunique_keys = false\n')
 
-    code = main(["find"])
+    first = main(["add", "--title", "First", "--year", "2020", "--key", "dup"])
+    capsys.readouterr()
+    second = main(["add", "--title", "Second", "--year", "2021", "--key", "dup"])
+    capsys.readouterr()
+    found = main(["find"])
 
     captured = capsys.readouterr()
-    assert code == 2
-    assert captured.out == ""
-    assert str(config) in captured.err
-    assert "unique_keys" in captured.err
+    assert first == 0
+    assert second == 0
+    assert found == 0
+    assert [line.split("  ", 1)[0] for line in captured.out.splitlines()] == ["dup", "dup"]
 
 
 def test_unknown_key_exits_2_usage_naming_file_and_key(

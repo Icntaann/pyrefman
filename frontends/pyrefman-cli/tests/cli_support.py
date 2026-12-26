@@ -183,7 +183,7 @@ def write_config(xdg_config_home: Path, content: str) -> Path:
 def use_registry(monkeypatch: Any, registry: Registry) -> None:
     """Make the CLI open a real manager carrying a test's registry and no discovery."""
 
-    def factory(library: Path) -> ReferenceManager:
-        return ReferenceManager(library, registry=registry)
+    def factory(library: Path, **kwargs: Any) -> ReferenceManager:
+        return ReferenceManager(library, registry=registry, **kwargs)
 
     monkeypatch.setattr(cli_module, "ReferenceManager", factory)

@@ -10,7 +10,7 @@ from pathlib import Path
 from .errors import CliError
 
 #: The top-level keys this version of the CLI accepts in its configuration file.
-KNOWN_KEYS: frozenset[str] = frozenset({"library"})
+KNOWN_KEYS: frozenset[str] = frozenset({"library", "unique_keys"})
 
 
 @dataclass(frozen=True)
@@ -21,9 +21,12 @@ class CliConfig:
     ----------
     library : str or None
         The configured default library path, or ``None`` when the key is absent.
+    unique_keys : bool
+        Whether to rename colliding citation keys; ``True`` when the key is absent.
     """
 
     library: str | None = None
+    unique_keys: bool = True
 
 
 def default_config_path() -> Path:
@@ -120,4 +123,13 @@ def load_config(*, path_option: str | None = None, no_config: bool = False) -> C
                 "usage",
                 f"invalid configuration file {path}: key 'library' must not be empty",
             )
-    return CliConfig(library=library)
+    unique_keys = data.get("unique_keys")
+    if unique_keys is not None and not isinstance(unique_keys, bool):
+        raise CliError(
+            "usage",
+            f"invalid configuration file {path}: key 'unique_keys' must be a boolean",
+        )
+    return CliConfig(
+        library=library,
+        unique_keys=True if unique_keys is None else unique_keys,
+    )
