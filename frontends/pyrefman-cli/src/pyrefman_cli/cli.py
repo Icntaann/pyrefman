@@ -60,6 +60,12 @@ def _global_options(*, suppressed: bool) -> _Parser:
         help="the library root",
     )
     parent.add_argument(
+        "--config",
+        metavar="PATH",
+        default=argparse.SUPPRESS if suppressed else None,
+        help="the configuration file to read",
+    )
+    parent.add_argument(
         "--json",
         action="store_true",
         default=argparse.SUPPRESS if suppressed else False,
@@ -644,7 +650,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         if args.command is None:
             raise CliError("usage", "a command is required")
-        config = load_config()
+        config = load_config(path_option=getattr(args, "config", None))
         library = _resolve_library(args, config)
         diagnostics = Diagnostics(json_mode=json_mode)
         manager = _open_manager(library, diagnostics)

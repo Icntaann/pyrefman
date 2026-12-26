@@ -415,3 +415,24 @@ def test_the_suite_isolates_the_user_configuration_environment(tmp_path: Path) -
     assert os.environ.get("HOME") == str(tmp_path / "home")
     assert "PYREFMAN_CONFIG" not in os.environ
     assert "PYREFMAN_LIBRARY" not in os.environ
+
+
+def test_config_option_supplies_the_file_before_and_after_the_subcommand(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+    config = tmp_path / "project.toml"
+    config.write_text(f'library = "{library}"\n', encoding="utf-8")
+
+    before = main(["--config", str(config), "find"])
+    before_output = capsys.readouterr()
+    after = main(["find", "--config", str(config)])
+    after_output = capsys.readouterr()
+
+    assert before == 0
+    assert after == 0
+    assert before_output.out == "smith2020  article-journal  On Widgets  2020\n"
+    assert before_output.err == ""
+    assert after_output.out == before_output.out
+    assert after_output.err == ""

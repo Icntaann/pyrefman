@@ -40,8 +40,21 @@ def default_config_path() -> Path:
     return base / "pyrefman" / "config.toml"
 
 
-def load_config() -> CliConfig:
-    """Load the default configuration file when it exists.
+def _explicit_path(value: str) -> Path:
+    """Expand ``~`` and resolve a relative path against the current directory."""
+    path = Path(value).expanduser()
+    if not path.is_absolute():
+        path = Path.cwd() / path
+    return path
+
+
+def load_config(*, path_option: str | None = None) -> CliConfig:
+    """Load the selected configuration file when it exists.
+
+    Parameters
+    ----------
+    path_option : str or None, optional
+        The ``--config`` value, or ``None`` when the option is absent.
 
     Returns
     -------
@@ -51,14 +64,26 @@ def load_config() -> CliConfig:
     Raises
     ------
     CliError
-        With code ``usage`` when the existing file cannot be read or parsed, or holds
-        an unknown key, a wrong type or an empty ``library``.
+        With code ``usage`` when an explicit path is empty or cannot be read or
+        parsed, or when the existing file holds an unknown key, a wrong type or an
+        empty ``library``.
     """
-    path = default_config_path()
+    if path_option is not None:
+        if path_option == "":
+            raise CliError("usage", "--config requires a non-empty PATH")
+        path = _explicit_path(path_option)
+        required = True
+    else:
+        path = default_config_path()
+        required = False
     try:
         with path.open("rb") as handle:
             data = tomllib.load(handle)
-    except FileNotFoundError:
+    except FileNotFoundError as error:
+        if required:
+            raise CliError(
+                "usage", f"cannot read configuration file {path}: file does not exist"
+            ) from error
         return CliConfig()
     except OSError as error:
         raise CliError("usage", f"cannot read configuration file {path}: {error}") from error
