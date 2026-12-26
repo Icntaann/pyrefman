@@ -241,18 +241,220 @@ def test_configured_library_file_path_exits_3(
     assert "not a directory" in captured.err
 
 
-def test_unique_keys_is_an_unknown_key_until_a_later_ticket(
+def _add_colliding_references(capsys: pytest.CaptureFixture[str], *prefix: str) -> tuple[int, int]:
+    """Add two references with the same explicit key through the CLI."""
+    first = main([*prefix, "add", "--title", "First", "--year", "2020", "--key", "dup"])
+    capsys.readouterr()
+    second = main([*prefix, "add", "--title", "Second", "--year", "2021", "--key", "dup"])
+    capsys.readouterr()
+    return first, second
+
+
+def _found_keys(capsys: pytest.CaptureFixture[str], *prefix: str) -> list[str]:
+    """Run ``find`` and return the citation key at the start of each output line."""
+    found = main([*prefix, "find"])
+    captured = capsys.readouterr()
+    assert found == 0
+    return [line.split("  ", 1)[0] for line in captured.out.splitlines()]
+
+
+def test_configured_unique_keys_false_keeps_a_colliding_explicit_key(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    config = write_config(tmp_path / "xdg", "unique_keys = false\n")
+    library = new_library(tmp_path)
+    write_config(tmp_path / "xdg", f'library = "{library}"\nunique_keys = false\n')
+
+    first = main(["add", "--title", "First", "--year", "2020", "--key", "dup"])
+    capsys.readouterr()
+    second = main(["add", "--title", "Second", "--year", "2021", "--key", "dup"])
+    capsys.readouterr()
+    found = main(["find"])
+
+    captured = capsys.readouterr()
+    assert first == 0
+    assert second == 0
+    assert found == 0
+    assert [line.split("  ", 1)[0] for line in captured.out.splitlines()] == ["dup", "dup"]
+
+
+def test_configured_unique_keys_true_renames_a_colliding_explicit_key(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    write_config(tmp_path / "xdg", f'library = "{library}"\nunique_keys = true\n')
+
+    first, second = _add_colliding_references(capsys)
+
+    assert first == 0
+    assert second == 0
+    assert _found_keys(capsys) == ["dup", "dupa"]
+
+
+def test_absent_unique_keys_renames_a_colliding_explicit_key(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    write_config(tmp_path / "xdg", f'library = "{library}"\n')
+
+    first, second = _add_colliding_references(capsys)
+
+    assert first == 0
+    assert second == 0
+    assert _found_keys(capsys) == ["dup", "dupa"]
+
+
+def test_unique_keys_false_applies_when_the_library_flag_supplies_the_path(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    write_config(tmp_path / "xdg", "unique_keys = false\n")
+    prefix = ["--library", str(library)]
+
+    first, second = _add_colliding_references(capsys, *prefix)
+
+    assert first == 0
+    assert second == 0
+    assert _found_keys(capsys, *prefix) == ["dup", "dup"]
+
+
+def test_unique_keys_false_applies_when_pyrefman_library_supplies_the_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    monkeypatch.setenv("PYREFMAN_LIBRARY", str(library))
+    write_config(tmp_path / "xdg", "unique_keys = false\n")
+
+    first, second = _add_colliding_references(capsys)
+
+    assert first == 0
+    assert second == 0
+    assert _found_keys(capsys) == ["dup", "dup"]
+
+
+def test_unique_keys_false_in_an_explicit_config_file_keeps_the_key(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    config = tmp_path / "project.toml"
+    config.write_text("unique_keys = false\n", encoding="utf-8")
+    prefix = ["--config", str(config), "--library", str(library)]
+
+    first, second = _add_colliding_references(capsys, *prefix)
+
+    assert first == 0
+    assert second == 0
+    assert _found_keys(capsys, *prefix) == ["dup", "dup"]
+
+
+def test_no_config_leaves_unique_keys_enabled(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    write_config(tmp_path / "xdg", f'library = "{library}"\nunique_keys = false\n')
+    prefix = ["--no-config", "--library", str(library)]
+
+    first, second = _add_colliding_references(capsys, *prefix)
+
+    assert first == 0
+    assert second == 0
+    assert _found_keys(capsys, "--library", str(library)) == ["dup", "dupa"]
+
+
+def test_no_config_ignores_unique_keys_in_pyrefman_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    config = tmp_path / "project.toml"
+    config.write_text("unique_keys = false\n", encoding="utf-8")
+    monkeypatch.setenv("PYREFMAN_CONFIG", str(config))
+    prefix = ["--no-config", "--library", str(library)]
+
+    first, second = _add_colliding_references(capsys, *prefix)
+
+    assert first == 0
+    assert second == 0
+    assert _found_keys(capsys, "--library", str(library)) == ["dup", "dupa"]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        'unique_keys = "false"\n',
+        "unique_keys = 0\n",
+        "unique_keys = 1\n",
+        "unique_keys = 2.5\n",
+        'unique_keys = ["false"]\n',
+        "[unique_keys]\nvalue = false\n",
+    ],
+)
+def test_wrong_unique_keys_type_exits_2_usage_naming_file_and_key(
+    tmp_path: Path, content: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = write_config(tmp_path / "xdg", content)
 
     code = main(["find"])
 
     captured = capsys.readouterr()
     assert code == 2
     assert captured.out == ""
+    assert captured.err.startswith("error:")
     assert str(config) in captured.err
     assert "unique_keys" in captured.err
+    assert "boolean" in captured.err
+
+
+def test_wrong_unique_keys_type_with_json_is_a_usage_json_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = write_config(tmp_path / "xdg", 'unique_keys = "false"\n')
+
+    code = main(["--json", "find"])
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    lines = captured.err.splitlines()
+    assert len(lines) == 1
+    payload = json.loads(lines[0])
+    assert payload["error"]["code"] == "usage"
+    assert str(config) in payload["error"]["message"]
+    assert "unique_keys" in payload["error"]["message"]
+
+
+def test_unique_keys_has_no_cli_flag(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    library = new_library(tmp_path)
+
+    code = main(
+        [
+            "--library",
+            str(library),
+            "add",
+            "--title",
+            "First",
+            "--unique-keys",
+            "false",
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert "--unique-keys" in captured.err
+    assert ReferenceManager(library).find("") == []
+
+
+def test_environment_cannot_override_unique_keys(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    monkeypatch.setenv("PYREFMAN_UNIQUE_KEYS", "false")
+    write_config(tmp_path / "xdg", f'library = "{library}"\n')
+
+    first, second = _add_colliding_references(capsys)
+
+    assert first == 0
+    assert second == 0
+    assert _found_keys(capsys) == ["dup", "dupa"]
 
 
 def test_unknown_key_exits_2_usage_naming_file_and_key(

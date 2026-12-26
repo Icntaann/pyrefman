@@ -305,13 +305,15 @@ def _resolve_library(args: argparse.Namespace, config: CliConfig) -> Path:
     return path
 
 
-def _open_manager(library: Path, diagnostics: Diagnostics) -> ReferenceManager:
+def _open_manager(
+    library: Path, diagnostics: Diagnostics, *, unique_keys: bool = True
+) -> ReferenceManager:
     """Open a manager, routing construction warnings to the chosen diagnostic format."""
     caught: list[warnings.WarningMessage]
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         try:
-            manager = ReferenceManager(library)
+            manager = ReferenceManager(library, unique_keys=unique_keys)
         except OSError as error:
             raise CliError("library", f"cannot open library {library}: {error}") from error
     for warning in caught:
@@ -662,7 +664,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         library = _resolve_library(args, config)
         diagnostics = Diagnostics(json_mode=json_mode)
-        manager = _open_manager(library, diagnostics)
+        manager = _open_manager(library, diagnostics, unique_keys=config.unique_keys)
         return _HANDLERS[args.command](args, manager, diagnostics)
     except CliError as error:
         Diagnostics(json_mode=json_mode).error(error)

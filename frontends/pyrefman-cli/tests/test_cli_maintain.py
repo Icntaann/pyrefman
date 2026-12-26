@@ -6,6 +6,7 @@ import hashlib
 import json
 import shutil
 from pathlib import Path
+from typing import Any
 
 import pytest
 from cli_support import add_reference, new_library
@@ -834,9 +835,9 @@ def test_check_exits_0_when_only_the_search_status_is_stale(
     library = new_library(tmp_path)
     add_reference(ReferenceManager(library), "smith2020")
 
-    def factory(library_path: Path) -> ReferenceManager:
+    def factory(library_path: Path, **kwargs: Any) -> ReferenceManager:
         layout = DefaultLayout(library_path)
-        return ReferenceManager(library_path, repository=_StaleSearchRepository(layout))
+        return ReferenceManager(library_path, repository=_StaleSearchRepository(layout), **kwargs)
 
     monkeypatch.setattr(cli_module, "ReferenceManager", factory)
 
@@ -867,10 +868,11 @@ def test_organize_dry_run_reports_attachment_renames_without_moving(
     layout = DefaultLayout(library, attachment_pattern="{key}{ext}")
     target = layout.attachment_for(ReferenceManager(library).find("")[0], original)
 
-    def factory(library_path: Path) -> ReferenceManager:
+    def factory(library_path: Path, **kwargs: Any) -> ReferenceManager:
         return ReferenceManager(
             library_path,
             layout=DefaultLayout(library_path, attachment_pattern="{key}{ext}"),
+            **kwargs,
         )
 
     monkeypatch.setattr(cli_module, "ReferenceManager", factory)
