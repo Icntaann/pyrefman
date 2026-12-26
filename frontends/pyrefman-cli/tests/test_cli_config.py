@@ -80,8 +80,8 @@ def test_config_under_home_is_ignored_when_xdg_is_set(
 
     captured = capsys.readouterr()
     assert code == 0
-    assert "xdg2020" in captured.out
-    assert "home2020" not in captured.out
+    assert captured.out == "xdg2020  article-journal  On Widgets  2020\n"
+    assert captured.err == ""
 
 
 def test_missing_default_config_is_not_an_error_and_creates_nothing(
@@ -95,7 +95,7 @@ def test_missing_default_config_is_not_an_error_and_creates_nothing(
 
     captured = capsys.readouterr()
     assert code == 0
-    assert "smith2020" in captured.out
+    assert captured.out == "smith2020  article-journal  On Widgets  2020\n"
     assert captured.err == ""
     assert not xdg.exists()
 
@@ -124,11 +124,24 @@ def test_library_option_wins_over_environment_and_config(
     write_config(tmp_path / "xdg", f'library = "{configured_library}"\n')
     monkeypatch.setenv("PYREFMAN_LIBRARY", str(environment_library))
 
-    code = main(["--library", str(flag_library), "find"])
+    assert _found_keys(capsys, "--library", str(flag_library)) == ["flag2020"]
+
+
+def test_empty_library_option_exits_3_without_falling_back_to_config(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    configured_library = _configured_library(tmp_path, "configured-library")
+    add_reference(ReferenceManager(configured_library), "configured2020")
+    write_config(tmp_path / "xdg", f'library = "{configured_library}"\n')
+
+    code = main(["--library", "", "find"])
 
     captured = capsys.readouterr()
-    assert code == 0
-    assert [line.split("  ", 1)[0] for line in captured.out.splitlines()] == ["flag2020"]
+    assert code == 3
+    assert captured.out == ""
+    assert captured.err.startswith("error:")
+    assert "--library" in captured.err
+    assert "library" in captured.err.lower()
 
 
 def test_environment_wins_over_configured_library(
@@ -141,11 +154,18 @@ def test_environment_wins_over_configured_library(
     write_config(tmp_path / "xdg", f'library = "{configured_library}"\n')
     monkeypatch.setenv("PYREFMAN_LIBRARY", str(environment_library))
 
-    code = main(["find"])
+    assert _found_keys(capsys) == ["environment2020"]
 
-    captured = capsys.readouterr()
-    assert code == 0
-    assert [line.split("  ", 1)[0] for line in captured.out.splitlines()] == ["environment2020"]
+
+def test_empty_pyrefman_library_falls_through_to_the_configured_library(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    configured_library = _configured_library(tmp_path, "configured-library")
+    add_reference(ReferenceManager(configured_library), "configured2020")
+    write_config(tmp_path / "xdg", f'library = "{configured_library}"\n')
+    monkeypatch.setenv("PYREFMAN_LIBRARY", "")
+
+    assert _found_keys(capsys) == ["configured2020"]
 
 
 def test_empty_config_file_is_accepted_and_creates_nothing(
@@ -159,7 +179,7 @@ def test_empty_config_file_is_accepted_and_creates_nothing(
 
     captured = capsys.readouterr()
     assert code == 0
-    assert "smith2020" in captured.out
+    assert captured.out == "smith2020  article-journal  On Widgets  2020\n"
     assert captured.err == ""
     assert config.read_text(encoding="utf-8") == ""
 
@@ -264,17 +284,11 @@ def test_configured_unique_keys_false_keeps_a_colliding_explicit_key(
     library = new_library(tmp_path)
     write_config(tmp_path / "xdg", f'library = "{library}"\nunique_keys = false\n')
 
-    first = main(["add", "--title", "First", "--year", "2020", "--key", "dup"])
-    capsys.readouterr()
-    second = main(["add", "--title", "Second", "--year", "2021", "--key", "dup"])
-    capsys.readouterr()
-    found = main(["find"])
+    first, second = _add_colliding_references(capsys)
 
-    captured = capsys.readouterr()
     assert first == 0
     assert second == 0
-    assert found == 0
-    assert [line.split("  ", 1)[0] for line in captured.out.splitlines()] == ["dup", "dup"]
+    assert _found_keys(capsys) == ["dup", "dup"]
 
 
 def test_configured_unique_keys_true_renames_a_colliding_explicit_key(
@@ -539,6 +553,25 @@ def test_unreadable_config_exits_2_usage_naming_file(
     assert "read" in captured.err.lower()
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="permission bits do not apply to root")
+def test_permission_denied_default_config_exits_2_usage_naming_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = write_config(tmp_path / "xdg", f'library = "{tmp_path}"\n')
+    mode = config.stat().st_mode & 0o777
+    config.chmod(0o000)
+    try:
+        code = main(["find"])
+    finally:
+        config.chmod(mode)
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert str(config) in captured.err
+    assert "read" in captured.err.lower()
+
+
 def test_config_error_with_json_is_a_json_line(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -595,7 +628,7 @@ def test_version_ignores_a_malformed_default_config(
 
     captured = capsys.readouterr()
     assert code == 0
-    assert __version__ in captured.out
+    assert captured.out == f"pyrefman {__version__}\n"
     assert captured.err == ""
 
 
@@ -612,14 +645,7 @@ def test_help_ignores_a_malformed_default_config(
     assert captured.err == ""
 
 
-def test_the_suite_isolates_the_user_configuration_environment(tmp_path: Path) -> None:
-    assert os.environ.get("XDG_CONFIG_HOME") == str(tmp_path / "xdg")
-    assert os.environ.get("HOME") == str(tmp_path / "home")
-    assert "PYREFMAN_CONFIG" not in os.environ
-    assert "PYREFMAN_LIBRARY" not in os.environ
-
-
-def test_config_option_supplies_the_file_before_and_after_the_subcommand(
+def test_config_option_supplies_the_file_before_the_subcommand(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     library = new_library(tmp_path)
@@ -627,17 +653,28 @@ def test_config_option_supplies_the_file_before_and_after_the_subcommand(
     config = tmp_path / "project.toml"
     config.write_text(f'library = "{library}"\n', encoding="utf-8")
 
-    before = main(["--config", str(config), "find"])
-    before_output = capsys.readouterr()
-    after = main(["find", "--config", str(config)])
-    after_output = capsys.readouterr()
+    code = main(["--config", str(config), "find"])
 
-    assert before == 0
-    assert after == 0
-    assert before_output.out == "smith2020  article-journal  On Widgets  2020\n"
-    assert before_output.err == ""
-    assert after_output.out == before_output.out
-    assert after_output.err == ""
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "smith2020  article-journal  On Widgets  2020\n"
+    assert captured.err == ""
+
+
+def test_config_option_supplies_the_file_after_the_subcommand(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+    config = tmp_path / "project.toml"
+    config.write_text(f'library = "{library}"\n', encoding="utf-8")
+
+    code = main(["find", "--config", str(config)])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "smith2020  article-journal  On Widgets  2020\n"
+    assert captured.err == ""
 
 
 def test_pyrefman_config_supplies_the_file_when_the_flag_is_absent(
@@ -670,11 +707,7 @@ def test_config_option_wins_over_pyrefman_config(
     environment_config.write_text(f'library = "{environment_library}"\n', encoding="utf-8")
     monkeypatch.setenv("PYREFMAN_CONFIG", str(environment_config))
 
-    code = main(["--config", str(flag_config), "find"])
-
-    captured = capsys.readouterr()
-    assert code == 0
-    assert [line.split("  ", 1)[0] for line in captured.out.splitlines()] == ["flag2020"]
+    assert _found_keys(capsys, "--config", str(flag_config)) == ["flag2020"]
 
 
 def test_pyrefman_config_wins_over_the_default_config(
@@ -689,11 +722,7 @@ def test_pyrefman_config_wins_over_the_default_config(
     environment_config.write_text(f'library = "{environment_library}"\n', encoding="utf-8")
     monkeypatch.setenv("PYREFMAN_CONFIG", str(environment_config))
 
-    code = main(["find"])
-
-    captured = capsys.readouterr()
-    assert code == 0
-    assert [line.split("  ", 1)[0] for line in captured.out.splitlines()] == ["environment2020"]
+    assert _found_keys(capsys) == ["environment2020"]
 
 
 def test_config_option_wins_over_the_default_config(
@@ -707,11 +736,7 @@ def test_config_option_wins_over_the_default_config(
     flag_config = tmp_path / "flag.toml"
     flag_config.write_text(f'library = "{flag_library}"\n', encoding="utf-8")
 
-    code = main(["--config", str(flag_config), "find"])
-
-    captured = capsys.readouterr()
-    assert code == 0
-    assert [line.split("  ", 1)[0] for line in captured.out.splitlines()] == ["flag2020"]
+    assert _found_keys(capsys, "--config", str(flag_config)) == ["flag2020"]
 
 
 def test_empty_pyrefman_config_is_treated_as_unset(
@@ -722,11 +747,7 @@ def test_empty_pyrefman_config_is_treated_as_unset(
     write_config(tmp_path / "xdg", f'library = "{library}"\n')
     monkeypatch.setenv("PYREFMAN_CONFIG", "")
 
-    code = main(["find"])
-
-    captured = capsys.readouterr()
-    assert code == 0
-    assert [line.split("  ", 1)[0] for line in captured.out.splitlines()] == ["default2020"]
+    assert _found_keys(capsys) == ["default2020"]
 
 
 def test_config_option_expands_tilde(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -844,6 +865,26 @@ def test_unreadable_config_option_file_exits_2_usage_naming_path(
     assert "read" in captured.err.lower()
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="permission bits do not apply to root")
+def test_permission_denied_config_option_file_exits_2_usage_naming_path(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = tmp_path / "project.toml"
+    config.write_text(f'library = "{tmp_path}"\n', encoding="utf-8")
+    mode = config.stat().st_mode & 0o777
+    config.chmod(0o000)
+    try:
+        code = main(["--config", str(config), "find"])
+    finally:
+        config.chmod(mode)
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert str(config) in captured.err
+    assert "read" in captured.err.lower()
+
+
 def test_malformed_config_option_file_exits_2_usage_naming_path_and_reason(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -932,11 +973,9 @@ def test_configured_library_in_an_explicit_file_loses_to_the_library_flag(
     config = tmp_path / "project.toml"
     config.write_text(f'library = "{configured_library}"\n', encoding="utf-8")
 
-    code = main(["--library", str(flag_library), "--config", str(config), "find"])
-
-    captured = capsys.readouterr()
-    assert code == 0
-    assert [line.split("  ", 1)[0] for line in captured.out.splitlines()] == ["flag2020"]
+    assert _found_keys(capsys, "--library", str(flag_library), "--config", str(config)) == [
+        "flag2020"
+    ]
 
 
 def test_configured_library_in_an_explicit_file_loses_to_pyrefman_library(
@@ -950,11 +989,7 @@ def test_configured_library_in_an_explicit_file_loses_to_pyrefman_library(
     config.write_text(f'library = "{configured_library}"\n', encoding="utf-8")
     monkeypatch.setenv("PYREFMAN_LIBRARY", str(environment_library))
 
-    code = main(["--config", str(config), "find"])
-
-    captured = capsys.readouterr()
-    assert code == 0
-    assert [line.split("  ", 1)[0] for line in captured.out.splitlines()] == ["environment2020"]
+    assert _found_keys(capsys, "--config", str(config)) == ["environment2020"]
 
 
 def test_configured_library_in_an_explicit_file_missing_exits_3_and_is_not_created(
@@ -1005,24 +1040,34 @@ def test_config_option_with_empty_value_exits_2_usage(
     assert "empty" in captured.err.lower()
 
 
-def test_no_config_ignores_the_default_config_file_before_and_after_the_subcommand(
+def test_no_config_ignores_the_default_config_file_before_the_subcommand(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     library = new_library(tmp_path)
     add_reference(ReferenceManager(library), "smith2020")
     write_config(tmp_path / "xdg", "library = [\n")
 
-    before = main(["--no-config", "--library", str(library), "find"])
-    before_output = capsys.readouterr()
-    after = main(["find", "--no-config", "--library", str(library)])
-    after_output = capsys.readouterr()
+    code = main(["--no-config", "--library", str(library), "find"])
 
-    assert before == 0
-    assert after == 0
-    assert before_output.out == "smith2020  article-journal  On Widgets  2020\n"
-    assert before_output.err == ""
-    assert after_output.out == before_output.out
-    assert after_output.err == ""
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "smith2020  article-journal  On Widgets  2020\n"
+    assert captured.err == ""
+
+
+def test_no_config_ignores_the_default_config_file_after_the_subcommand(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+    write_config(tmp_path / "xdg", "library = [\n")
+
+    code = main(["find", "--no-config", "--library", str(library)])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "smith2020  article-journal  On Widgets  2020\n"
+    assert captured.err == ""
 
 
 def test_no_config_ignores_pyrefman_config(
@@ -1078,5 +1123,5 @@ def test_version_ignores_an_explicit_malformed_config(
 
     captured = capsys.readouterr()
     assert code == 0
-    assert __version__ in captured.out
+    assert captured.out == f"pyrefman {__version__}\n"
     assert captured.err == ""

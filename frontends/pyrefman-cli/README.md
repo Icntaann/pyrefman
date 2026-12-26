@@ -24,10 +24,11 @@ python -m pyrefman_cli --version
 
 Every command except `--help` and `--version` needs a library directory. Name it with
 `--library PATH`, the `PYREFMAN_LIBRARY` environment variable, or the `library` key in the
-configuration file; there is no default directory. The path must already be a directory: a
-missing path, a file or an unset value exits 3 with the `library` error code, and the
-command never creates a directory. An empty directory is a valid empty library and stays
-empty after a read.
+configuration file; there is no default directory. The path must already be a directory:
+an explicitly empty `--library` value, a missing path, a file or an unset value exits 3
+with the `library` error code, and the command never creates a directory. A missing or
+empty `PYREFMAN_LIBRARY` is treated as unset and falls through to the configured
+`library`. An empty directory is a valid empty library and stays empty after a read.
 
 `--library` wins over `PYREFMAN_LIBRARY`, which wins over the configured `library`. The
 global options `--config`, `--no-config`, `--library`, `--json` and `--version` are accepted
@@ -43,12 +44,13 @@ pyrefman --config ~/work/refman.toml find author:smith
 ## Configuration
 
 The CLI reads one optional, read-only TOML configuration file. The default path is
-`$XDG_CONFIG_HOME/pyrefman/config.toml` when `XDG_CONFIG_HOME` is set and
-`~/.config/pyrefman/config.toml` otherwise; a missing default file is not an error.
+`$XDG_CONFIG_HOME/pyrefman/config.toml` when `XDG_CONFIG_HOME` is set and non-empty,
+otherwise `~/.config/pyrefman/config.toml`; a missing default file is not an error.
 `--config PATH` overrides the default, `PYREFMAN_CONFIG` names a file when the flag is
 absent, and `--no-config` ignores the default file and `PYREFMAN_CONFIG`. `--config` wins
-over `PYREFMAN_CONFIG`, which wins over the default; combining `--no-config` with `--config`
-is a usage error.
+over `PYREFMAN_CONFIG`, which wins over the default. An empty `PYREFMAN_CONFIG` is treated
+as unset; an empty `--config ""` and combining `--no-config` with `--config` are usage
+errors.
 
 The file has two flat top-level keys, both optional:
 
@@ -57,7 +59,7 @@ library = "~/library"
 unique_keys = false
 ```
 
-`library` is a string supplying the default library directory; it is overridden by
+`library` is a non-empty string supplying the default library directory; it is overridden by
 `--library` and `PYREFMAN_LIBRARY` and follows the same rules as the flag (`~` is expanded,
 a relative path is resolved against the current directory, the path must already be a
 directory, and nothing is created). `unique_keys` is a boolean passed to the façade and
@@ -412,7 +414,8 @@ routed to stderr in that format rather than left as Python warning noise.
 - `2` — `usage`, including an unknown option or command, a query syntax error, an unknown
   citation style or export format, malformed `--field` JSON, missing or conflicting
   `import` arguments, and `merge` without `--yes`.
-- `3` — `library`, when the library is missing, unset, not a directory or unusable.
+- `3` — `library`, when the library is missing, unset, explicitly empty, not a directory or
+  unusable.
 
 The error codes are `usage`, `not_found`, `failed` and `library`. A failure other than
 `check` with layout findings writes nothing to stdout; `check` still writes its report

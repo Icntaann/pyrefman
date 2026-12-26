@@ -165,17 +165,21 @@ separately, so one entry per package.
   language, exiting 0 when nothing matches. `show KEY` queries the key field exactly,
   exiting 1 with `not_found` when missing and `failed` listing the keys when ambiguous.
 - `--library PATH` or `PYREFMAN_LIBRARY` names an existing library directory; there is no
-  default, an empty directory is valid, and a missing or unusable path exits 3 with
-  `library` without creating a directory. `--library` and `--json` work before or after
-  the subcommand.
+  default, an empty directory is valid, and a missing, explicitly empty (`--library ""`)
+  or unusable path exits 3 with `library` without creating a directory; an empty
+  `PYREFMAN_LIBRARY` is treated as unset and falls through to the configured library.
+  `--library` and `--json` work before or after the subcommand.
 - The CLI reads one optional, read-only TOML configuration file: `--config PATH` beats
-  `PYREFMAN_CONFIG`, which beats `$XDG_CONFIG_HOME/pyrefman/config.toml` or
-  `~/.config/pyrefman/config.toml` when that file exists; `--no-config` ignores all of
-  them. Its flat optional keys are `library` (overridden by `--library`/`PYREFMAN_LIBRARY`
-  and validated like the flag) and `unique_keys` (`true` by default). Missing keys keep
-  defaults; unknown keys, wrong types and unreadable or malformed files exit 2 `usage`,
-  while a missing default file is fine. The file is read for every library command even
-  when the path comes from flag or environment; `--version`/`--help` never read it.
+  `PYREFMAN_CONFIG`, which beats `$XDG_CONFIG_HOME/pyrefman/config.toml` when
+  `XDG_CONFIG_HOME` is set and non-empty or `~/.config/pyrefman/config.toml` otherwise,
+  when that file exists; `--no-config` ignores all of them, combining `--no-config` with
+  `--config` is a usage error, and an empty `--config ""` is a usage error. Its flat
+  optional keys are `library` (a non-empty string, overridden by
+  `--library`/`PYREFMAN_LIBRARY` and validated like the flag) and `unique_keys` (`true` by
+  default). Missing keys keep defaults; unknown keys, wrong types, an empty `library` and
+  unreadable or malformed files exit 2 `usage`, while a missing default file is fine.
+  The file is read for every library command even when the path comes from flag or
+  environment; `--version`/`--help` never read it.
 - Plain text is deterministic without color, pager or table chrome; `--json` writes only
   the result on stdout, with references as `id`, `citation_key`, `type`, `fields`,
   `aliases`, `collections`, `attachments` and attachments as `path`, `sha256`, `added`,
