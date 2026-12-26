@@ -74,8 +74,13 @@ def load_config(*, path_option: str | None = None) -> CliConfig:
         path = _explicit_path(path_option)
         required = True
     else:
-        path = default_config_path()
-        required = False
+        environment = os.environ.get("PYREFMAN_CONFIG")
+        if environment:
+            path = _explicit_path(environment)
+            required = True
+        else:
+            path = default_config_path()
+            required = False
     try:
         with path.open("rb") as handle:
             data = tomllib.load(handle)
