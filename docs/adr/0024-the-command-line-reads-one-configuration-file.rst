@@ -9,20 +9,25 @@ with no consumer, and would let each frontend and plugin invent its own way of f
 file. The first step is therefore the CLI's own configuration.
 
 **Decision: the CLI reads one optional TOML file, flat and read-only.** The default is
-``$XDG_CONFIG_HOME/pyrefman/config.toml`` when ``XDG_CONFIG_HOME`` is set, otherwise
-``~/.config/pyrefman/config.toml``, and it is read only when it exists. ``--config PATH``
-beats ``PYREFMAN_CONFIG``, which beats that default; ``--no-config`` ignores all of them.
-The only top-level keys are ``library`` (a string) and ``unique_keys`` (a boolean). Missing
-keys keep the existing behaviour: there is no default library, and ``unique_keys`` is
-``true``. Unknown keys, wrong types, and an unreadable or malformed file named explicitly
-or found at the default path exit 2 with ``usage``; a missing default file is not an error.
-A configured ``library`` follows the rules of ``--library`` (``~`` is expanded, a relative
-path is resolved against the current directory, the path must already be a directory, and
-nothing is created) and loses to ``--library`` and ``PYREFMAN_LIBRARY``. The file is read
-for every command that needs a library, even when the flag or environment supplies it, so
-``unique_keys`` does not depend on how the path arrived; ``--version`` and ``--help`` do
-not read it. Nothing writes the file; there are no includes, profiles, library-local files,
-live reload, or secrets in it.
+``$XDG_CONFIG_HOME/pyrefman/config.toml`` when ``XDG_CONFIG_HOME`` is set and non-empty,
+otherwise ``~/.config/pyrefman/config.toml``, and it is read only when it exists.
+``--config PATH`` beats ``PYREFMAN_CONFIG``, which beats that default; ``--no-config``
+ignores all of them. An empty ``--config ""`` and combining ``--no-config`` with
+``--config`` are usage errors (exit 2); an empty ``PYREFMAN_CONFIG`` is treated as unset.
+The only top-level keys are ``library`` (a non-empty string) and ``unique_keys`` (a
+boolean). Missing keys keep the existing behaviour: there is no default library, and
+``unique_keys`` is ``true``. Unknown keys, wrong types, and an unreadable or malformed file
+named explicitly or found at the default path exit 2 with ``usage``; a missing default
+file is not an error. A configured ``library`` follows the rules of ``--library`` (``~``
+is expanded, a relative path is resolved against the current directory, the path must
+already be a directory, and nothing is created) and loses to ``--library`` and
+``PYREFMAN_LIBRARY``. An explicitly empty ``--library`` value is a ``library`` error
+(exit 3) instead of falling back to the configured library; a missing or empty
+``PYREFMAN_LIBRARY`` is treated as unset. The file is read for every command that needs a
+library, even when the flag or environment supplies it, so ``unique_keys`` does not
+depend on how the path arrived; ``--version`` and ``--help`` do not read it. Nothing
+writes the file; there are no includes, profiles, library-local files, live reload, or
+secrets in it.
 
 *Considered options.* A core ``Settings`` value with a ``ConfigLoader`` port and a
 ``pyrefman.configs`` group would let plugins contribute settings and give TUI and GUI the

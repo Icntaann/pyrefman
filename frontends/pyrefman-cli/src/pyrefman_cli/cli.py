@@ -13,7 +13,7 @@ from typing import Any, NoReturn
 
 from pyrefman import Query, QuerySyntaxError, ReferenceManager
 
-from .config import CliConfig, load_config
+from .config import CliConfig, load_config, resolve_path
 from .diagnostics import Diagnostics
 from .errors import CliError
 from .render import (
@@ -285,19 +285,18 @@ def _accept_extras(args: argparse.Namespace, extras: list[str]) -> None:
 
 def _resolve_library(args: argparse.Namespace, config: CliConfig) -> Path:
     """Choose the library from the flag, the environment, configuration and validate it."""
-    chosen = getattr(args, "library", None)
+    chosen: str | None = getattr(args, "library", None)
     if chosen is None:
-        chosen = os.environ.get("PYREFMAN_LIBRARY")
-    if not chosen:
-        chosen = config.library
-    if not chosen:
+        environment = os.environ.get("PYREFMAN_LIBRARY")
+        chosen = environment if environment else config.library
+    if chosen is None:
         raise CliError(
             "library",
             "no library: pass --library PATH, set PYREFMAN_LIBRARY or configure library",
         )
-    path = Path(str(chosen)).expanduser()
-    if not path.is_absolute():
-        path = Path.cwd() / path
+    if chosen == "":
+        raise CliError("library", "--library requires a non-empty PATH")
+    path = resolve_path(str(chosen))
     if not path.exists():
         raise CliError("library", f"library does not exist: {chosen}")
     if not path.is_dir():

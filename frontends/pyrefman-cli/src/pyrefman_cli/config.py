@@ -13,7 +13,7 @@ from .errors import CliError
 KNOWN_KEYS: frozenset[str] = frozenset({"library", "unique_keys"})
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class CliConfig:
     """The values read from the CLI configuration file.
 
@@ -43,12 +43,41 @@ def default_config_path() -> Path:
     return base / "pyrefman" / "config.toml"
 
 
-def _explicit_path(value: str) -> Path:
-    """Expand ``~`` and resolve a relative path against the current directory."""
+def resolve_path(value: str) -> Path:
+    """Expand ``~`` and resolve a relative path against the current directory.
+
+    Parameters
+    ----------
+    value : str
+        The path as written by the caller.
+
+    Returns
+    -------
+    pathlib.Path
+        The absolute path the value names.
+    """
     path = Path(value).expanduser()
     if not path.is_absolute():
         path = Path.cwd() / path
     return path
+
+
+def _invalid_config(path: Path, reason: str) -> CliError:
+    """Build the usage error for a configuration file that cannot be accepted.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        The configuration file the error names.
+    reason : str
+        What is wrong with the file.
+
+    Returns
+    -------
+    CliError
+        With code ``usage`` and a message naming the file and the reason.
+    """
+    return CliError("usage", f"invalid configuration file {path}: {reason}")
 
 
 def load_config(*, path_option: str | None = None, no_config: bool = False) -> CliConfig:
@@ -80,12 +109,12 @@ def load_config(*, path_option: str | None = None, no_config: bool = False) -> C
     if path_option is not None:
         if path_option == "":
             raise CliError("usage", "--config requires a non-empty PATH")
-        path = _explicit_path(path_option)
+        path = resolve_path(path_option)
         required = True
     else:
         environment = os.environ.get("PYREFMAN_CONFIG")
         if environment:
-            path = _explicit_path(environment)
+            path = resolve_path(environment)
             required = True
         else:
             path = default_config_path()
@@ -104,31 +133,19 @@ def load_config(*, path_option: str | None = None, no_config: bool = False) -> C
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         raise CliError("usage", f"cannot parse configuration file {path}: {error}") from error
     if not isinstance(data, dict):
-        raise CliError("usage", f"invalid configuration file {path}: expected a top-level table")
+        raise _invalid_config(path, "expected a top-level table")
     unknown = sorted(set(data) - KNOWN_KEYS)
     if unknown:
-        raise CliError(
-            "usage",
-            f"invalid configuration file {path}: unknown key {unknown[0]!r}",
-        )
+        raise _invalid_config(path, f"unknown key {unknown[0]!r}")
     library = data.get("library")
     if library is not None:
         if not isinstance(library, str):
-            raise CliError(
-                "usage",
-                f"invalid configuration file {path}: key 'library' must be a string",
-            )
+            raise _invalid_config(path, "key 'library' must be a string")
         if library == "":
-            raise CliError(
-                "usage",
-                f"invalid configuration file {path}: key 'library' must not be empty",
-            )
+            raise _invalid_config(path, "key 'library' must not be empty")
     unique_keys = data.get("unique_keys")
     if unique_keys is not None and not isinstance(unique_keys, bool):
-        raise CliError(
-            "usage",
-            f"invalid configuration file {path}: key 'unique_keys' must be a boolean",
-        )
+        raise _invalid_config(path, "key 'unique_keys' must be a boolean")
     return CliConfig(
         library=library,
         unique_keys=True if unique_keys is None else unique_keys,
