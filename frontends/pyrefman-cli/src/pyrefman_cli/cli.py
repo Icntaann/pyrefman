@@ -13,6 +13,7 @@ from typing import Any, NoReturn
 
 from pyrefman import Query, QuerySyntaxError, ReferenceManager
 
+from .config import CliConfig, load_config
 from .diagnostics import Diagnostics
 from .errors import CliError
 from .render import (
@@ -270,14 +271,21 @@ def _accept_extras(args: argparse.Namespace, extras: list[str]) -> None:
     raise CliError("usage", f"unrecognized arguments: {' '.join(extras)}")
 
 
-def _resolve_library(args: argparse.Namespace) -> Path:
-    """Choose the library from ``--library`` or ``PYREFMAN_LIBRARY`` and validate it."""
+def _resolve_library(args: argparse.Namespace, config: CliConfig) -> Path:
+    """Choose the library from the flag, the environment, configuration and validate it."""
     chosen = getattr(args, "library", None)
     if chosen is None:
         chosen = os.environ.get("PYREFMAN_LIBRARY")
     if not chosen:
-        raise CliError("library", "no library: pass --library PATH or set PYREFMAN_LIBRARY")
-    path = Path(str(chosen))
+        chosen = config.library
+    if not chosen:
+        raise CliError(
+            "library",
+            "no library: pass --library PATH, set PYREFMAN_LIBRARY or configure library",
+        )
+    path = Path(str(chosen)).expanduser()
+    if not path.is_absolute():
+        path = Path.cwd() / path
     if not path.exists():
         raise CliError("library", f"library does not exist: {chosen}")
     if not path.is_dir():
@@ -636,7 +644,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         if args.command is None:
             raise CliError("usage", "a command is required")
-        library = _resolve_library(args)
+        config = load_config()
+        library = _resolve_library(args, config)
         diagnostics = Diagnostics(json_mode=json_mode)
         manager = _open_manager(library, diagnostics)
         return _HANDLERS[args.command](args, manager, diagnostics)
