@@ -49,7 +49,7 @@ importer reaches the resolver too. This is the one place where a plugin depends 
 package: the dependency is deliberate, and an agreement test runs both over the same
 recorded fixture.
 
-MeSH headings and the other clinical metadata are not mapped — they are out of scope for a
+MeSH headings and the other clinical metadata are not mapped: they are out of scope for a
 resolver, which returns citation fields, not a clinical record.
 
 ## When it cannot answer

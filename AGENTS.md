@@ -1,4 +1,4 @@
-# pyrefman — agent notes
+# pyrefman agent notes
 
 `pyrefman` is a Python library that exposes a reference library as an API. Records are
 CSL-JSON serialised as YAML; the index is derived; importers, exporters, resolvers,

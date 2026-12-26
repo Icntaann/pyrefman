@@ -24,7 +24,7 @@ technical books but cannot be relied on without a key, and its author names are 
 structured. A fallback chain would hide which service answered, triple the mapping and the
 tests, and turn one lookup into three network calls whenever a book is absent. Three separate
 entry points would all claim the ``isbn`` scheme, and the winner would be whichever plugin was
-discovered first — that is installation order, not a default.
+discovered first: that is installation order, not a default.
 
 *Consequences.* Selecting another source is a code-level choice, not a setting; pyrefman has
 no configuration file and this is not the decision that introduces one. Adding a fourth source

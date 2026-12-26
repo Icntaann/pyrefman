@@ -4,7 +4,7 @@ orphan: true
 
 # Design plan: checking that a library conforms to its layout
 
-Status: decided — see ADR-0006 · implemented in dd6a5f9, c1a0f2e · 2026-12-06
+Status: decided (see ADR-0006) · implemented in dd6a5f9, c1a0f2e · 2026-12-06
 
 ## The question
 
@@ -15,7 +15,7 @@ Two different things are being conflated:
    disk, and reports `missing`, `changed`, `adopted`, `orphaned`.
 2. **Does the library follow its own rule?** A file exists and is unchanged, but sits in the
    wrong directory or carries a name the current layout would not produce. Nothing has
-   happened — the convention simply moved.
+   happened: the convention simply moved.
 
 Today only the first question is asked. `organize()` answers a third one, "put it right",
 without reporting what was wrong.
@@ -28,8 +28,8 @@ likewise invisible.
 ## Why this matters now
 
 The default layout is `{id}`, so a default library cannot drift: nothing about the path
-depends on a field that changes. The problem exists only for the layouts a user chooses —
-`{key}`, `{year}-{key}` — and those are exactly the ones whose paths a person can read.
+depends on a field that changes. The problem exists only for the layouts a user chooses
+(`{key}`, `{year}-{key}`), and those are exactly the ones whose paths a person can read.
 Supporting them "at least as well as JabRef, Calibre and Papis" is the requirement that
 makes this a design question rather than a cleanup.
 
@@ -47,18 +47,18 @@ makes this a design question rather than a cleanup.
 1. **One command, one question.** A caller should be able to predict what a report contains
    from the method name.
 2. **The rule lives with the rule.** Whatever checks conformance should not re-derive the
-   pattern — it must ask the same `Layout` that places the file.
+   pattern: it must ask the same `Layout` that places the file.
 3. **No silent repairs.** Every repair must be visible before it happens
    (`dry_run`) and reported after it (`OrganizeReport`).
 4. **Nothing is deleted.** A file the library does not manage is never touched, whatever a
    check finds.
 5. **A user must discover it.** Whichever shape wins, `reconcile`'s docstring must point at
-   it — the failure mode is a user who runs the familiar command and concludes the library
+   it: the failure mode is a user who runs the familiar command and concludes the library
    is fine.
 6. **Cheap for the common case.** A default `{id}` library should not pay for conformance
    checking it cannot fail.
 
-## Investigations — what the three actually do
+## Investigations: what the three actually do
 
 ### JabRef: five separate cleanup jobs
 
@@ -66,7 +66,7 @@ makes this a design question rather than a cleanup.
 
 | Job | Concern |
 |---|---|
-| `FIX_FILE_LINKS` (`FileLinksCleanup`) | only normalises the *format* of the `file` field — it does not check existence |
+| `FIX_FILE_LINKS` (`FileLinksCleanup`) | only normalises the *format* of the `file` field; it does not check existence |
 | `MOVE_PDF` (`MoveFilesCleanup`) | "Moves the file into the default file directory. Does *not* rename the file." |
 | `RENAME_PDF` / `RENAME_PDF_ONLY_RELATIVE_PATHS` (`RenamePdfCleanup`) | renames to the name the configured pattern suggests |
 | `MAKE_PATHS_RELATIVE` (`RelativePathsCleanup`) | absolute → relative |
@@ -130,7 +130,7 @@ a repair.
 
 ## Sequence
 
-1. ~~Gather the three investigations~~ — done, above.
+1. ~~Gather the three investigations~~ (done, above).
 2. Decide D1–D2 with the criteria, write an ADR (the shape is hard to reverse: it becomes
    the command users learn).
 3. Settle D3–D5 as a spec paragraph plus a ticket with acceptance criteria, including the
@@ -155,5 +155,5 @@ The design is right when all of these hold:
 
 - Validating records against the CSL schema (a different question, different command).
 - Repairing attachments the library does not manage.
-- Making a `{key}`-based layout as stable as `{id}` — the churn is the price of readable
+- Making a `{key}`-based layout as stable as `{id}`: the churn is the price of readable
   paths, and the documentation states it.

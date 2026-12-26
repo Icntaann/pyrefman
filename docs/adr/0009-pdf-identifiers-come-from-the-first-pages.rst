@@ -3,7 +3,7 @@ PDF identifiers come from the first pages, and only when they are unique
 
 The PDF importer reads what a file says about itself: XMP, then the document information
 dictionary. Some files carry the DOI only in the visible text, so the importer is being
-extended to look there — but a PDF's text also contains the DOI of every work it cites, and a
+extended to look there, but a PDF's text also contains the DOI of every work it cites, and a
 record that adopts a cited DOI is worse than a record with no DOI at all.
 
 **Decision: text is read only when the metadata carried no identifier, and only the first
@@ -18,7 +18,7 @@ the report names every candidate. An ISBN counts only when its check digit agree
 thirteen-digit value starts 978 or 979, so a year, a page range or an ISSN is not mistaken
 for one. A found identifier lands in the record as a DOI, under
 ``custom.identifiers.arxiv``, or as the ISBN field. The import step that resolves identifiers
-asks about every identifier the importer supplied — the DOI, the arXiv id and the ISBN alike —
+asks about every identifier the importer supplied (the DOI, the arXiv id and the ISBN alike)
 because the importer is what found it; it resolves nothing the record merely carried in from
 elsewhere.
 

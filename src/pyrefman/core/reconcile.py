@@ -27,10 +27,10 @@ class Finding:
 class ReconcileReport:
     """What drifted apart, reported rather than repaired by guesswork.
 
-    ``missing`` — the index knows a reference whose record is gone.
-    ``changed`` — the record was edited outside the tool and has been reloaded.
-    ``adopted`` — a valid record the index did not know, now part of the library.
-    ``orphaned`` — a record-shaped file without readable metadata; left untouched.
+    ``missing``: the index knows a reference whose record is gone.
+    ``changed``: the record was edited outside the tool and has been reloaded.
+    ``adopted``: a valid record the index did not know, now part of the library.
+    ``orphaned``: a record-shaped file without readable metadata; left untouched.
 
     Attributes
     ----------

@@ -2,7 +2,7 @@
 
 The library's own record format is CSL-JSON serialised as YAML, so both directions are
 mostly a translation of the container: an item's fields are already the fields a record
-holds. What is *not* a plain translation is the model's bookkeeping — aliases, attachments
+holds. What is *not* a plain translation is the model's bookkeeping: aliases, attachments
 and provenance live under ``custom.refman``, and the importers leave them behind, saying so
 in the report. CSL YAML is the shape JabRef's YAML layout writes; it lives in
 :mod:`pyrefman_csl.csl_yaml` because it shares the ``.yaml`` suffix with Hayagriva.
@@ -75,7 +75,7 @@ class CslJsonImporter:
         Notes
         -----
         Accepted shapes: a bare array of items, an object whose ``items`` member is that
-        array, and a single item object. Nothing raises — an unreadable file is one
+        array, and a single item object. Nothing raises: an unreadable file is one
         report line, the same as any other importer.
         """
         try:
@@ -89,7 +89,7 @@ class CslJsonImporter:
 
 
 def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
-    """Parse CSL-JSON that is already text — from a file, or from a response body.
+    """Parse CSL-JSON that is already text, whether from a file or a response body.
 
     Parameters
     ----------
@@ -143,7 +143,7 @@ def _entry_of(item: Any, position: int) -> tuple[ImportedEntry | None, list[str]
 
     item_type = item.get("type")
     if not isinstance(item_type, str) or not item_type.strip():
-        return None, [f"item {position}: no type, skipped — the schema requires one"]
+        return None, [f"item {position}: no type, skipped (the schema requires one)"]
 
     key = ""
     for name in _KEY_FIELDS:

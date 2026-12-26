@@ -2,7 +2,7 @@
 
 The plugin speaks the ``Resolver`` contract without importing it: a name, the schemes it
 answers for, and a ``resolve()`` that returns ``(fields, error)``. Every failure becomes an
-error string — a timeout, a malformed body and a DOI Crossref does not know are all normal
+error string: a timeout, a malformed body and a DOI Crossref does not know are all normal
 answers to a lookup, not exceptions.
 
 It resolves DOIs but does not say what a DOI looks like: the ``doi`` identifier kind belongs
@@ -68,7 +68,7 @@ class CrossrefResolver:
     name : str
         ``"crossref"``, recorded as the provenance origin of the fields.
     schemes : tuple of str
-        ``("doi",)`` — the only scheme it answers for.
+        ``("doi",)``, the only scheme it answers for.
     priority : int
         ``5``. Lower wins, so Crossref is asked before the generic DOI resolver's ``10``:
         its API carries fields the CSL-JSON view leaves out, such as the abstract and the

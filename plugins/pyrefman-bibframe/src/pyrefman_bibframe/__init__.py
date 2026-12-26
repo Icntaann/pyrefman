@@ -2,8 +2,8 @@
 
 A BIBFRAME document is a graph: a top-level ``bf:Work`` is linked to the ``bf:Instance``
 that realises it by ``bf:hasInstance``, and the Instance carries the publication date and
-the identifiers. The importer maps the small core of that graph onto CSL — title, creator,
-date, publisher and identifier — imports one record per Work, and counts every element
+the identifiers. The importer maps the small core of that graph onto CSL (title, creator,
+date, publisher and identifier), imports one record per Work, and counts every element
 outside that core once per file so the report names the ontology the record left behind.
 The exporter writes that same core back as a Work and the Instance that realises it, so
 the file the package writes is a file the package reads.

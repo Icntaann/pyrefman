@@ -2,7 +2,7 @@
 
 Both CSL YAML and Hayagriva use ``.yaml``, so the file's content decides which importer
 reads it. These tests hold one plugin at the façade and, where detection is the subject, a
-stub for the other dialect — the real Hayagriva plugin has its own tests.
+stub for the other dialect; the real Hayagriva plugin has its own tests.
 """
 
 from __future__ import annotations

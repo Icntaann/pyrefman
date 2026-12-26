@@ -1,4 +1,4 @@
-"""What a PDF says about itself becomes a reference — or the file is reported, not guessed."""
+"""What a PDF says about itself becomes a reference, or the file is reported, not guessed."""
 
 from __future__ import annotations
 

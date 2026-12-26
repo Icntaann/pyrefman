@@ -1,6 +1,6 @@
 """A PDF importer for pyrefman: what a PDF says about itself, nothing guessed.
 
-XMP first, the DocInfo dictionary second, then — only when neither carried an identifier —
+XMP first, the DocInfo dictionary second, then, only when neither carried an identifier,
 the visible text of the first pages. A title is never guessed from that text, and no network
 call is made: an identifier found here is resolved by the manager, which the caller can
 switch off.
@@ -90,7 +90,7 @@ class PdfImporter:
     XMP first, the DocInfo dictionary second, merged field by field, with each value
     remembering which of the two it came from. Only when neither carried an identifier
     are the first pages read for one; a title, author or year is never taken from that
-    text. An identifier found here is left for the manager to resolve — which the caller
+    text. An identifier found here is left for the manager to resolve, which the caller
     can switch off.
 
     Parameters
@@ -132,11 +132,11 @@ class PdfImporter:
         Returns
         -------
         entries : list of ImportedEntry
-            One entry, or none when the file is unreadable or names no title — a record
+            One entry, or none when the file is unreadable or names no title: a record
             without a title is not worth creating.
         warnings : list of str
             Why nothing came out, when nothing did. Warnings about a record that *was*
-            produced — a conflict in the text, a page that could not be read — ride on
+            produced (a conflict in the text, a page that could not be read) ride on
             the entry's ``warnings`` instead, so the report lists each once.
 
         Notes
@@ -235,7 +235,7 @@ def _from_docinfo(
     if author:
         fields["author"] = [{"literal": part.strip()} for part in author.split(";") if part.strip()]
 
-    # /CreationDate is when the file was written — a re-export would claim this year.
+    # /CreationDate is when the file was written; a re-export would claim this year.
 
     values = [str(info.get("/Subject", "")), str(info.get("/Keywords", ""))]
     identifier_fields, identifier_custom = _from_metadata(values, registry)

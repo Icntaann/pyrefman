@@ -4,7 +4,7 @@ The words we use when talking about `pyrefman`. Language only, no implementation
 
 ## Reference
 
-A single bibliographic work — a paper, a book, a software entry. Not to be confused with
+A single bibliographic work: a paper, a book, a software entry. Not to be confused with
 the *file* it lives in, or with an *entry* in an index.
 
 ## Tagged record
@@ -20,7 +20,7 @@ it. The Record is the source of truth. When Record and Index disagree, the Recor
 
 ## Index
 
-A derived, disposable acceleration structure over all Records — for search, filtering and
+A derived, disposable acceleration structure over all Records: for search, filtering and
 merges. The Index may be wrong; it must merely never stay wrong *unnoticed*.
 
 ## Library
@@ -30,7 +30,7 @@ sit.
 
 ## Layout
 
-The rule for where a Record lives and what its files are called — which directory pattern,
+The rule for where a Record lives and what its files are called: which directory pattern,
 which file name, where attachments go. A Layout is replaceable; a Library survives a Layout
 change through `organize`.
 
@@ -51,7 +51,7 @@ merge or a rename.
 
 ## Attachment
 
-A file belonging to a Reference — PDF, supplementary material, note. The Attachment is not
+A file belonging to a Reference: PDF, supplementary material, note. The Attachment is not
 the Reference; the same Reference can exist without one.
 
 ## Provenance
@@ -73,7 +73,7 @@ Reference with the older Identity, the better fields of both, and the attachment
 
 What a plugin brings back about fields: the CSL fields, the Origin of each, our own slots
 under `custom.refman` and other tools' custom keys. An Importer returns one Payload per entry,
-a Resolver exactly one. It is a value, not a contract — nothing inherits from a Port, and
+a Resolver exactly one. It is a value, not a contract: nothing inherits from a Port, and
 `reference_from()` is the single place that turns a Payload into a Reference.
 
 ## Key function
@@ -84,11 +84,11 @@ built from family name and year.
 ## Reconcile
 
 The comparison between Records and Index. Reports what is missing, what is orphaned, what
-changed outside the tool and what was adopted — instead of guessing. Nothing is deleted.
+changed outside the tool and what was adopted, instead of guessing. Nothing is deleted.
 
 ## Adopted
 
-A Record that was valid and complete but unknown to the Index — left there by another
+A Record that was valid and complete but unknown to the Index, left there by another
 machine, a sync tool or a hand copy. `Reconcile` takes it into the Library instead of
 treating it as foreign.
 
@@ -118,7 +118,7 @@ blocks.
 
 ## Frontend
 
-A package that presents a Library to a person — at the command line, in a terminal or as a
+A package that presents a Library to a person: at the command line, in a terminal or as a
 GUI. A Frontend is not a Plugin: it implements no port and the core neither discovers nor
 calls it.
 
@@ -131,7 +131,7 @@ fails.
 ## Scheme
 
 The name under which an Identifier kind and its Resolvers are known: `doi`, `arxiv`, `isbn`,
-`pmid`, `dblp`. It is read from what the caller typed — a prefix, a URL or the bare value —
+`pmid`, `dblp`. It is read from what the caller typed (a prefix, a URL or the bare value),
 using the shape the kind's owner provides, and it selects both the kind that recognises a
 value and the Resolver that can look it up.
 
@@ -156,7 +156,7 @@ it brings records and their files rather than one document.
 ## Reading
 
 The value a Source returns: the records it found, and the warnings that belong to no single
-record — an item it skipped, a name it could not map, the count of what it left behind. It
+record (an item it skipped, a name it could not map, the count of what it left behind). It
 is a value rather than an iterator, so the whole library is read before the import writes
 anything and a Source that raises costs no record. A warning that is about one record is
 not here: it travels on that record, and the import prefixes it with the key the record was
@@ -177,7 +177,7 @@ file name and carries the file as its Attachment.
 
 ## Identifier
 
-A value that names a work in a registry outside the Library — a DOI, an ISBN, an arXiv id —
+A value that names a work in a registry outside the Library (a DOI, an ISBN, an arXiv id)
 as opposed to the Citation key, which is ours. An Identifier has a Scheme and a canonical
 form, survives a Merge, and a Reference may carry several; the Library recognises only those
 whose Scheme an installed plugin owns.
@@ -191,7 +191,7 @@ text a reader typed.
 ## Term
 
 A word or phrase in a Query that names no field. A Term asks whether the text occurs in what
-makes a Reference recognisable — its title, its keys and aliases, its names, its identifiers.
+makes a Reference recognisable: its title, its keys and aliases, its names, its identifiers.
 
 ## Field
 

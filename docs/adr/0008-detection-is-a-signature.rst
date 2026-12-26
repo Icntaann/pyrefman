@@ -1,7 +1,7 @@
 Detection is a signature, not code
 ==================================
 
-A library may install two importers that claim ``.xml`` — MODS and EndNote XML, say. Until
+A library may install two importers that claim ``.xml`` (MODS and EndNote XML, say). Until
 now ``import_from`` took the first importer whose ``extensions`` contained the suffix, so the
 plugin that ran depended on registry order. The user had no way to say which one they meant,
 and the wrong choice usually surfaced as a report full of garbled warnings rather than an
@@ -28,7 +28,7 @@ precedence table) and then to the importer's name. The order follows how much ea
 about the bytes: an XML root names the format itself, a longer literal constrains more bytes
 and so is less likely to be a coincidence, and a regex is the weakest declarative claim
 because many files can be made to fit one. A plugin that wants to beat a regex therefore
-states something more specific — a prefix or an XML root — while ``priority`` breaks ties
+states something more specific (a prefix or an XML root) while ``priority`` breaks ties
 between equally specific claims. A regex is anchored at position 0 unless it carries
 ``(?m)``, which makes ``^`` a line start. First match wins. A second matching importer is
 never silent: it becomes a note on the import report. The whole rule lives in one function,

@@ -132,7 +132,7 @@ def merge(keep: Reference, other: Reference) -> tuple[Reference, MergeReport]:
 
     Returns a new Reference rather than mutating ``keep``: the caller writes the record
     before the index replaces its object, so a failed write leaves the index stale
-    instead of the data. Precedence is decided per field, not per reference — a PDF may
+    instead of the data. Precedence is decided per field, not per reference: a PDF may
     lose the title and win the page range.
 
     Parameters
@@ -165,7 +165,7 @@ def merge(keep: Reference, other: Reference) -> tuple[Reference, MergeReport]:
         collections=list(keep.collections),
         provenance=dict(keep.provenance),
         foreign_custom={**other.foreign_custom, **keep.foreign_custom},
-        # Identifiers the other record carried — an arXiv id, say — must survive the fold,
+        # Identifiers the other record carried (an arXiv id, say) must survive the fold,
         # or the next lookup stops recognising the work.
         refman_extra={**other.refman_extra, **keep.refman_extra},
     )

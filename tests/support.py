@@ -93,7 +93,7 @@ def stub_kind(scheme: str) -> IdentifierKind:
 
 
 def record_of(root: Path, key: str) -> Path:
-    """Find a record by the key inside it — directories are named by identity now."""
+    """Find a record by the key inside it; directories are named by identity now."""
     for path in root.rglob(RECORD_NAME):
         document = yaml.safe_load(path.read_text(encoding="utf-8"))
         if document.get("citation-key") == key:

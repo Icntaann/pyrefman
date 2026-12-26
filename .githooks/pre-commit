@@ -27,12 +27,12 @@ fi
 
 echo "pre-commit: ruff format --check, ruff check, mypy, pytest" >&2
 if ! .venv/bin/ruff format --check . >/dev/null 2>&1; then
-  echo "ruff format --check failed — run .venv/bin/ruff format ." >&2
+  echo "ruff format --check failed: run .venv/bin/ruff format ." >&2
   .venv/bin/ruff format --check . >&2
   exit 1
 fi
 if ! .venv/bin/ruff check . >/dev/null 2>&1; then
-  echo "ruff check failed — run .venv/bin/ruff check --fix ." >&2
+  echo "ruff check failed: run .venv/bin/ruff check --fix ." >&2
   .venv/bin/ruff check . >&2
   exit 1
 fi

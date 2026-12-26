@@ -1,8 +1,8 @@
 """The Zotero metadata tables as agreed.
 
 Frozen once from Zotero's schema (``system-107.sql``) and the CSL 1.0.2 vocabulary, so a
-row that changes in :mod:`pyrefman_zotero.mapping` fails here. That is the point: a table
-edit is a contract edit and must show up in the diff. The RDF importer and the library
+row that changes in :mod:`pyrefman_zotero.mapping` fails here: a table edit is a contract
+edit and must show up in the diff. The RDF importer and the library
 reader share these tables, so one edit here is one behaviour change in both.
 """
 

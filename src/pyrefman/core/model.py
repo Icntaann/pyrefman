@@ -163,7 +163,7 @@ class Reference:
         Everything other tools left under ``custom`` that is not ours. Kept so a
         rewrite stays lossless for records shared with other applications.
     refman_extra : dict
-        Our own extra slots under ``custom.refman`` — identifiers CSL has no field for,
+        Our own extra slots under ``custom.refman``: identifiers CSL has no field for,
         and whatever a resolver wants remembered. Model-owned keys always win.
     """
 

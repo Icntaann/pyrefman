@@ -24,8 +24,8 @@ class TypeSpec:
     csl : str
         The CSL item type the spelling means.
     writes : bool
-        Whether the exporter uses this spelling for ``csl``. Import-only spellings —
-        ``phdthesis``, ``techreport``, ``incollection`` — leave it false, because the
+        Whether the exporter uses this spelling for ``csl``. Import-only spellings
+        (``phdthesis``, ``techreport``, ``incollection``) leave it false, because the
         exporter picks one name per CSL type.
     """
 
@@ -95,8 +95,8 @@ class FieldSpec:
 
 
 #: Where a field lands when its value is already the shape CSL wants. Fields whose value
-#: needs reshaping — ``title``/``subtitle``, ``date``, ``urldate``, ``eprint``,
-#: ``author`` and ``editor`` — are handled in :func:`to_csl` and by the exporter instead.
+#: needs reshaping (``title``/``subtitle``, ``date``, ``urldate``, ``eprint``, ``author``
+#: and ``editor``) are handled in :func:`to_csl` and by the exporter instead.
 FIELD_SPECS = (
     FieldSpec("edition", "edition"),
     FieldSpec("collection-title", "series"),

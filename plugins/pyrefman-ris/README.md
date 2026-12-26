@@ -20,7 +20,7 @@ manager.export_to("share.ris", fmt="ris")
 
 ## What it reads
 
-One record per `TY  - ` … `ER  - ` block. A wrapped line — a tag line's continuation — is
+One record per `TY  - ` … `ER  - ` block. A wrapped line (a tag line's continuation) is
 folded into the value above it, which is how an export wraps a long abstract.
 
 The record type becomes its nearest CSL item type: `JOUR` is `article-journal`, `BOOK`,
@@ -44,8 +44,8 @@ The tags it maps:
 A field takes the first of its tags that the block actually has, so a catalogue's `T2` and
 a hand-written `JF` do not fight over the container title. Repeated `KW` tags are joined
 with `", "`; repeated `N1` tags are joined with a newline. `SP` and `EP` become one page
-string, `"2309-2327"`. A date is read in the forms catalogues emit — `2020`, `2020///`,
-`2020/05//`, `2020/05/01/` — and a missing or zero month or day is left out rather than
+string, `"2309-2327"`. A date is read in the forms catalogues emit (`2020`, `2020///`,
+`2020/05//`, `2020/05/01/`), and a missing or zero month or day is left out rather than
 written as `0`.
 
 A tag outside the table is named in the report and the rest of the record is still
@@ -60,7 +60,7 @@ is `BOOK`, `chapter` is `CHAP`, `paper-conference` is `CONF`, `thesis` is `THES`
 is `RPRT`, and `article` is `GEN`. A CSL type RIS has no counterpart for is written as
 `GEN` rather than dropped.
 
-A block carries `AU` per author — `Family, Given`, or a literal for a corporate author —
+A block carries `AU` per author (`Family, Given`, or a literal for a corporate author),
 then `TI`, `T2` for the container, `PY`, `VL`, `IS`, `SP`/`EP`, `DO`, `UR`, `AB` and `KW`.
 A field the record does not have is omitted, never written as an empty tag. A page range is
 split at its hyphen, and a single page is written as `SP` only. A date keeps the parts it
@@ -94,7 +94,7 @@ content and not by registration order.
 
 ## Text, not only files
 
-`entries_from_text()` parses RIS that is already in memory — for a caller that received it
+`entries_from_text()` parses RIS that is already in memory, for a caller that received it
 over HTTP instead of from disk.
 
 **Status: alpha.**

@@ -449,8 +449,8 @@ class SqliteRepository:
         -------
         bool
             ``True`` when the fold or the structure changed since the projection was
-            filled, or when its row count no longer matches the record table — the case
-            of a table deleted and recreated empty.
+            filled, or when its row count no longer matches the record table (the case
+            of a table deleted and recreated empty).
         """
         meta = dict(self._connection.execute("SELECT key, value FROM bib_meta").fetchall())
         if meta.get(INDEX_FOLD_KEY) != str(FOLD_VERSION):

@@ -168,7 +168,7 @@ class CffImporter:
 
 
 def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
-    """Parse CFF that is already text — from a file, or from a response body.
+    """Parse CFF that is already text, whether from a file or a response body.
 
     Parameters
     ----------
@@ -231,7 +231,7 @@ def _read_entry(
     notes: list[str] = []
     title = _text(item.get("title"))
     if not title:
-        return None, ["no title, no entry — CFF cannot describe a work without one"]
+        return None, ["no title, no entry: CFF cannot describe a work without one"]
 
     entry_type = _type_of(item.get("type"), notes)
     fields: dict[str, Any] = {"title": title}
@@ -479,8 +479,8 @@ class CffExporter:
         record remembers is written again; otherwise the exporter names
         :data:`DEFAULT_VERSION`. A record without a note gets :data:`DEFAULT_MESSAGE`,
         the sentence ``cffinit`` writes, because CFF requires a message. A title is
-        written only when the record has one — inventing one would make the file import
-        as a different record.
+        written only when the record has one, because inventing one would make the file
+        import as a different record.
         """
         if not references:
             path.write_text("", encoding="utf-8")

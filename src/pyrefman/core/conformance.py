@@ -60,7 +60,7 @@ class SearchStatus:
 
 @dataclass
 class ConformanceReport:
-    """What the layout check found. Nothing here is an event — it is a state.
+    """What the layout check found. These are states, not events.
 
     Attributes
     ----------

@@ -1,16 +1,16 @@
 """CSL YAML as JabRef's layout writes it, and the same items written back.
 
 Both dialects under ``.yaml`` cannot be told apart by suffix, so the file's content decides:
-a CSL YAML file opens with the ``references:`` root — possibly behind comments, blank lines
-and a ``---`` marker — while a Hayagriva file opens with a citation key or a ``type:``
+a CSL YAML file opens with the ``references:`` root (possibly behind comments, blank lines
+and a ``---`` marker), while a Hayagriva file opens with a citation key or a ``type:``
 mapping. This importer claims the former by signature, leaves the latter to the Hayagriva
 plugin and, when neither shape fits, says so in the report instead of raising.
 
 JabRef's layout is not quite the CSL-JSON schema: it writes dates as scalars and names
 ``doi`` and ``url`` in lower case. The importer reads both spellings and both date shapes;
 the exporter keeps the layout's field names and scalar dates, and writes real CSL name
-objects instead of JabRef's literal-only names — the one deliberate divergence, noted in
-the README.
+objects instead of JabRef's literal-only names; this is the one deliberate divergence,
+noted in the README.
 """
 
 from __future__ import annotations
@@ -83,9 +83,9 @@ _YAML_MAPPING = re.compile(
 class CslYamlImporter:
     """Reads a ``references:`` root of CSL items, as JabRef's YAML layout writes it.
 
-    Both spellings of a date are accepted — JabRef's scalar (``2020-10-14``) and the
-    schema's ``date-parts`` — and so are both name spellings: a literal-only name object
-    and a full CSL name. A file that is Hayagriva rather than CSL YAML is named in the
+    Both spellings of a date are accepted (JabRef's scalar ``2020-10-14`` and the schema's
+    ``date-parts``), and so are both name spellings: a literal-only name object and a full
+    CSL name. A file that is Hayagriva rather than CSL YAML is named in the
     report and produces no records, because the two formats share the suffix.
 
     Parameters
@@ -195,7 +195,7 @@ def _entry_of(item: Any, position: int) -> tuple[ImportedEntry | None, list[str]
 
     item_type = item.get("type")
     if not isinstance(item_type, str) or not item_type.strip():
-        return None, [f"item {position}: no type, skipped — the schema requires one"]
+        return None, [f"item {position}: no type, skipped (the schema requires one)"]
 
     key = ""
     for name in _KEY_FIELDS:
@@ -351,7 +351,7 @@ class CslYamlExporter:
     Each record becomes one CSL item whose ``id`` is the citation key. Field names follow
     the layout, so ``DOI`` and ``URL`` are written as ``doi`` and ``url``; everything else
     keeps its schema name. Names stay real CSL name objects rather than JabRef's
-    literal-only form — the one deliberate divergence. Dates follow JabRef's scalar shape
+    literal-only form, the one deliberate divergence. Dates follow JabRef's scalar shape
     at the record's precision, and the importer reads both that and CSL ``date-parts``, so
     a round trip keeps the parts the record carried.
 

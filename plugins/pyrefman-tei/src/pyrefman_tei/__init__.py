@@ -4,7 +4,7 @@ TEI is the encoding the Text Encoding Initiative defines for scholarly editions,
 ``biblStruct`` is its bibliographic record. The exporter writes one document with a
 ``teiHeader`` and one ``biblStruct`` per reference: an analytic title and its authors, the
 journal or book as a monographic container, and an imprint carrying the date and pages.
-Export only — TEI describes a digital edition, so this package reads nothing back.
+Export only: TEI describes a digital edition, so this package reads nothing back.
 """
 
 from __future__ import annotations

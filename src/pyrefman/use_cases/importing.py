@@ -281,7 +281,7 @@ class Importing:
 
         # Read the whole library before anything is written: a Source that raises costs
         # the import, never a half-written record. Materialising the records means a
-        # Source that hands back a generator raises here, before any record is accepted —
+        # Source that hands back a generator raises here, before any record is accepted;
         # the promise does not depend on a plugin honouring its own annotation.
         reading = source.read()
         records = tuple(reading.records)

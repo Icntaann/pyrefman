@@ -42,7 +42,7 @@ report, so a record is usable without carrying the whole element universe:
 
 A personal name keeps its `family` and `given` parts; a corporate name, a name part without
 a type, or a name with no parts becomes a CSL literal. A name whose role is neither
-`author`, `creator` nor `editor` is not guessed into an author — it is named in the report.
+`author`, `creator` nor `editor` is not guessed into an author; it is named in the report.
 An empty `publisher` element is not a value: `publisher` is only set when the element
 carries text, the same way `place` only sets `publisher-place` when a `placeTerm` does.
 
@@ -75,7 +75,7 @@ a second reference.
 ## What it writes
 
 `export_to(path, fmt="mods")` writes one `<modsCollection>` with one `<mods>` per
-reference, in library order — never one file per record. Only the elements the importer
+reference, in library order, never one file per record. Only the elements the importer
 reads are written, so the file imports back without a report line:
 
 | CSL | MODS |
@@ -104,7 +104,7 @@ line. The same applies to a qualifier the importer declines to guess, such as
 `identifier (type=citekey)`. The record imports anyway; nothing raises for the content.
 
 A file that is not well-formed XML, a file with no `<mods>` element and an empty `<mods>`
-are report lines too — the import continues with the next file. A record that carries no
+are report lines too; the import continues with the next file. A record that carries no
 `titleInfo/title` is reported as `no title; skipped` and is not imported, whatever else it
 contains.
 

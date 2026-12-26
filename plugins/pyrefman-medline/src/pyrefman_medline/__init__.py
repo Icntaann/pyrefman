@@ -1,7 +1,7 @@
 """Reading MEDLINE exports from PubMed: the tagged ``.nbib`` file and PubMed XML.
 
 Both variants describe the same work, so one importer reads them and decides from the
-file's content which parser applies. The citation fields survive — PMID, DOI, title,
+file's content which parser applies. The citation fields survive: PMID, DOI, title,
 authors, journal and its abbreviation, volume, issue, pages, publication date and
 abstract. MeSH headings and the other clinical metadata are not mapped; unmapped tags and
 elements are named once per file rather than once per record.
@@ -395,7 +395,7 @@ def _date_parts_of(value: str) -> list[int] | None:
 
     The year is required; a month or day is taken only when the next token really is
     one. A season or a month range yields the year and, when it opens with a month
-    name, that month — never a guessed day.
+    name, that month, never a guessed day.
     """
     tokens = [token for token in re.split(r"[\s,/\-]+", value.strip()) if token]
     year_index = next((index for index, token in enumerate(tokens) if _is_year(token)), None)

@@ -19,7 +19,7 @@ Query
 -----
 
 What ``find`` asks. A Query is a value, not an action: a bare term, a field query, the
-query that matches everything, and the three ways to combine them — conjunction,
+query that matches everything, and the three ways to combine them: conjunction,
 disjunction and negation (ADR-0019). The field register decides which names exist, what
 kind of value each one holds and which operators it admits; a word whose head is not a
 register name stays a term. ``parse`` reads the text form into a value and ``str`` writes it
@@ -30,12 +30,12 @@ wherever writing it bare would read as something else. ``Query.term(...)``,
 ``Query.field(...)`` and ``Query.collection(...)`` build the three leaves without text, the
 last of them naming a collection path that nobody has to quote. A query can be built without
 text as well: ``&``, ``|`` and ``~`` combine two values the way the text form does, and each
-one leaves the node canonical — nested connectives flattened, a repeated child kept once, the
+one leaves the node canonical: nested connectives flattened, a repeated child kept once, the
 children in their canonical order, a single child standing for itself, and two negations
 cancelled. Text that cannot be a query raises ``QuerySyntaxError``. Every text a query
 touches goes through one fold, in the core, before anything is stored, compared or indexed
-(ADR-0021); ``FOLD_VERSION`` names the rule, and the text a record contributes — its search
-text — is built from it. A Searcher may narrow the candidates but never decides: ``matches``
+(ADR-0021); ``FOLD_VERSION`` names the rule, and the text a record contributes (its search
+text) is built from it. A Searcher may narrow the candidates but never decides: ``matches``
 and ``rank`` are the one answer every path shares (ADR-0020). The register and the search
 text live in ``pyrefman.core.fields``, the fold in ``pyrefman.core.fold`` and the ranking in
 ``pyrefman.core.ranking``; ``pyrefman.core.query`` holds the algebra and the text form.
@@ -103,8 +103,8 @@ Identifiers
 -----------
 
 What a value is depends on the kinds the installation provides. An identifier kind is a
-value — a scheme, the patterns that find it and a validator that returns its canonical
-form — and ``parse`` and ``find_identifiers`` consult only the registered kinds. ``resolve``
+value (a scheme, the patterns that find it and a validator that returns its canonical
+form), and ``parse`` and ``find_identifiers`` consult only the registered kinds. ``resolve``
 takes the installed resolvers and asks them, best priority first, when a value becomes a
 record.
 
@@ -136,8 +136,8 @@ Network
 -------
 
 A resolver answers by asking a source, and the sources differ only in what they call and in
-how they word a failure. ``fetch`` makes the one request — with the caller's ``Accept``
-header and timeout — and returns the status, the media type and an error sentence instead of
+how they word a failure. ``fetch`` makes the one request (with the caller's ``Accept``
+header and timeout) and returns the status, the media type and an error sentence instead of
 raising; ``fetch_json`` reads the JSON object out of an answer that carried one.
 
 .. autosummary::
@@ -159,7 +159,7 @@ one record follows the citation key the record was accepted under, and ``record_
 indexes those lines by that key so a caller can answer for a single record without reading
 the whole list; the flat ``warnings`` stays complete and ordered. A conformance report
 carries the layout findings and, when the store can answer, a ``SearchStatus``: what
-answers a query — the scan or the stored text — and whether what it reads is current.
+answers a query (the scan or the stored text) and whether what it reads is current.
 
 .. autosummary::
    :toctree: generated
@@ -211,14 +211,14 @@ The plugins that ship from this repository, each as its own distribution. A reso
 answers a scheme; an importer answers a file extension; a Source answers a library name; an
 exporter answers a format name.
 Installing one is all it takes for :class:`ReferenceManager <pyrefman.ReferenceManager>` to
-use it — see :doc:`plugins` for installation and for what each package writes about itself.
+use it. See :doc:`plugins` for installation and for what each package writes about itself.
 
-Each plugin is documented on the page of the port it implements —
+Each plugin is documented on the page of the port it implements:
 :doc:`generated/pyrefman.ports.Resolver` carries the resolvers,
 :doc:`generated/pyrefman.ports.Importer` the importers,
 :doc:`generated/pyrefman.ports.Source` the sources,
 :doc:`generated/pyrefman.ports.Exporter` the exporter and
-:doc:`generated/pyrefman.core.resolution.IdentifierKind` the identifier kinds — so the
+:doc:`generated/pyrefman.core.resolution.IdentifierKind` the identifier kinds, so the
 contract and its implementations are read together.
 
 .. list-table::

@@ -64,7 +64,7 @@ class BibTeXImporter:
 
 
 def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
-    """Parse BibTeX that is already text — from a file, or from a response body.
+    """Parse BibTeX that is already text, whether from a file or a response body.
 
     An importer has a path; a resolver has whatever a service sent back. The format work
     is the same, so it lives here and both call it.

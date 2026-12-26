@@ -2,7 +2,7 @@
 
 A register row says what kind of value one field holds, which operators it admits and which
 names alias it. Reading a record's value and answering a comparison against it belong here
-too, because the kind decides both — and so does the search text a record contributes, which
+too, because the kind decides both, and so does the search text a record contributes, which
 is every field's value folded once, plus the folded needle a comparison can be narrowed with.
 """
 
@@ -148,8 +148,8 @@ def _number_rows(*names: str) -> tuple[FieldSpec, ...]:
 
 
 #: The field register: every name a query may use, and what the value is. CSL's 1.0.2
-#: variable set supplies the row of each field the standard spells; the model's own four —
-#: ``key``, ``collection``, ``type`` and ``attachment`` — sit beside them. A CSL field the
+#: variable set supplies the row of each field the standard spells; the model's own four
+#: (``key``, ``collection``, ``type`` and ``attachment``) sit beside them. A CSL field the
 #: register does not otherwise classify compares as text, which is why the full variable set
 #: is written out here rather than looked up: a field added to CSL is addressable by adding
 #: one row, and a name that is absent is not a field.

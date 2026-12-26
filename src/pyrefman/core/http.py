@@ -5,8 +5,8 @@ User-Agent, an Accept header, a timeout, and the same handful of ways for it to 
 core is where they already agree on everything else, so the one transport lives here and
 each resolver keeps only its field mapping and its wording.
 
-What the network does — a status that is not a success, a media type the caller cannot parse,
-a redirect ``urllib`` will not follow, a timeout, an unreachable host — comes back as an
+What the network does (a status that is not a success, a media type the caller cannot parse,
+a redirect ``urllib`` will not follow, a timeout, an unreachable host) comes back as an
 error sentence, never as an exception. A resolver turns that sentence into its own message,
 so nothing below the API layer raises for the network.
 """
@@ -199,8 +199,8 @@ def _accepted(media_type: str, media_types: tuple[str, ...]) -> bool:
 def _http_error(failure: urllib.error.HTTPError) -> Fetched:
     """Turn the status ``urlopen`` raises for into an answer.
 
-    A 3xx reaching this point is a redirect ``urllib`` could not follow — no usable
-    ``Location``, a loop, or too many hops — because it follows the ones it can.
+    A 3xx reaching this point is a redirect ``urllib`` could not follow (no usable
+    ``Location``, a loop, or too many hops), because it follows the ones it can.
     """
     status = failure.code
     headers = getattr(failure, "headers", None)

@@ -1,7 +1,7 @@
 """The CSV column list as agreed.
 
-Frozen once from the source, so a row that changes there fails here. That is the
-point: a table edit is a contract edit and must show up in the diff.
+Frozen once from the source, so a row that changes there fails here: a table edit is a
+contract edit and must show up in the diff.
 """
 
 from __future__ import annotations

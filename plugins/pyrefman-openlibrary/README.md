@@ -31,7 +31,7 @@ More than one package can answer an ISBN. Each states a `priority`, the lowest n
 asked first, and a source that does not know the book says so and passes the lookup to the
 next. Open Library declares `priority = 10` and is the first of the three sources: a
 Wikipedia or Google Books package installed beside it is asked only after Open Library has
-no record. Nothing is cached and no configuration file chooses the order — the installed
+no record. Nothing is cached and no configuration file chooses the order: the installed
 packages state it (ADR-0014).
 
 A miss is an ordinary answer: `resolve()` returns `(None, error)` and never raises. The

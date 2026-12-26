@@ -1,6 +1,6 @@
 :orphan:
 
-Spec: pyrefman — reference management as a Python library
+Spec: pyrefman (reference management as a Python library)
 =========================================================
 
 Status: draft, ready for agents
@@ -9,20 +9,20 @@ Base: `glossary <../../GLOSSARY.md>`__, `ADRs 0001–0003 <../adr/index.md>`__, 
 Problem Statement
 -----------------
 
-Anyone embedding literature management into their own tool — a research database, a writing
-environment, a documentation generator — faces two unsatisfying paths: rebuild the
+Anyone embedding literature management into their own tool (a research database, a writing
+environment, a documentation generator) faces two unsatisfying paths: rebuild the
 functionality of a finished application, or attach to an existing tool whose model then
 shapes the application around it.
 
 The established open-source reference managers are applications, not libraries. Papis
 identifies a work through directory name and citation key, Zotero through its own database
 behind an XPCOM stack, JabRef through a Java model wired to a GUI. In all three, file
-management is either a side effect or absent altogether — and that is exactly the core
+management is either a side effect or absent altogether, and that is exactly the core
 problem in practice: where do the PDFs live, what are they called, what happens on rename,
 what happens when someone deletes a file from outside.
 
 Then there is the provenance question. The same publication arrives from BibTeX, from a DOI
-lookup and from PDF metadata — with differing author names, missing fields and inconsistent
+lookup and from PDF metadata, with differing author names, missing fields and inconsistent
 capitalisation. Anyone merging those sources needs a justification per field, not just a
 result.
 
@@ -32,7 +32,7 @@ Solution
 ``pyrefman`` is a Python library that exposes a library as an API. It manages references,
 their files and their provenance, and it does so in a way that keeps the data readable
 without it: every reference sits on disk as a CSL-JSON file, the index is derivable, and
-every connection to the outside world — importer, resolver, file layout — is a replaceable
+every connection to the outside world (importer, resolver, file layout) is a replaceable
 plugin.
 
 Callers get domain objects instead of field dictionaries: ``manager.add(...)`` returns a
@@ -50,8 +50,8 @@ User Stories
     existing data.
 4.  As a developer, I want to import CSL-JSON, so that I can work with Zotero exports and
     Pandoc workflows.
-5.  As a developer, I want to feed the same publication in several times — from BibTeX, DOI
-    resolution and PDF metadata — without creating duplicates.
+5.  As a developer, I want to feed the same publication in several times (from BibTeX, DOI
+    resolution and PDF metadata) without creating duplicates.
 6.  As a developer, I want to see which value won during a merge and where it came from, so
     that I can follow wrong decisions.
 7.  As a user, I want manually maintained values to take precedence over automatically
@@ -123,7 +123,7 @@ directory wins during a test run and you would test something other than what sh
    * - Layer
      - Content
    * - ``core``
-     - ``Reference``, ``Attachment``, ``merge``, ``keys``, ``types`` — pure domain; the one
+     - ``Reference``, ``Attachment``, ``merge``, ``keys``, ``types``: pure domain; the one
        HTTP call every resolver shares (``core.http``) is the exception
    * - ``ports``
      - Protocols: ``Repository``, ``Importer``, ``Exporter``, ``Resolver``, ``Layout``,
@@ -153,8 +153,8 @@ where the package that owns its kind is installed.
 
 **Record format.** One file ``refman.csl.yaml`` per reference, a CSL-JSON object serialised as
 YAML. Required fields ``id`` (UUID) and ``type`` (CSL type). ``citation-key`` carries the BibTeX
-key. Anything CSL does not know lives under ``custom.refman`` — the schema permits arbitrary
-keys there. From the prototype, because it pins the decision more precisely than prose:
+key. Anything CSL does not know lives under ``custom.refman`` (the schema permits arbitrary
+keys there). From the prototype, because it pins the decision more precisely than prose:
 
 .. code:: yaml
 
@@ -173,8 +173,8 @@ A record written before the rename stores ``source`` instead of ``origin`` under
 The CSL field ``source`` is unrelated and survives untouched.
 
 **Identity and aliases.** The UUID is the identity. The citation key is an alias and may
-change; the previous key moves into ``aliases`` on rename. Every key of a reference — current
-one and aliases alike — is globally unique.
+change; the previous key moves into ``aliases`` on rename. Every key of a reference (current
+one and aliases alike) is globally unique.
 
 **Key function.** Signature ``key_fn(reference, taken) -> str``, ``taken`` as a read-only view.
 The default builds ``family`` + ``year``, transliterated to ASCII, lowercased and stripped. The
@@ -184,7 +184,7 @@ via ``unique_keys=False``.
 Two deliberate asymmetries: ``add()`` suffixes a colliding key because it may be generating it,
 while ``rename()`` refuses one, because renaming is an explicit instruction and silently
 changing it would hide that it could not be honoured. And ``unique_keys=False`` means the
-caller owns the consequence — two references with the same key share a record path.
+caller owns the consequence: two references with the same key share a record path.
 
 A citation key becomes a directory name, so it is validated: letters, digits and ``.:-_``
 only. A key containing a separator or ``..`` is rejected rather than written outside the library.
@@ -197,7 +197,7 @@ united without duplicates and in order, every conflict lands in the report.
 **Collections.** ``Reference.collections`` is a list of slash-separated paths such as
 ``["Konferenzen/2024", "Leseliste"]``, model-owned like aliases and attachments: a file or a
 resolver payload cannot set it, and no foreign export writes it. Membership is not inherited
-in storage — a record filed in ``Konferenzen/2024`` is not thereby in ``Konferenzen`` — but
+in storage (a record filed in ``Konferenzen/2024`` is not thereby in ``Konferenzen``), but
 ``find("collection:Konferenzen")`` returns the named collection and everything beneath it,
 without matching ``Konferenzen2``. Filing never moves a file and the Layout never sees it.
 ``add(..., collections=[...])`` files a new record.
@@ -205,7 +205,7 @@ without matching ``Konferenzen2``. Filing never moves a file and the Layout neve
 **Duplicate detection.** Before creating, the incoming data is compared by identifier
 (``DOI``, then ISBN/arXiv) and afterwards by normalised title. A hit resolves to the existing
 reference and triggers a merge instead of a second entry. Requirement: resolvers return the
-identifier in their result — that is part of the resolver contract. Since CSL has no field
+identifier in their result; that is part of the resolver contract. Since CSL has no field
 for an arXiv id, the result carries it as ``custom: {"identifiers": {"arXiv": …}}``; the
 library stores it under ``custom.refman`` and reads it back for duplicate detection. Keys the
 model owns (``id``, ``citation-key``, ``aliases``, ``attachments``, ``provenance``) are refused, and the
@@ -215,14 +215,14 @@ refusal is reported in ``last_resolution.notes``.
 between leaves the index stale, never the data. A key change moves the record; the old file
 is removed, not left behind.
 
-**Layouts and the paths they derive.** The default pattern is ``{id}`` — the identity, not the
+**Layouts and the paths they derive.** The default pattern is ``{id}``, the identity, not the
 citation key. A record then never moves: renaming a key, correcting a year or re-deriving a
 key leaves the path alone, and ``organize()`` is the only thing that moves anything.
 
 A layout may derive from ``key``, ``year`` or anything else (ADR-0005), because readable paths
 are worth something. The cost is drift: every change to the fields a path is built from
 leaves the file where it was, so the path stops describing the record. That is the same
-bargain JabRef, Calibre and Papis make — and each of them pays for it with a repair run
+bargain JabRef, Calibre and Papis make, and each of them pays for it with a repair run
 (JabRef’s cleanup jobs, Calibre’s ``check_library``, Papis’ ``doctor``).
 
 The repair here is ``organize(dry_run=True)`` for the plan and ``organize()`` to carry it out,
@@ -231,14 +231,14 @@ whose path no longer matches its layout is moved, an attachment the library does
 is left alone, and nothing is deleted.
 
 **Conformance is its own question (ADR-0006).** ``check()`` reports what exists but does
-not follow the layout — ``misplaced`` with a reason of ``record``, ``outside-record`` or
+not follow the layout: ``misplaced`` with a reason of ``record``, ``outside-record`` or
 ``attachment-name``, and ``unknown`` for files inside a record’s directory that the library
 never wrote. ``organize(dry_run=True)`` shows the plan, ``organize()`` carries it out. Nothing
 in this path deletes a file. The same call reports the *search status* of the store as
-``report.search`` — a ``SearchStatus`` whose ``mode`` is ``scan`` when every stored record is
+``report.search`` (a ``SearchStatus`` whose ``mode`` is ``scan`` when every stored record is
 evaluated, ``text`` when the store narrows from its folded search text, or ``trigram`` when
-an index over that text answers; ``current`` says whether what the answer is built from is
-up to date, and ``problem`` says why it is not — the index is unavailable, or the records
+an index over that text answers); ``current`` says whether what the answer is built from is
+up to date, and ``problem`` says why it is not: the index is unavailable, or the records
 that carry search text from another fold are named. A store that cannot answer that
 question reports ``None``: ``SearchStatusProvider`` is a port of its own, implemented by
 the directory and the SQLite store, and ``check()`` asks for it with ``isinstance``. ``total``
@@ -252,9 +252,9 @@ at; an ``Attachment`` remembers whether the library manages the file or merely r
 outside it, and only managed files are moved by ``organize()`` and removed by ``delete()``.
 
 **Detection is a signature.** A suffix can be claimed by several importers, so the file
-decides. An importer may declare optional detection capabilities: ``signatures`` — a literal
+decides. An importer may declare optional detection capabilities: ``signatures`` (a literal
 ``prefix``, an anchored ``regex`` (``(?m)`` makes ``^`` a line start) or an ``xml-root``
-element name — a ``priority`` integer, and a ``sniff(head) -> bool`` heuristic for what no
+element name), a ``priority`` integer, and a ``sniff(head) -> bool`` heuristic for what no
 signature can express. The library reads at most 8 KiB of decoded head and picks the claimant
 whose signature matches (ADR-0008). Ranking: an XML root beats a literal prefix, a longer
 prefix a shorter one, both beat a regex; ties fall to ``priority`` (lower wins) and then to
@@ -266,19 +266,19 @@ treated as a detection failure, and an importer that declares no signature keeps
 before.
 
 Enrichment follows the importer: ``import_from(path)`` asks it for ``enrich_by_default``
-(true for PDF, false otherwise) and resolves every identifier the importer supplied — a DOI,
-an ISBN and each ``custom.identifiers`` entry — before the record settles. ``enrich=True``
+(true for PDF, false otherwise) and resolves every identifier the importer supplied (a DOI,
+an ISBN and each ``custom.identifiers`` entry) before the record settles. ``enrich=True``
 and ``enrich=False`` decide explicitly. An importer that recognises identifiers may declare a
 writable ``registry`` attribute; the manager hands it its own registry before ``load``, so the
-scan sees exactly the installed kinds. Importers themselves read local files — the network
+scan sees exactly the installed kinds. Importers themselves read local files; the network
 belongs to Resolvers.
 
 **Sources.** A Source is a whole library read at once: it registers under
 ``pyrefman.sources`` and is reached with ``import_source(name, collections="store")``.
 ``read()`` returns a ``SourceReading``: the records, and the warnings that belong to no
 single record. Each record it returns carries CSL fields, an optional key, a CSL type, the
-files that belong to it and the Collections it is filed in; a record that is a File record —
-a file the Source held without a bibliography — says so, so ``ImportReport.file_records`` can
+files that belong to it and the Collections it is filed in; a record that is a File record
+(a file the Source held without a bibliography) says so, so ``ImportReport.file_records`` can
 name the ones this import created apart from the items ``added`` holds. What the Source could
 not read about one record travels on ``SourceRecord.warnings``; the import prefixes each such
 line with the key the record was accepted under and indexes it in
@@ -298,7 +298,7 @@ modified outside the tool), ``adopted`` (file with valid metadata unknown to the
 
 The index is persisted next to the records (``.refman-index.json``, paths relative to the
 library root), so a record deleted or edited while the tool was closed is a difference
-too — ``missing`` or ``changed``, reported on the next run. The cache is a memo, not a second
+too (``missing`` or ``changed``), reported on the next run. The cache is a memo, not a second
 truth: deleting it costs one round of ``adopted`` reports and nothing else, and a library
 copied without it reports its records once rather than losing them.
 
@@ -318,8 +318,8 @@ every stored record, and a manager that was given a searcher answers exactly wha
 one answers.
 
 **Query.** ``find`` takes text or a ``Query`` value. The text form is ``field:value`` with the
-operator after the colon — ``==`` for equality, ``^`` for a prefix, ``~`` for a regular
-expression, ``>=``, ``<=``, ``>`` and ``<`` for comparison — plus ``and``, ``or``, ``not`` and
+operator after the colon (``==`` for equality, ``^`` for a prefix, ``~`` for a regular
+expression, ``>=``, ``<=``, ``>`` and ``<`` for comparison), plus ``and``, ``or``, ``not`` and
 a leading ``-`` for negation; words without an operator are combined with ``and``, and quotes
 hold a value that contains spaces. ``and`` binds tighter than ``or``, ``not`` and a leading
 ``-`` bind to the next primary, and parentheses group, so
@@ -330,15 +330,15 @@ names are case-insensitive, and aliases such as ``by``,
 ``year`` and ``journal`` resolve before the value is built. A date compares by the
 granularity the value names: ``year:<=2020`` compares the year alone. ``collection`` is a
 field with ``in`` semantics, matching the named path and everything beneath it. A ``Query``
-can also be built without text — ``Query.term(text)``,
+can also be built without text: ``Query.term(text)``,
 ``Query.field(name, operator, value)`` and ``Query.collection(path)`` take the parts
 directly, in the order the text form writes them, so ``author:==smith`` is
-``Query.field("author", "==", "smith")`` written down; ``&``, ``|`` and ``~`` combine them —
+``Query.field("author", "==", "smith")`` written down; ``&``, ``|`` and ``~`` combine them,
 which is how a program names a collection without quoting it. An empty query matches every
 record, in citation-key order. A structurally broken query raises ``QuerySyntaxError``, as
-does a regular expression that does not compile — both when the query is built, not when a
-record is compared; text that merely looks like a field — ``Nature: a review``,
-``10.1234/x`` — stays text.
+does a regular expression that does not compile, both when the query is built, not when a
+record is compared; text that merely looks like a field (``Nature: a review``,
+``10.1234/x``) stays text.
 
 **Fields a query may name.** Every CSL field in a record is addressable and compares as text
 unless the register says otherwise: ``title``, ``container-title``, ``publisher``,
@@ -358,12 +358,12 @@ and finally the citation key, then the record’s identity, so the order is tota
 two records share a key. Only an equality counts as that leading hit: a key or an identifier
 that merely contains the word is other text, so a title that equals the word still leads.
 The order is fixed, visible and the same for every Searcher and
-across a reload — an empty query comes back in citation-key order — and there is no score
+across a reload (an empty query comes back in citation-key order) and there is no score
 to explain.
 
 **Search execution.** The core evaluates the query over the stored records. A ``Searcher``
-is asked for candidates first — ``searcher.candidates(query)`` returns a *superset* of the
-references that may match, and never too few — and the same query is then evaluated over
+is asked for candidates first (``searcher.candidates(query)`` returns a *superset* of the
+references that may match, and never too few), and the same query is then evaluated over
 what comes back, so neither its filter nor its order can change the answer. The scan over
 ``repository.all()`` is the reference implementation and the default; an index, where the
 environment provides one, only narrows the candidates and never decides; a term it cannot
@@ -383,13 +383,13 @@ renamed was a bad test.
 
 **The storage contract, named.** The exception is a test whose subject *is* the storage
 contract: one that edits a stored row, simulates an older fold or drops an index. Such a
-test says so in its name — ``test_storage_contract_...`` — and says why in its docstring,
+test says so in its name (``test_storage_contract_...``) and says why in its docstring,
 because what it verifies cannot be reached through the façade at all. A private helper is
 never patched to make a case reachable: the case is seeded instead.
 
 **The seam.** Exactly one: ``ReferenceManager`` against a temporary directory. Every
-behavioural case — import, duplicate, merge, key collision, rename, layout change,
-reconcile — runs through the same façade. The ``InMemoryRepository`` adapter is not a separate
+behavioural case (import, duplicate, merge, key collision, rename, layout change,
+reconcile) runs through the same façade. The ``InMemoryRepository`` adapter is not a separate
 test seam, only a shortcut for cases without file involvement.
 
 **Second seam, justified.** The plugin protocols need contract tests with doubles
@@ -399,9 +399,9 @@ domain.
 
 **Prior art.** The prototype’s nine steps are the behavioural cases of the first test
 generation; they cover the happy path, duplicate, conflict, collision, rename, layout change
-and data loss. There is no prior art in the repo — this is the first test suite.
+and data loss. There is no prior art in the repo: this is the first test suite.
 
-**Two property tests.** The round trip of a query — parse, print, parse again — and the
+**Two property tests.** The round trip of a query (parse, print, parse again) and the
 parity of the two searchers: the same query over the same library must yield the same
 references in the same order. Both are generated rather than written out, because their
 subject is every query, not the ones we thought of.
@@ -409,7 +409,7 @@ subject is every query, not the ones we thought of.
 What plugins solve
 ------------------
 
-Everything that talks to the outside world is a plugin — the core defines only the contracts:
+Everything that talks to the outside world is a plugin. The core defines only the contracts:
 
 .. list-table::
    :header-rows: 1
@@ -425,7 +425,7 @@ Everything that talks to the outside world is a plugin — the core defines only
      - type mapping for the standard case
    * - RIS, EndNote, MEDLINE
      - ``Importer``
-     - —
+     - none
    * - DOI, arXiv, DataCite, PubMed
      - ``Resolver``
      - identifier contract, duplicate detection
@@ -452,8 +452,8 @@ Out of Scope
 - **The plugin implementations themselves.** This spec describes the core and the contracts;
   PDF importer and Crossref resolver are separate efforts. An Enricher or a Renderer begins
   with its port (ADR-0015).
-- **Migrating an existing library** — that is, moving a library already in use onto a new
-  layout. The mechanism (``organize``) is in the core, the migration is not.
+- **Migrating an existing library** (that is, moving a library already in use onto a new
+  layout). The mechanism (``organize``) is in the core, the migration is not.
 
 Further Notes
 -------------
@@ -461,11 +461,11 @@ Further Notes
 Three findings from the prototype shaped this spec:
 
 1. Without an identifier in the resolver result, only title matching applies, and that fails
-   on differing titles — duplicate detection is therefore a requirement on plugins.
+   on differing titles; duplicate detection is therefore a requirement on plugins.
 2. Provenance per field is not decoration: it is the only justification for why BibTeX wins
    over a PDF inserted later.
 3. Two processes on the same root directory see different index states. That is not a bug
-   but the normal case with shared folders — and the reason the index must never be
+   but the normal case with shared folders, and the reason the index must never be
    authoritative.
 
 Open points for implementation: the lockfile strategy, behaviour on corrupt records (skip

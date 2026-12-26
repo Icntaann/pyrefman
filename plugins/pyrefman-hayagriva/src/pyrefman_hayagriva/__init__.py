@@ -7,7 +7,7 @@ importer turns a file into records, and the exporter turns records into the same
 so a Typst document can cite the library without a hand-written bibliography.
 
 Hayagriva and CSL YAML share ``.yaml``, so the file's content decides. The signature is a
-column-zero citation key followed by an indented ``type:`` line — the shape a tool's export
+column-zero citation key followed by an indented ``type:`` line: the shape a tool's export
 has, not a single indented ``type:``, which JabRef's CSL YAML writes too. When this plugin
 is installed alone, a CSL YAML file is recognised inside :meth:`HayagrivaImporter.load` and
 named in the report rather than read as an empty bibliography.
@@ -141,7 +141,7 @@ class HayagrivaImporter:
         -------
         bool
             ``False`` for an empty head and for a ``references:`` root after optional
-            comments, blank lines and a ``---`` marker — the CSL YAML importer's own
+            comments, blank lines and a ``---`` marker; the CSL YAML importer's own
             signature and sniff cover that one. ``True`` otherwise, so the file reaches
             :meth:`load` and is named there.
         """
@@ -163,7 +163,7 @@ class HayagrivaImporter:
         -------
         entries : list of ImportedEntry
             One per keyed entry that carries a ``type``, in file order. An unwrapped
-            single entry — ``type:`` at column zero, as Papis writes — is read too, with
+            single entry (``type:`` at column zero, as Papis writes) is read too, with
             the key left for the manager to derive.
         warnings : list of str
             What was skipped, guessed or left out, with the file name. A CSL YAML file is
@@ -227,7 +227,7 @@ def _read_entry(
     where = key or f"item {position}"
     raw_type = item.get("type")
     if not isinstance(raw_type, str) or not raw_type.strip():
-        return [], [f"{filename}: entry {where}: no type, skipped — Hayagriva requires one"]
+        return [], [f"{filename}: entry {where}: no type, skipped (Hayagriva requires one)"]
 
     notes: list[str] = []
     entry_type = _TYPES.get(raw_type.strip().lower())
@@ -320,7 +320,7 @@ def _scalar_text(value: Any) -> str | None:
 def _names_of(value: Any) -> list[dict[str, str]]:
     """Hayagriva's name forms as CSL name objects.
 
-    A string is either ``"Family, Given"`` or a single name, which becomes a literal — the
+    A string is either ``"Family, Given"`` or a single name, which becomes a literal, the
     shape a corporate author needs. ``{given-name, name}`` is the format's name mapping.
     """
     if isinstance(value, str | dict):

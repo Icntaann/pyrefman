@@ -88,8 +88,8 @@ def dblp_kind() -> IdentifierKind:
     Notes
     -----
     The canonical value is the bare key, such as ``conf/nips/VaswaniSPUJGKP17``. A bare
-    key is not a spelling the kind accepts — every three-segment slash string would be
-    claimed — so a caller adds the prefix or the record URL. The key is never
+    key is not a spelling the kind accepts (every three-segment slash string would be
+    claimed), so a caller adds the prefix or the record URL. The key is never
     lower-cased: dblp generates it with mixed case and two spellings of one key must not
     become two works.
     """
@@ -238,7 +238,7 @@ class DblpResolver:
     name : str
         ``"dblp"``, recorded as the provenance origin of the fields.
     schemes : tuple of str
-        ``("dblp",)`` — the only scheme it answers for.
+        ``("dblp",)``, the only scheme it answers for.
     """
 
     name = "dblp"

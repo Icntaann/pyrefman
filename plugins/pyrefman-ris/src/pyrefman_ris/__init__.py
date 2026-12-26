@@ -84,7 +84,7 @@ class RisImporter:
 
 
 def entries_from_text(text: str) -> tuple[list[ImportedEntry], list[str]]:
-    """Parse RIS that is already text — from a file, or from a response body.
+    """Parse RIS that is already text: from a file, or from a response body.
 
     Parameters
     ----------

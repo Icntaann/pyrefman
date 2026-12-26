@@ -1,6 +1,6 @@
 """MEDLINE import: a PubMed ``.nbib`` export and the PubMed XML variant.
 
-The bodies below are lifted from JabRef's MEDLINE fixtures — the records a real PubMed
+The bodies below are lifted from JabRef's MEDLINE fixtures: the records a real PubMed
 export carries, not a shape the format could allow. Both variants describe the same work,
 so the same citation fields have to come out of them.
 """

@@ -3,7 +3,7 @@
 All notable changes to `pyrefman` and its plugins. The core and the plugins version
 separately, so one entry per package.
 
-## pyrefman 0.1.0a11 — unreleased
+## pyrefman 0.1.0a11 (unreleased)
 
 **Added**
 
@@ -39,8 +39,8 @@ separately, so one entry per package.
   than raising; `And` is the node that holds them, and `str` joins its children with one
   space. `str(parse(text))` is the canonical text and `parse(str(query))` the value it came
   from; a value is written bare where it reads back unchanged and quoted where it would not.
-  Text that cannot be a query — a quote or a parenthesis left open, `and` with a query on
-  one side, `author:` with nothing after it, an operator a field does not admit — raises
+  Text that cannot be a query (a quote or a parenthesis left open, `and` with a query on
+  one side, `author:` with nothing after it, an operator a field does not admit) raises
   `QuerySyntaxError`, a `ValueError` that names the part that was wrong.
 - A query is an algebra. `or` disjoins and binds looser than `and`, `not` and a leading `-`
   negate the primary they stand in front of, and parentheses group, so
@@ -48,7 +48,7 @@ separately, so one entry per package.
   has exactly one spelling in the value: `not author:smith` and `-author:smith` build the
   same `Not`, and `~` is the complement a program applies. `Or` and `Not` are the two new
   nodes and join `And` as exported values; `&`, `|` and `~` build every one of them without
-  text, and each combinator leaves the node canonical — a nested conjunction or disjunction
+  text, and each combinator leaves the node canonical: a nested conjunction or disjunction
   is flattened, a child that appears twice is kept once, the children are ordered by their
   printed form so `a and b` is `b and a`, a connective left with one child stands for that
   child, and two negations cancel. A conjunction, a disjunction or a negation that would
@@ -64,8 +64,8 @@ separately, so one entry per package.
   and defaults to the scan, and `SqliteRepository.searcher()` answers the same queries as a
   scan in the same order (ADR-0020). The store carries the fold version beside the text,
   rebuilds a row written under another fold on open, and repairs a table from an older
-  schema instead of failing. `check()` reports a `SearchStatus`: what answers a query — the
-  scan or the stored text — and whether what it reads is current.
+  schema instead of failing. `check()` reports a `SearchStatus`: what answers a query (the
+  scan or the stored text) and whether what it reads is current.
 - The SQLite store projects that folded text into an FTS5 trigram index, kept current by
   triggers on insert, update and delete, so a field query over ten thousand records answers
   in milliseconds while the text is compared for the fallback; the index still only
@@ -106,8 +106,8 @@ separately, so one entry per package.
 - The query nodes are value objects a caller constructs by keyword: `Term`, `FieldQuery`,
   `And`, `Or`, `Not`, `MatchAll`, `FieldSpec` and `SearchStatus` are all `kw_only`, so a
   field added to one of them later cannot silently rebind an earlier argument.
-  `FieldQuery` is the node `Field` used to be — the glossary keeps *Field* for a value a
-  Reference carries and *Field query* for the question — and stays reachable through
+  `FieldQuery` is the node `Field` used to be (the glossary keeps *Field* for a value a
+  Reference carries and *Field query* for the question), and stays reachable through
   `Query.field(...)`. That constructor now takes the parts in the order the text form
   writes them, `Query.field(name, operator, value)`, so `author:==smith` is
   `Query.field("author", "==", "smith")` written down.
@@ -118,15 +118,15 @@ separately, so one entry per package.
   a plugin that hands back a generator raises before the first record is accepted rather
   than halfway through an import.
 - Warnings have two levels. What a Source could not read about one record travels on
-  `SourceRecord.warnings`; what belongs to no record — an item in the trash, a library name
-  with no CSL counterpart, the closing count — stays on `SourceReading.warnings`.
+  `SourceRecord.warnings`; what belongs to no record (an item in the trash, a library name
+  with no CSL counterpart, the closing count) stays on `SourceReading.warnings`.
 - `ImportReport.record_warnings` indexes the report's warnings by the citation key they are
   about, so a caller can file them without reading the flat list; the same sentences are in
   `warnings`, which stays complete and ordered. A record warning is prefixed with the key
   the record was accepted under, after any collision rename, and `import_from` prefixes an
   importer's entry warnings the same way so both channels read alike. A core-generated line
-  about a record — a file that could not be placed, a dropped `collections="ignore"`
-  membership, a key that had to be generated — is indexed there too. A warning about an
+  about a record (a file that could not be placed, a dropped `collections="ignore"`
+  membership, a key that had to be generated) is indexed there too. A warning about an
   identifier keeps its identifier prefix and stays in `warnings` alone.
 - `Reference.matches` is gone: a reference is a value, and whether it matches is the core's
   decision.
@@ -135,8 +135,8 @@ separately, so one entry per package.
   not `Konferenzen2`.
 - Search results come back most specific first: an exact hit on a key, an alias or an
   identifier leads, then a title hit, then a name, then other text, equality before prefix
-  before containment, and the citation key — then the record's identity when two records
-  share a key — ends the tuple, so the order is total. Only an equality counts as identity:
+  before containment, and the citation key (then the record's identity when two records
+  share a key) ends the tuple, so the order is total. Only an equality counts as identity:
   a key or an identifier that merely contains the word is other text, so a title that
   equals the word still leads. The order depends on the records and the query alone: two
   calls agree, a reopened library agrees, and `find("")` now comes back in citation-key
@@ -154,7 +154,7 @@ separately, so one entry per package.
   `QuerySyntaxError`, rather than when a record happens to be compared: `find("title:~[")`
   raises on an empty library too.
 
-## pyrefman-cli 0.1.0a1 — unreleased
+## pyrefman-cli 0.1.0a1 (unreleased)
 
 **Added**
 
@@ -239,7 +239,7 @@ separately, so one entry per package.
   global option, exit code and the origin/source distinction; `uv build` produces the wheel
   and sdist for `pyrefman-cli` and both pass `twine check`.
 
-## pyrefman-doi 0.1.0a1 — 2026-12-09
+## pyrefman-doi 0.1.0a1 (2026-12-09)
 
 **Added**
 
@@ -261,7 +261,7 @@ separately, so one entry per package.
 - The resolver declares `priority = 10`, the fallback behind a resolver with richer
   agency-specific fields.
 
-## pyrefman-tei 0.1.0a1 — unreleased
+## pyrefman-tei 0.1.0a1 (unreleased)
 
 **Added**
 
@@ -271,7 +271,7 @@ separately, so one entry per package.
   imprint holds place, volume, issue, page, publisher and year, and a URL is a `ptr`.
 - A reference without authors or a year still exports as well-formed TEI.
 
-## pyrefman-arxiv 0.1.0a3 — 2026-12-09
+## pyrefman-arxiv 0.1.0a3 (2026-12-09)
 
 **Added**
 
@@ -288,7 +288,7 @@ separately, so one entry per package.
 
 - Needs `pyrefman` 0.1.0a9, the first release with the identifier-kind contract.
 
-## pyrefman 0.1.0a10 — 2026-12-09
+## pyrefman 0.1.0a10 (2026-12-09)
 
 **Added**
 
@@ -315,7 +315,7 @@ separately, so one entry per package.
   every membership before the record is accepted, and the report names how many
   memberships each record dropped, counted from the paths the Source resolved. The Source
   contract is separate from `Importer`, which stays one file in and entries out.
-- A Source says when a record is a File record — a file it held without a bibliography —
+- A Source says when a record is a File record (a file it held without a bibliography)
   with `SourceRecord.file_record`, because `document` is also an ordinary item type and the
   type alone cannot mark one. `ImportReport.file_records` lists the File records an import
   created, apart from the items `added` holds; a File record that folded into a known record
@@ -328,17 +328,17 @@ separately, so one entry per package.
   maps to a documented port, and the packaging contract keeps it that way.
 - The core recognises no identifier on its own. `classify`, its scheme table and its DOI and
   arXiv patterns are gone, and `add(identifier=...)` reads a value only through the kinds the
-  installation provides — install an owning package (`pyrefman-doi` for a DOI,
+  installation provides: install an owning package (`pyrefman-doi` for a DOI,
   `pyrefman-arxiv` for an arXiv id, `pyrefman-isbn` for an ISBN) or the value is unknown. A
   prefix naming an installed kind whose validator turns the value down still reports
   `invalid <scheme>`, and the PDF text scan finds exactly what the façade can resolve.
 
-## pyrefman 0.1.0a9 — 2026-12-07
+## pyrefman 0.1.0a9 (2026-12-07)
 
 **Added**
 
 - Signature detection: when several importers claim one suffix, an importer's optional
-  `signatures` — a literal prefix, an anchored regex or an XML root element name — decide
+  `signatures` (a literal prefix, an anchored regex or an XML root element name) decide
   which one reads the file (ADR-0008). Ranking is XML root, then longer prefix, then regex,
   then `priority` and name; the runner-up is noted in the import report.
 - `sniff(head)` as the last-resort detection capability, asked only after every signature
@@ -361,13 +361,13 @@ separately, so one entry per package.
   at line starts as documented.
 - `import_from` asks the importer for `enrich_by_default` when the caller does not decide, so
   a PDF import is enriched as its README always promised, and it resolves every identifier
-  the importer supplied — DOI, ISBN and a resolver's `custom.identifiers` value alike —
+  the importer supplied (DOI, ISBN and a resolver's `custom.identifiers` value alike)
   instead of only `entry.fields["DOI"]`.
 - `Reference.identifiers()` lowercases the scheme as its documentation promised, so an arXiv
   id stored under `custom.refman.identifiers.arxiv` matches the arXiv resolver's own `arXiv`
   and a resolved identifier folds into the imported record instead of creating a second one.
 
-## pyrefman-dblp 0.1.0a1 — unreleased
+## pyrefman-dblp 0.1.0a1 (unreleased)
 
 **Added**
 
@@ -380,7 +380,7 @@ separately, so one entry per package.
   `<ee>` with the record URL as fallback. A key dblp does not know is an error naming the
   identifier, never an exception.
 
-## pyrefman-openlibrary 0.1.0a1 — unreleased
+## pyrefman-openlibrary 0.1.0a1 (unreleased)
 
 **Added**
 
@@ -393,7 +393,7 @@ separately, so one entry per package.
   identifier kind of its own (ADR-0014). A missing book, an HTTP status, a timeout and a
   malformed body are error strings naming Open Library and the ISBN, never exceptions.
 
-## pyrefman-bibtex 0.1.0a2 — unreleased
+## pyrefman-bibtex 0.1.0a2 (unreleased)
 
 **Added**
 
@@ -420,13 +420,13 @@ separately, so one entry per package.
   same way every other importer does. The behaviour is unchanged.
 - Needs `pyrefman` 0.1.0a9, the first release with that reader.
 
-## pyrefman-pubmed 0.1.0a1 — unreleased
+## pyrefman-pubmed 0.1.0a1 (unreleased)
 
 **Added**
 
 - The PMID identifier kind under `pyrefman.identifiers`: `pmid:` in any case and the two
   PubMed URL spellings parse to the digits. A PMID is one to eight digits, and bare digits
-  are never claimed — any number could be a page or a year, and the PDF importer's text
+  are never claimed: any number could be a page or a year, and the PDF importer's text
   scan would send all of them to the resolver (ADR-0012).
 - `PubmedResolver` under `pyrefman.resolvers`, answering scheme `pmid` with PubMed's own
   `efetch.fcgi` XML. The fields are `pyrefman-medline`'s, so a resolved record agrees with
@@ -437,12 +437,12 @@ separately, so one entry per package.
   URL in its `User-Agent`.
 - Needs `pyrefman` 0.1.0a9 and `pyrefman-medline` 0.1.0a1.
 
-## pyrefman-googlebooks 0.1.0a1 — unreleased
+## pyrefman-googlebooks 0.1.0a1 (unreleased)
 
 **Added**
 
 - A Google Books resolver under the `googlebooks` entry point: `volumes?q=isbn:<isbn>` is
-  asked for the canonical ISBN and the first volume's `volumeInfo` becomes CSL fields —
+  asked for the canonical ISBN and the first volume's `volumeInfo` becomes CSL fields:
   title and subtitle, authors as literal names, publisher, `publishedDate` as `issued`,
   `pageCount`, the canonical volume URL and `type: book`. Both ISBN spellings are kept: the
   requested value is canonicalised locally rather than read from the volume's
@@ -451,19 +451,19 @@ separately, so one entry per package.
   so it chains behind an ISBN source that declares a lower number and the record's
   provenance names the source that answered (ADR-0014). It needs `pyrefman` 0.1.0a9 and
   `pyrefman-isbn` 0.1.0a1 for the kind and the checksum arithmetic.
-- An empty `totalItems`, an HTTP status — `429` is the service's normal answer to a caller
-  without an API key — a timeout and a malformed body are error strings naming Google
+- An empty `totalItems`, an HTTP status (`429` is the service's normal answer to a caller
+  without an API key), a timeout and a malformed body are error strings naming Google
   Books and the ISBN, never exceptions (ADR-0010). The standard-library request sends a
   `User-Agent` naming the package.
 
-## pyrefman-csl 0.1.0a2 — unreleased
+## pyrefman-csl 0.1.0a2 (unreleased)
 
 **Added**
 
 - CSL YAML in both directions under the new `csl-yaml` entry-point name: a `references:`
   root with one CSL item per record, the citation key in `id`, and JabRef's lower-case
   `doi` and `url` field names.
-- The exporter writes real CSL name objects instead of JabRef's literal-only names — the
+- The exporter writes real CSL name objects instead of JabRef's literal-only names, the
   one deliberate divergence; dates follow JabRef's scalar shape at the record's precision.
   Scalar dates and literal names still import, so a JabRef file and our own file both
   round-trip.
@@ -481,7 +481,7 @@ separately, so one entry per package.
   between it and `references:`, so such a file can no longer be claimed by the Hayagriva
   importer and import nothing.
 
-## pyrefman-isbn 0.1.0a1 — 2026-12-09
+## pyrefman-isbn 0.1.0a1 (2026-12-09)
 
 **Added**
 
@@ -501,7 +501,7 @@ separately, so one entry per package.
   (ADR-0014). The package owns the kind and nothing else; no mapping or transport lives
   here.
 
-## pyrefman-wikipedia 0.1.0a1 — unreleased
+## pyrefman-wikipedia 0.1.0a1 (unreleased)
 
 **Added**
 
@@ -511,8 +511,8 @@ separately, so one entry per package.
 - The source is named Wikipedia but the article is found through Wikidata: Wikipedia's own
   search returns the pages that cite an ISBN, not a record of the book (ADR-0013). The
   lookup asks the SPARQL statement search for the edition whose P212 claim carries the
-  value, reads that item with `wbgetentities` — title, authors, publisher, publication
-  date, page count, both ISBNs — and reports the work's enwiki sitelink as the `URL`.
+  value, reads that item with `wbgetentities` (title, authors, publisher, publication
+  date, page count, both ISBNs) and reports the work's enwiki sitelink as the `URL`.
 - An unknown ISBN, an HTTP status, a timeout and a malformed body are error strings naming
   Wikipedia and the ISBN, never exceptions. The `User-Agent` names the package and a
   contact address.
@@ -523,7 +523,7 @@ separately, so one entry per package.
   installed beside it: the route takes three requests and is only as complete as
   Wikidata's ISBN statements.
 
-## pyrefman-ris 0.1.0a1 — unreleased
+## pyrefman-ris 0.1.0a1 (unreleased)
 
 **Added**
 
@@ -534,7 +534,7 @@ separately, so one entry per package.
 - Author, editor, title, container title, publisher, place, year, volume, issue, pages,
   DOI, URL, abstract, keywords and notes are read; an unknown tag is named in the report
   and the record is kept.
-- RIS dates in the forms catalogues emit — `2020`, `2020///`, `2020/05/01/` — become a
+- RIS dates in the forms catalogues emit (`2020`, `2020///`, `2020/05/01/`) become a
   CSL `issued` date instead of a string.
 - Reads through `pyrefman.core.encoding.read_text`, and declares a line-start signature on
   `TY  - ` so a file is claimed by its content. Needs `pyrefman` 0.1.0a9.
@@ -542,14 +542,14 @@ separately, so one entry per package.
   library as RIS. One `TY  - ` … `ER  - ` block per record, in library order.
 - Each block carries `AU` per author, `TI`, `T2` for the container, `PY`, `VL`, `IS`,
   `SP`/`EP`, `DO`, `UR`, `AB` and `KW`; a field the record does not have omits its tag.
-- A value that would break the line format — a newline, a tag-like line, `ER  - ` inside a
-  value — is rewritten so every word survives rather than truncated.
+- A value that would break the line format (a newline, a tag-like line, `ER  - ` inside a
+  value) is rewritten so every word survives rather than truncated.
 - CSL types map back through the importer's own table (`article-journal` to `JOUR`, and so
   on); a type RIS has no counterpart for is written as `GEN`.
 - A round-trip test proves that export then import returns the same type, year, container
   title and pages.
 
-## pyrefman-hayagriva 0.1.0a1 — unreleased
+## pyrefman-hayagriva 0.1.0a1 (unreleased)
 
 **Added**
 
@@ -574,12 +574,12 @@ separately, so one entry per package.
   YAML quoting for a title with a colon, a hash, a quote or non-ASCII text.
 - A round-trip test proves that export then import returns the same type, title, container
   title and year, along with publisher, pages, DOI and names.
-- A generic `Article` is refined by its parent's `type` on import — `Periodical` to
+- A generic `Article` is refined by its parent's `type` on import (`Periodical` to
   `article-journal`, `Newspaper` to `article-newspaper`, `Proceedings` or `Conference` to
-  `paper-conference` — and a generic `article` writes a `Misc` parent, so export then import
+  `paper-conference`), and a generic `article` writes a `Misc` parent, so export then import
   returns the record's type too.
 
-## pyrefman-cff 0.1.0a1 — unreleased
+## pyrefman-cff 0.1.0a1 (unreleased)
 
 **Added**
 
@@ -596,8 +596,8 @@ separately, so one entry per package.
 - Reads through `pyrefman.core.encoding.read_text`, so UTF-16 and Windows-1252 files
   import like UTF-8; needs `pyrefman` 0.1.0a9.
 - Exports CFF too: `CffExporter` under `pyrefman.exporters`, answering `fmt="cff"`. One
-  file per record — the first at the requested path, every further record beside it as
-  `<stem>-<key>.cff`, with the requested path returned — because the format describes one
+  file per record (the first at the requested path, every further record beside it as
+  `<stem>-<key>.cff`, with the requested path returned), because the format describes one
   work. UTF-8 YAML with a `|` block for a multiline abstract, `cff-version` from the
   record or `1.2.0`, and the `cffinit` message when the record has no note.
 - A round-trip test proves that export then import returns the title, author names with
@@ -622,7 +622,7 @@ separately, so one entry per package.
   from a 1.1.0 file keeps that version in `custom.refman` but no longer writes a file that
   GitHub and Zenodo reject.
 
-## pyrefman-endnote 0.1.0a1 — unreleased
+## pyrefman-endnote 0.1.0a1 (unreleased)
 
 **Added**
 
@@ -671,12 +671,12 @@ separately, so one entry per package.
   repeats (`%A`, `%K`, `%A`), and it joins the value with a space: a wrap is a soft break,
   not a paragraph. A record carrying only `%0` is reported instead of vanishing.
 - The `Generic` record type is written without a number, because EndNote's `13` means
-  "Document" — the reader trusts the name, and a file opened in EndNote now shows the same
+  "Document": the reader trusts the name, and a file opened in EndNote now shows the same
   type the name claims.
 - Both readers are reachable from memory through `entries_from_text(text)`, beside
   `load(path)`, as ADR-0007 asks of every format plugin.
 
-## pyrefman-medline 0.1.0a1 — unreleased
+## pyrefman-medline 0.1.0a1 (unreleased)
 
 **Added**
 
@@ -693,7 +693,7 @@ separately, so one entry per package.
   the parser reads a tag line) and the `PubmedArticleSet` XML root, so the importer is
   claimed by content when another plugin also answers `.xml`. Reads through
   `pyrefman.core.encoding.read_text`; needs `pyrefman` 0.1.0a9.
-- `entries_from_text(text)` parses a document already in memory — a response body — and
+- `entries_from_text(text)` parses a document already in memory (a response body) and
   returns what `load(path)` returns without the file name in its warnings (ADR-0007).
 - `DP` fills `issued`, and `SO` is known but deliberately unmapped because it repeats the
   fields their own tags carry. Every tag or XML element the importer does not read is named
@@ -704,7 +704,7 @@ separately, so one entry per package.
   instead of imported as a blank reference. A malformed XML document is a report line, not a
   raise.
 
-## pyrefman-marc 0.1.0a1 — unreleased
+## pyrefman-marc 0.1.0a1 (unreleased)
 
 **Added**
 
@@ -731,7 +731,7 @@ separately, so one entry per package.
   root no MARCXML signature names. Reads through `pyrefman.core.encoding.read_text`, so a
   UTF-16 or Windows-1252 file imports like any other; needs `pyrefman` 0.1.0a9.
 
-## pyrefman-bibframe 0.1.0a1 — unreleased
+## pyrefman-bibframe 0.1.0a1 (unreleased)
 
 **Added**
 
@@ -750,8 +750,8 @@ separately, so one entry per package.
 - Everything outside the mapped core is named in one report line, counted once per file
   and not once per occurrence, so subjects, summaries, administrative metadata, media,
   extent, edition statements, locators and relations are reported rather than dropped.
-- Declares a document-declaration signature — an `rdf:RDF` root that binds the BIBFRAME
-  namespace — and the same rule as `sniff`, so a Zotero or Dublin Core RDF file is not
+- Declares a document-declaration signature (an `rdf:RDF` root that binds the BIBFRAME
+  namespace) and the same rule as `sniff`, so a Zotero or Dublin Core RDF file is not
   claimed by installation order. Claims `.rdf` and `.xml`. A document that is not
   BIBFRAME, and malformed XML, are report lines naming BIBFRAME, not tracebacks. Reads
   through `pyrefman.core.encoding.read_text`. Needs `pyrefman` 0.1.0a9.
@@ -769,7 +769,7 @@ separately, so one entry per package.
   written, because the importer reads none. Each Work is named by a `urn:uuid:` URI
   derived from the record's identity, so repeated exports agree.
 
-## pyrefman-mods 0.1.0a1 — unreleased
+## pyrefman-mods 0.1.0a1 (unreleased)
 
 **Added**
 
@@ -781,9 +781,9 @@ separately, so one entry per package.
   date, publisher and place of `originInfo`, DOI/ISBN/ISSN, the location URL, abstract,
   language and notes are mapped onto CSL. A genre literal decides the type; a specific
   `typeOfResource` does when the genre is unknown.
-- `relatedItem type="host"` becomes container information — container title, volume, issue,
+- `relatedItem type="host"` becomes container information (container title, volume, issue,
   page range, ISSN/ISBN and, where the record has none of its own, publisher, place and
-  date — and never a second reference. Its genre refines the record's type. A page `extent`
+  date) and never a second reference. Its genre refines the record's type. A page `extent`
   is read with `unit="page"` or the repository-normal `"pages"`; an empty `publisher` element
   sets no field.
 - `entries_from_text(text)` parses a document already in memory and returns what
@@ -807,14 +807,14 @@ separately, so one entry per package.
   `relatedItem type="host"` and reads back as the same container title, volume, issue and
   page; a citation key is not written, because the importer has no mapped element for it.
 
-## pyrefman-tagged 0.1.0a1 — unreleased
+## pyrefman-tagged 0.1.0a1 (unreleased)
 
 **Added**
 
 - Tagged plain-text formats as one distribution: `IsiImporter` under `pyrefman.importers`,
   answering `isi` for ISI / Web of Science, INSPEC and MEDLINE-branded exports. The package
-  carries a shared parser for the shape all four roadmap dialects share — tag lines, a
-  record header, continuation lines and a blank line or end tag between records — and the
+  carries a shared parser for the shape all four roadmap dialects share (tag lines, a
+  record header, continuation lines and a blank line or end tag between records) and the
   ISI dialect as a table, so RefWorks, Refer and Ovid become tables rather than parsers.
 - Citation fields survive: the item type from `PT`/`TY`/`DT`, authors (`AU`, one name per
   tag line or semicolon, with `Family, Given` and `Given Family` both read), title, source
@@ -849,19 +849,19 @@ separately, so one entry per package.
   title and affiliation markers from authors. It declares a `<n>`-header-plus-`Title`
   signature, so the same `.txt` suffix is decided by content in either installation order.
 
-## pyrefman-zotero 0.1.0a1 — unreleased
+## pyrefman-zotero 0.1.0a1 (unreleased)
 
 **Added**
 
 - `ZoteroSource` under `pyrefman.sources`, answering `zotero`: a Zotero data directory is a
   Source, so `import_source("zotero")` reads the library without an export step. It reads
-  every item of every non-feed library — personal, publications and group alike — and
+  every item of every non-feed library (personal, publications and group alike) and
   carries each item's CSL type and its bibliographic substance onto its record. Built
   without an argument it reads `~/Zotero`; built with a path it reads that data directory,
   and a `storage/` directory is accepted as the data directory around it. Needs `pyrefman`
   0.1.0a11, the first release with the Source contract as it returns its reading.
 - The item's metadata reaches its record: Zotero fields become CSL fields, and its creator
-  types become `author`, `editor` and `translator` — a split name kept as family and given
+  types become `author`, `editor` and `translator`: a split name kept as family and given
   names, a single-field name kept whole. Tags become `keyword`, deduplicated and sorted;
   collections never do, because a collection is the record's own and not a CSL field.
 - Zotero dates are read by five ordered rules: an EDTF range, an ISO prefix, an English
@@ -888,9 +888,9 @@ separately, so one entry per package.
   and the report says its other assets were not. A linked file (2) is recorded where it
   lies, unmanaged, at its absolute path with its sha256, so `organize()` never touches it;
   an `attachments:<relative>` path resolves through the `extensions.zotero.baseAttachmentPath`
-  pref in Zotero's profile `prefs.js` — named with `ZoteroSource(..., prefs_file=...)`,
+  pref in Zotero's profile `prefs.js` (named with `ZoteroSource(..., prefs_file=...)`,
   because modern Zotero keeps the profile apart from the data directory, or found in the
-  data directory and its parent for the legacy layout — and is reported when that pref is
+  data directory and its parent for the legacy layout) and is reported when that pref is
   absent or the path leaves it, never guessed. A URL-only attachment (3) creates no file
   and names its URL in the report, and an embedded image (4) is skipped and reported once
   per attachment key. A missing stored file, an empty path, a separator in the leaf, a key
@@ -907,10 +907,10 @@ separately, so one entry per package.
   so a trashed or empty note consumes no number and one whose text repeats another's does
   not renumber the rest either. It is a managed attachment like a stored file, so
   `organize()` moves it with the record, and identical text yields one file through the
-  digest. A note with no text — the default note a new one starts as, or whitespace alone —
+  digest. A note with no text (the default note a new one starts as, or whitespace alone)
   is reported as `note <key>: no text; skipped` and never written as an empty file, and a
   trashed note and a note under a trashed item are not converted.
-- A stand-alone attachment or note — one Zotero held without a parent item — becomes a File
+- A stand-alone attachment or note (one Zotero held without a parent item) becomes a File
   record instead of being dropped (ADR-0018). A File record carries a file, so only an item
   that yields one becomes a record: the CSL type `document`, titled with the file name and
   carrying the file as a managed attachment, which is the leaf of `storage:<leaf>` for a
@@ -964,7 +964,7 @@ separately, so one entry per package.
 - Reads through `pyrefman.core.encoding.read_text`, so a UTF-16 or Windows-1252 export
   imports like any other. Needs `pyrefman` 0.1.0a9.
 - `ZoteroRdfExporter` under `pyrefman.exporters`, answering `zotero-rdf`: one `rdf:RDF`
-  document with one item subject per reference, written in Zotero's own vocabulary —
+  document with one item subject per reference, written in Zotero's own vocabulary:
   `z:itemType` and the Bibliontology class for the type, `bib:authors` as an `rdf:Seq` of
   `foaf:Person`, `dc:title` and `dc:date`, `dcterms:isPartOf` for the container with
   `prism:volume` and `prism:number`, `dc:identifier` for the DOI, ISBN, ISSN and the URL
@@ -985,8 +985,8 @@ separately, so one entry per package.
   tuple, and every warning that is about one record now travels on that record:
   `SourceRecord.warnings` carries the attachment and note lines, unprefixed, so the import
   files them under the key it accepts the record under and `ImportReport.record_warnings`
-  answers for one record. What belongs to no record — an item in the trash, an unmapped
-  name, the closing count, an attachment under a child note — stays on the reading. The
+  answers for one record. What belongs to no record (an item in the trash, an unmapped
+  name, the closing count, an attachment under a child note) stays on the reading. The
   sentence itself is unchanged, so a line still names the attachment or note it is about.
   Needs `pyrefman` 0.1.0a11, the first release with the returning Source.
 - A Zotero RDF bill and hearing import as CSL `bill` and `hearing` rather than both as
@@ -994,21 +994,21 @@ separately, so one entry per package.
   writes `bill`, `hearing`, `post-weblog` and `document` back, so a record of one of those
   types survives export and re-import instead of falling through to an article.
 
-## pyrefman-csl 0.1.0a1 — 2026-12-06
+## pyrefman-csl 0.1.0a1 (2026-12-06)
 
 **Added**
 
 - CSL-JSON as its own distribution: `CslJsonImporter` under `pyrefman.importers` and
   `CslJsonExporter` under `pyrefman.exporters`.
 - Reads a bare array of items, an object with an `items` array, or a single item. An item
-  without a `type` is skipped and named — the schema requires it.
+  without a `type` is skipped and named: the schema requires it.
 - Writes the record as it is stored, including `custom.refman`; reads our own slots and
   other tools' keys back. Model-owned keys (aliases, attachments, provenance) are not taken
   from a file and are reported.
 - `entries_from_text()` parses a document that is already in memory, for a resolver that
   receives CSL-JSON over the network.
 
-## pyrefman-csv 0.1.0a1 — 2026-12-06
+## pyrefman-csv 0.1.0a1 (2026-12-06)
 
 **Added**
 
@@ -1021,7 +1021,7 @@ separately, so one entry per package.
 - RFC 4180 quoting through the standard `csv` module, so a comma, a quote or a newline in a
   cell cannot break the table. UTF-8, one header line.
 
-## pyrefman 0.1.0a8 — 2026-12-06
+## pyrefman 0.1.0a8 (2026-12-06)
 
 **Changed**
 
@@ -1049,22 +1049,22 @@ separately, so one entry per package.
 **Breaking for plugin authors**
 
 - `ImportedEntry` and `ResolutionReport` are `kw_only`; positional construction no longer
-  works. `ImportedEntry.key` and `.type` are required — a forgotten type is an error, not a
+  works. `ImportedEntry.key` and `.type` are required: a forgotten type is an error, not a
   silent `article`.
 - `ResolutionReport.source` is a `str` (empty instead of `None`), `notes` is a tuple.
 
-## pyrefman-bibtex 0.1.0a1 — 2026-12-06
+## pyrefman-bibtex 0.1.0a1 (2026-12-06)
 
 **Added**
 
 - BibTeX as its own distribution: `BibTeXImporter` under `pyrefman.importers` and
-  `BibTeXExporter` under `pyrefman.exporters`. Moved out of the core unchanged — same
+  `BibTeXExporter` under `pyrefman.exporters`. Moved out of the core unchanged: same
   encoding tolerance, same line-numbered warnings, same type mapping.
 - `entries_from_text()` parses BibTeX that is already text, so a resolver that receives it
   from an HTTP response can reuse the format work.
 - Needs `pyrefman` 0.1.0a8, which is the first release with an exporter protocol.
 
-## pyrefman-crossref 0.1.0a4 — 2026-12-09
+## pyrefman-crossref 0.1.0a4 (2026-12-09)
 
 **Changed**
 
@@ -1078,9 +1078,9 @@ separately, so one entry per package.
 - Needs `pyrefman` 0.1.0a9, the first release with the resolver `priority` contract, and
   `pyrefman-doi` 0.1.0a1 for the kind.
 
-## pyrefman-arxiv 0.1.0a2 — 2026-12-05
+## pyrefman-arxiv 0.1.0a2 (2026-12-05)
 
-**Fixed** — found by reviewing a release that had shipped
+**Fixed**: found by reviewing a release that had shipped
 
 - Preprints were written as `posted-content`, which is Crossref's type, not a CSL one: those
   records failed the schema ADR-0002 promises. A preprint is now `article`, and one with a
@@ -1088,21 +1088,21 @@ separately, so one entry per package.
 - `journal_ref` no longer becomes a `container-title`. It carries volume and pages
   ("Phys. Rev. Lett. 126, 061102"), so it goes into `note` where free text belongs.
 
-## pyrefman-arxiv 0.1.0a1 — 2026-12-05
+## pyrefman-arxiv 0.1.0a1 (2026-12-05)
 
 **Added**
 
 - An arXiv resolver: `manager.add(identifier="arXiv:2101.00001")` fills a reference from the
-  arXiv API and stores the identifier in `custom.refman.identifiers` — the slot CSL has no
+  arXiv API and stores the identifier in `custom.refman.identifiers`: the slot CSL has no
   field for, and what lets a preprint and its published DOI be recognised as one work.
 - Mapped: title (hard-wrapped lines flattened), authors as literal names, publication date,
   journal reference, DOI and URL. A preprint with a journal reference is typed
   `article-journal`, without one `posted-content`.
 
-**Note:** this needs `pyrefman` 0.1.0a4 (below) — a resolver may return a `custom`
+**Note:** this needs `pyrefman` 0.1.0a4 (below): a resolver may return a `custom`
 payload, and the library reports what it had to ignore instead of dropping it silently.
 
-## pyrefman-pdf 0.1.0a2 — 2026-12-09
+## pyrefman-pdf 0.1.0a2 (2026-12-09)
 
 **Added**
 
@@ -1125,7 +1125,7 @@ payload, and the library reports what it had to ignore instead of dropping it si
 - A file whose metadata carries no identifier now says `no identifier in the text` in the
   import report instead of leaving the miss unmentioned.
 
-## pyrefman-pdf 0.1.0a1 — 2026-12-06
+## pyrefman-pdf 0.1.0a1 (2026-12-06)
 
 **Added**
 
@@ -1138,19 +1138,19 @@ payload, and the library reports what it had to ignore instead of dropping it si
   (`enrich_by_default`); a failing resolver becomes a line in the report instead of silence.
 - A PDF whose bytes are already attached resolves to the reference that owns it.
 
-**Deliberately absent:** text extraction, and `issued` from `/CreationDate` — that date says
-when the file was written, not when the work was published.
+**Deliberately absent:** text extraction, and `issued` from `/CreationDate`, because that
+date says when the file was written, not when the work was published.
 
-## 0.1.0a7 — 2026-12-06
+## 0.1.0a7 (2026-12-06)
 
-**Added** — what the PDF importer needed from the core
+**Added**: what the PDF importer needed from the core
 
 - `ImportedEntry.field_sources`: an importer may say where *each* field came from, not only
   the entry as a whole.
 - `ImportReport.duplicates`: a file whose bytes the library already holds.
 - `import_from(path, enrich=…)` defers to the importer's `enrich_by_default` when not given.
 
-**Fixed** — found by reviewing the PDF work before releasing it
+**Fixed**: found by reviewing the PDF work before releasing it
 
 - `import_from` checked "already attached" after parsing, so a metadata-less file never
   reached that check.
@@ -1158,14 +1158,14 @@ when the file was written, not when the work was published.
   resolver's reason was discarded.
 - Warnings were added twice when an importer returned them on both the entry and the result.
 
-## 0.1.0a6 — 2026-12-06
+## 0.1.0a6 (2026-12-06)
 
 **Added**
 
 - Attachments become the library's own files: `attach()` copies the file into the record's
   directory and marks it `managed`. Only managed files are moved by `organize()`, by a key
   change or by a merge, and removed by `delete()`.
-- Names come from a pattern — a format string or a callable (ADR-0005) — for the citation
+- Names come from a pattern, a format string or a callable (ADR-0005), for the citation
   key, the record directory and an attachment's file name.
 - The default record directory is `{id}`: the record's identity, not its citation key. A
   default library therefore never moves, and `organize()` is the only thing that moves
@@ -1175,7 +1175,7 @@ when the file was written, not when the work was published.
 - `reconcile()` also reports attachments: a deleted PDF is `missing`, a replaced one
   `changed`.
 
-**Fixed** — found by reviewing this work before releasing it
+**Fixed**: found by reviewing this work before releasing it
 
 - A collision suffix could still land on an occupied name and overwrite the file, in `attach`
   and in the rename repair. Both now search for a free name.
@@ -1183,12 +1183,12 @@ when the file was written, not when the work was published.
 - `rename_attachment` would move a file the library does not own.
 - `delete()` removed the files before the record, the inverse of the documented write order.
 - `organize(dry_run=True)` announced record moves but not attachment renames.
-- The default attachment name is `{original}{ext}` — a key-derived name would have
+- The default attachment name is `{original}{ext}`: a key-derived name would have
   reintroduced drift into the layout that is supposed to have none.
 
-## 0.1.0a5 — 2026-12-05
+## 0.1.0a5 (2026-12-05)
 
-**Fixed** — found by the same review
+**Fixed**: found by the same review
 
 - Merging two references now carries the folded one's `custom.refman` extras, so an arXiv
   identifier survives being folded into a DOI record and duplicate detection keeps working.
@@ -1197,7 +1197,7 @@ when the file was written, not when the work was published.
 - Keys the model owns (`aliases`, `attachments`, `provenance`) are refused at the top level
   too, not only inside `custom`, and the refusal is reported.
 
-## 0.1.0a4 — 2026-12-05
+## 0.1.0a4 (2026-12-05)
 
 **Added**
 
@@ -1208,9 +1208,9 @@ when the file was written, not when the work was published.
   `aliases`, `attachments`, `provenance`) is told so in `last_resolution.notes` instead of
   having the data dropped in silence.
 
-**Unchanged** — `pyrefman-crossref` has no code change; it stays at 0.1.0a3.
+**Unchanged**: `pyrefman-crossref` has no code change; it stays at 0.1.0a3.
 
-## 0.1.0a3 — 2026-12-05
+## 0.1.0a3 (2026-12-05)
 
 **Added**
 
@@ -1220,7 +1220,7 @@ when the file was written, not when the work was published.
   stored relative to the library root, so a moved library does not report itself lost. The
   cache stays a memo: deleting it costs one round of `adopted` reports and nothing else.
 
-**Faster** — measured on 1,000 records
+**Faster**: measured on 1,000 records
 
 - `add()` a thousand times: 3.4 s → 0.6 s. The index is appended to instead of rewritten, and
   duplicate lookups use an identifier and title index rather than scanning the library.
@@ -1228,32 +1228,32 @@ when the file was written, not when the work was published.
   modification time are unchanged is not read at all; SHA-256 stays the authority whenever
   either moved. Files touched within the last two seconds are still hashed, so a coarse
   filesystem clock cannot hide an edit.
-- YAML goes through libyaml when the PyYAML build provides it — 5.5× faster in both
+- YAML goes through libyaml when the PyYAML build provides it: 5.5× faster in both
   directions, with a silent fallback to the pure-Python implementation.
 
-**Unchanged** — `pyrefman-crossref` has no code change; it is bumped so both packages stay
+**Unchanged**: `pyrefman-crossref` has no code change; it is bumped so both packages stay
 in step.
 
-## 0.1.0a2 — 2026-12-05
+## 0.1.0a2 (2026-12-05)
 
 Found by running the importer over 1,126 real `.bib` files from the JabRef, papers, papis
 and coBib test corpora.
 
 **Fixed**
 
-- A `.bib` file no longer has to be UTF-8. UTF-16 (with BOM) and Windows-1252 are read too —
+- A `.bib` file no longer has to be UTF-8. UTF-16 (with BOM) and Windows-1252 are read too:
   ten of the 1,126 files failed outright before, all of them exports from older tools.
 - Parse failures now read as `line 6: Duplicate entry key 'Smith2020'` instead of
   `<bibtexparser.model.DuplicateBlockKeyBlock object at 0x7f…>`.
 
-**Unchanged** — `pyrefman-crossref` has no code change in this release; it is bumped so both
+**Unchanged**: `pyrefman-crossref` has no code change in this release; it is bumped so both
 packages stay in step.
 
-## 0.1.0a1 — 2026-12-05
+## 0.1.0a1 (2026-12-05)
 
 First alpha. The API may still change between alpha releases; no migration path is promised.
 
-**Added — `pyrefman`**
+**Added: `pyrefman`**
 
 - `ReferenceManager` with ten methods: `add` (with fields or an identifier), `import_from`,
   `export_to`, `find`, `merge`, `cite`, `attach`, `rename`, `organize`, `reconcile`.
@@ -1262,7 +1262,7 @@ First alpha. The API may still change between alpha releases; no migration path 
 - Identity as a UUID inside the record, citation keys as changeable aliases, and unique keys
   across both.
 - Duplicate detection by identifier (DOI, ISBN, arXiv) and by normalised title; merging with
-  per-field precedence — manual beats identifier beats BibTeX beats PDF.
+  per-field precedence: manual beats identifier beats BibTeX beats PDF.
 - BibTeX import and export through `bibtexparser`, with type mapping and a report of what was
   skipped.
 - File layouts as a replaceable plugin; `organize()` moves a library onto a new one.
@@ -1273,7 +1273,7 @@ First alpha. The API may still change between alpha releases; no migration path 
 - Author-year and numeric citations.
 - A SQLite repository as an opt-in alternative to files (see ADR-0004 for what it costs).
 
-**Added — `pyrefman-crossref`**
+**Added: `pyrefman-crossref`**
 
 - A Crossref resolver: `manager.add(identifier="10.1038/nphys1170")` fills a reference from
   the DOI, registering itself through `pyrefman.resolvers`.
@@ -1285,4 +1285,4 @@ First alpha. The API may still change between alpha releases; no migration path 
 - Layouts govern where records live, not where attachments live.
 - Crossref mapping covers the fields a citation needs; relations, licences, funders and JATS
   abstracts are not mapped.
-- No CLI and no sync between machines — both are out of scope by design.
+- No CLI and no sync between machines: both are out of scope by design.

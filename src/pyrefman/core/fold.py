@@ -17,8 +17,8 @@ FOLD_VERSION = 1
 
 
 #: The combining marks that carry a Latin letter's accent. NFKD keeps them apart from the
-#: letter, so removing these alone folds ``é`` to ``e`` while a Japanese voicing mark —
-#: which sits outside this block — survives and ``か`` stays apart from ``が``.
+#: letter, so removing these alone folds ``é`` to ``e`` while a Japanese voicing mark
+#: (which sits outside this block) survives and ``か`` stays apart from ``が``.
 _LATIN_COMBINING = range(0x0300, 0x0370)
 
 

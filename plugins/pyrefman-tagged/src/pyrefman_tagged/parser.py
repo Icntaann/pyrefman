@@ -152,7 +152,7 @@ def _records(text: str, dialect: Dialect) -> list[dict[str, list[str]]]:
 
     A tag line opens a value; an indented line continues the field above it. The parts are
     left separate, because a continuation is a wrapped title in one field and a second
-    author in another — the field's role, not the splitter, decides how to join them.
+    author in another; the field's role, not the splitter, decides how to join them.
     """
     records: list[dict[str, list[str]]] = []
     current: dict[str, list[str]] = {}

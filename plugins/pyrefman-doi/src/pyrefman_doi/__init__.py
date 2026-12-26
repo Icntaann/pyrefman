@@ -195,7 +195,7 @@ class DoiResolver:
         ``"doi"``, recorded as the provenance origin. The service is doi.org, not the
         registration agency behind it (ADR-0010).
     schemes : tuple of str
-        ``("doi",)`` — the only scheme it answers for.
+        ``("doi",)``, the only scheme it answers for.
     priority : int
         ``10``. A more specific resolver that returns richer fields claims a lower
         number and answers first; this one is the fallback for every agency.

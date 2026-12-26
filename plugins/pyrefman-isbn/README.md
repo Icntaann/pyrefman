@@ -34,7 +34,7 @@ source and depending on this package:
 
 Install the ones you want beside this package. Their entry points register themselves, and
 among the resolvers that claim `isbn` the lowest `priority` is asked first, so installing
-more than one chains them in a stated order rather than in installation order — no
+more than one chains them in a stated order rather than in installation order; no
 configuration file and no constructor argument decides it (ADR-0014). A source that does
 not know the ISBN says so, and the next one is asked.
 

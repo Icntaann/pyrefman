@@ -211,7 +211,7 @@ def _field(reference: Reference, name: str) -> str:
 
     A list or a mapping in a scalar slot would otherwise be written as its Python repr
     (``['1', '2']``), which no reader can use. Those values are left out instead; the
-    fields that are repeatable in CSL — names and keywords — have their own writer.
+    fields that are repeatable in CSL (names and keywords) have their own writer.
     """
     value = reference.fields.get(name)
     if isinstance(value, str):

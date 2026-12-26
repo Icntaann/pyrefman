@@ -39,7 +39,7 @@ class OpenLibraryResolver:
         ``"isbn-openl"``, recorded as the provenance origin of the fields: several
         resolvers answer ``isbn``, so the record says which one did.
     schemes : tuple of str
-        ``("isbn",)`` — the only scheme it answers for.
+        ``("isbn",)``, the only scheme it answers for.
     priority : int
         ``10``. Every ISBN source states a number, and the lowest is asked first; a miss
         passes to the next, so installing two sources chains them (ADR-0014).
@@ -64,8 +64,8 @@ class OpenLibraryResolver:
         Returns
         -------
         fields : dict or None
-            CSL fields, the canonical ``ISBN`` and — when the ten-digit scheme has one —
-            its ten-digit twin under ``custom.identifiers``. ``None`` on failure.
+            CSL fields, the canonical ``ISBN``, and its ten-digit twin under
+            ``custom.identifiers`` when the ten-digit scheme has one. ``None`` on failure.
         error : str or None
             A sentence naming Open Library and the ISBN: no record, an HTTP status, a
             timeout or a body not understood. ``None`` on success.

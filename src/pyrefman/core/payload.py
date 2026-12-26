@@ -1,7 +1,7 @@
 """What a plugin says about fields, in one shape for both channels.
 
-An importer and a resolver both answer the same question — which CSL fields describe this
-work, and where did each value come from — so they hand back the same value. The ports stay
+An importer and a resolver both answer the same question (which CSL fields describe this
+work, and where did each value come from), so they hand back the same value. The ports stay
 separate: one reads a file, the other asks a register, and their failures differ. What they
 *return* is this.
 """
@@ -24,7 +24,7 @@ class FieldPayload:
     origin : str
         The name recorded as provenance origin for every field without an override.
     field_origins : dict
-        Per-field overrides of ``origin`` — a PDF that read the title from XMP and the
+        Per-field overrides of ``origin``: a PDF that read the title from XMP and the
         author from the document information dictionary says so here.
     custom : dict
         Our own extra slots, stored under ``custom.refman``: identifiers CSL has no field
@@ -57,7 +57,7 @@ def split_custom(custom: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]
         Every other key, ready for ``Reference.foreign_custom``.
     ignored : list of str
         Model-owned keys that were in the block. A file may not claim aliases, attachments,
-        collections or provenance — those describe this record's place and history, and an
+        collections or provenance: those describe this record's place and history, and an
         attachment taken from a file would become deletable by this library.
     """
     ours = custom.get("refman")
@@ -79,7 +79,7 @@ def reference_from(payload: FieldPayload, *, key: str, type: str) -> Reference:
         The citation key to start with. Empty means "derive one"; the library makes it
         unique before it writes.
     type : str
-        CSL type. A payload that carries its own ``type`` field has it ignored here — the
+        CSL type. A payload that carries its own ``type`` field has it ignored here; the
         caller has already read it, because the model owns the slot.
 
     Returns

@@ -36,7 +36,7 @@ class QuerySyntaxError(ValueError):
 
     Notes
     -----
-    A word that merely looks like a field — ``Nature: a review``, ``10.1234/x`` — is a
+    A word that merely looks like a field (``Nature: a review``, ``10.1234/x``) is a
     term, not an error. Only text that cannot be read as any query raises.
     """
 
@@ -124,7 +124,7 @@ class Query:
     """A question about which references match.
 
     The set of nodes is closed: a query that matches everything, a bare term, a field query,
-    and the three ways to combine them — :class:`And`, :class:`Or` and :class:`Not`
+    and the three ways to combine them: :class:`And`, :class:`Or` and :class:`Not`
     (ADR-0019). Every node is immutable and hashable, so a query can be compared, reused
     and printed back as text. ``&`` conjoins, ``|`` disjoins and ``~`` negates, and each
     one canonicalises the node it builds.
@@ -180,8 +180,8 @@ class Query:
             A field name the register knows, in any case. An alias resolves to the field
             it names.
         operator : str, optional
-            One of the operators the field admits — ``==``, ``^``, ``~``, ``>``, ``>=``,
-            ``<`` or ``<=``. Empty, the default, compares the way the field's kind says.
+            One of the operators the field admits (``==``, ``^``, ``~``, ``>``, ``>=``,
+            ``<`` or ``<=``). Empty, the default, compares the way the field's kind says.
         value : str
             The value to compare the field's own value against, as a caller would type it.
 
@@ -229,7 +229,7 @@ class Query:
     def from_text(cls, text: str) -> Query:
         """Read the text form of a query.
 
-        Empty text — nothing typed, or only whitespace — is the query that matches every
+        Empty text (nothing typed, or only whitespace) is the query that matches every
         record. ``field:value`` names a field the register knows, with an operator after
         the colon when the value carries one; a word whose head is not a register name is a
         bare term, colon and all, so ``Nature: a review`` searches for its three words.
@@ -670,7 +670,7 @@ class Not(Query):
 
     There is one way to say no: ``not term`` and ``-term`` build this node, and the value
     holds no negative operator of its own. A reference matches when its child does not, and
-    the negation itself contributes nothing to the rank — a record is placed by what it was
+    the negation itself contributes nothing to the rank: a record is placed by what it was
     found by, never by what it was not found by.
 
     Attributes

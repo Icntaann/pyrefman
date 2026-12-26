@@ -49,7 +49,7 @@ An ISBN-13 wins over an ISBN-10 whatever their order. A date is the first `$c` t
 year, and `leader` position 7 decides a `book` from an `article`/`chapter` when no host item
 does. Language codes are the MARC three-letter codes; the common ones are narrowed to their
 two-letter CSL form and any other code is kept as written. A `008` shorter than MARC's fixed
-40 characters — the DNB fixtures are — still yields its language when it carries a known code.
+40 characters, as the DNB fixtures are, still yields its language when it carries a known code.
 Only the first `041 $a` becomes CSL's `language`; further codes have no field of their own
 and are named in the report once for the record.
 
@@ -65,7 +65,7 @@ nothing raises.
 ## What it deliberately does not do
 
 Import only, in this release: there is no MARCXML exporter. Binary MARC and MAB2 are out of
-scope, and so is the rest of the MARC element universe — `leader`, `008` and the tags in the
+scope, and so is the rest of the MARC element universe: `leader`, `008` and the tags in the
 table above are read, everything else is named in the report. DOI (`024`) and notes (`500`,
 `505`) are not mapped.
 

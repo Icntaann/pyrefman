@@ -1,6 +1,6 @@
 """The Zotero RDF tables, exercised row by row.
 
-Zotero names a record's type twice — in its own ``z:itemType`` and in the RDF class — and
+Zotero names a record's type twice: in its own ``z:itemType`` and in the RDF class. It
 names a creator list by the property it hangs under. Each row is one small RDF/XML item on
 import, and one exported document checked for the literal or property the row promises.
 """

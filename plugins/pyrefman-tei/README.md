@@ -63,8 +63,8 @@ The exporter writes a single document. Its root is `<TEI>` in the namespace
 
 ## Where each field goes
 
-A CSL type that describes part of a larger work — a journal article, a chapter, a
-conference paper, a webpage — is **analytic**. Its own title, authors and DOI sit in
+A CSL type that describes part of a larger work (a journal article, a chapter, a
+conference paper, a webpage) is **analytic**. Its own title, authors and DOI sit in
 `<analytic>`, and the journal or book it belongs to sits in `<monogr>`. Every other type,
 such as a book or a thesis, is **monographic**: title, authors and DOI sit in `<monogr>`
 and no `<analytic>` is written.

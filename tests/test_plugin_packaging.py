@@ -203,8 +203,8 @@ def test_each_plugin_is_installed_with_the_entry_points_it_declares() -> None:
 
 
 #: The Zotero RDF importer and exporter moved into ``pyrefman-zotero`` before either
-#: distribution shipped, so both spellings of the retired name — the distribution and the
-#: module — must be gone from the tree.
+#: distribution shipped, so both spellings of the retired name (the distribution and the
+#: module) must be gone from the tree.
 _RETIRED = ("pyrefman-zotero-rdf", "pyrefman_zotero_rdf")
 
 #: A tracked file the retired name may survive in: the changelog has to record the name the

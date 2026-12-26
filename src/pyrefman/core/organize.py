@@ -24,7 +24,7 @@ class Move:
 
 @dataclass
 class OrganizeReport:
-    """What ``organize()`` did — empty when every record already sat where it belongs.
+    """What ``organize()`` did, empty when every record already sat where it belongs.
 
     Attributes
     ----------
@@ -36,7 +36,7 @@ class OrganizeReport:
     """
 
     moves: list[Move] = field(default_factory=list)
-    #: Attachments given the name the layout asks for — planned, then carried out.
+    #: Attachments given the name the layout asks for, planned and then carried out.
     renames: list[Move] = field(default_factory=list)
 
     @property

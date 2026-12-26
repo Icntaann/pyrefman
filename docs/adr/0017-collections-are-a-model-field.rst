@@ -3,7 +3,7 @@ Collections are a model field, not a directory
 
 Zotero files an item into collections: nested folders, many per item, stored apart from the
 item's metadata. pyrefman has no equivalent, and putting collections into the directory tree
-would make the Layout answer a question it should not own — one directory has one parent,
+would make the Layout answer a question it should not own: one directory has one parent,
 while an item may sit in five collections, and moving an item between collections would move
 its files.
 

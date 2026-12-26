@@ -169,7 +169,7 @@ class ImportReport:
         Citation key to the lines in :attr:`warnings` that are about that one record, in
         the order they were reported. An index into :attr:`warnings`, not a second
         narrative: the sentences are the same ones. A warning that belongs to no single
-        record — a skipped file, a library name with no CSL counterpart — is in
+        record (a skipped file, a library name with no CSL counterpart) is in
         :attr:`warnings` alone. Keeps insertion order, so the records read first list
         first.
     """

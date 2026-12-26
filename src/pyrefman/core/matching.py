@@ -14,7 +14,7 @@ _WHITESPACE = re.compile(r"\s+")
 
 
 def identifiers_of(fields: dict[str, Any]) -> list[tuple[str, str]]:
-    """Every identifier present, normalised — not just the first.
+    """Every identifier present, normalised, not just the first.
 
     A work with a DOI and an ISBN is still the same work when only one of them matches.
 
@@ -40,7 +40,7 @@ def identifiers_of(fields: dict[str, Any]) -> list[tuple[str, str]]:
 def normalise_title(title: str) -> str:
     """Fold a title to what makes two spellings comparable.
 
-    Lowercased, transliterated, punctuation dropped, whitespace collapsed — so that
+    Lowercased, transliterated, punctuation dropped and whitespace collapsed, so that
     ``On Widgets`` and ``on widgets.`` are the same work.
 
     Parameters

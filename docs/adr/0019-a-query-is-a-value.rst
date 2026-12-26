@@ -2,12 +2,12 @@ A query is a value
 ==================
 
 ``find`` took a string and asked whether it occurred somewhere in the title, the keys or the
-names. That is not what a reader of Zotero or Calibre types — they type ``author:smith
-year:>=2020`` — and it is not something a program can build without assembling text and
+names. That is not what a reader of Zotero or Calibre types (they type ``author:smith
+year:>=2020``) and it is not something a program can build without assembling text and
 escaping it by hand.
 
-**Decision: a Query is a value.** A small closed set of immutable nodes — a bare term, a
-field query, and the three ways to combine them — with a text form that parses into it and
+**Decision: a Query is a value.** A small closed set of immutable nodes (a bare term, a
+field query, and the three ways to combine them) with a text form that parses into it and
 prints back out of it, the two directions inverse. The text is a serialisation of the value,
 not the model. Every operator is positive and negation is one node, so there is exactly one
 way to say "not".
@@ -16,7 +16,7 @@ way to say "not".
 query apart, and every programmatic caller would have to escape text. A filter API alone
 would be pleasant in Python and unusable on a command line. Hiding the nodes behind a single
 façade type would remove decomposition while freezing the grammar just the same. Adopting
-Lucene or SQL syntax would import semantics we do not want — prefix matching with wildcards,
+Lucene or SQL syntax would import semantics we do not want: prefix matching with wildcards,
 or a foreign notion of what a field is.
 
 *Consequences.* The node set is a public contract and is written down in the spec. The

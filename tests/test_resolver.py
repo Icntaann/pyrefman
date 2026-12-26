@@ -1,4 +1,4 @@
-"""An identifier alone is enough to create a reference — when a resolver can answer."""
+"""An identifier alone is enough to create a reference when a resolver can answer."""
 
 from __future__ import annotations
 

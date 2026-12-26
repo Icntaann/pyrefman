@@ -1,7 +1,7 @@
 """The Zotero RDF tables as agreed.
 
-Frozen once from the source, so a row that changes there fails here. That is the
-point: a table edit is a contract edit and must show up in the diff. The item type table
+Frozen once from the source, so a row that changes there fails here: a table edit is
+a contract edit and must show up in the diff. The item type table
 is not frozen here any more: it is ``pyrefman_zotero.mapping.ITEM_TYPES``, shared with the
 library reader and frozen in ``test_zotero_mapping_table_contract.py``. The row walk in
 ``test_zotero_tables.py`` is what proves this reader reads that table.

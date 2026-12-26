@@ -308,7 +308,7 @@ class Searcher(Protocol):
     -----
     The core hands the searcher the same :class:`Query <pyrefman.core.query.Query>` value
     it evaluates. Whatever comes back is passed through ``matches`` and ordered by
-    ``rank``, so neither the searcher's filter nor its order can change the answer — only
+    ``rank``, so neither the searcher's filter nor its order can change the answer, only
     how much there is to evaluate.
     """
 
@@ -350,7 +350,7 @@ class SearchStatusProvider(Protocol):
         Returns
         -------
         SearchStatus
-            ``mode`` names what answers — the scan, the stored text or an index over it —
+            ``mode`` names what answers (the scan, the stored text or an index over it),
             ``current`` says whether that is up to date, and ``problem`` says why not.
         """
 
