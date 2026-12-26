@@ -22,20 +22,56 @@ python -m pyrefman_cli --version
 
 ## Choosing the library
 
-Every command except `--version` needs a library directory. Name it with `--library PATH`
-or the `PYREFMAN_LIBRARY` environment variable; there is no default directory and no
-configuration file. The path must already be a directory: a missing path, a file or an
-unset variable exits 3 with the `library` error code, and the command never creates a
-directory. An empty directory is a valid empty library and stays empty after a read.
+Every command except `--help` and `--version` needs a library directory. Name it with
+`--library PATH`, the `PYREFMAN_LIBRARY` environment variable, or the `library` key in the
+configuration file; there is no default directory. The path must already be a directory: a
+missing path, a file or an unset value exits 3 with the `library` error code, and the
+command never creates a directory. An empty directory is a valid empty library and stays
+empty after a read.
 
-`--library` wins over `PYREFMAN_LIBRARY`. The global options `--library`, `--json` and
-`--version` are accepted before or after the subcommand:
+`--library` wins over `PYREFMAN_LIBRARY`, which wins over the configured `library`. The
+global options `--config`, `--no-config`, `--library`, `--json` and `--version` are accepted
+before or after the subcommand:
 
 ```sh
 pyrefman --library ~/library find author:smith
 pyrefman find author:smith --library ~/library --json
 PYREFMAN_LIBRARY=~/library pyrefman show smith2020
+pyrefman --config ~/work/refman.toml find author:smith
 ```
+
+## Configuration
+
+The CLI reads one optional, read-only TOML configuration file. The default path is
+`$XDG_CONFIG_HOME/pyrefman/config.toml` when `XDG_CONFIG_HOME` is set and
+`~/.config/pyrefman/config.toml` otherwise; a missing default file is not an error.
+`--config PATH` overrides the default, `PYREFMAN_CONFIG` names a file when the flag is
+absent, and `--no-config` ignores the default file and `PYREFMAN_CONFIG`. `--config` wins
+over `PYREFMAN_CONFIG`, which wins over the default; combining `--no-config` with `--config`
+is a usage error.
+
+The file has two flat top-level keys, both optional:
+
+```toml
+library = "~/library"
+unique_keys = false
+```
+
+`library` is a string supplying the default library directory; it is overridden by
+`--library` and `PYREFMAN_LIBRARY` and follows the same rules as the flag (`~` is expanded,
+a relative path is resolved against the current directory, the path must already be a
+directory, and nothing is created). `unique_keys` is a boolean passed to the façade and
+defaults to `true`. An empty file is valid; a missing key keeps its default. Unknown keys,
+wrong types and an unreadable or malformed file exit 2 with `usage`, naming the file and
+the key or parse error. An explicitly named (`--config` or `PYREFMAN_CONFIG`) missing file
+is also exit 2, and an empty `library` value is rejected the same way. Without `--json`
+the error is a plain line on stderr; with `--json` it is the usual JSON Lines error object.
+
+The configuration is read for every command that needs a library, even when `--library` or
+`PYREFMAN_LIBRARY` supplies the path, so `unique_keys` is always honoured unless
+`--no-config` is passed. `--version` and `--help` never read it. The file is never written,
+and secrets do not belong in it. Changes to the file take effect on the next invocation;
+there is no live reload.
 
 ## Origins and Sources
 
