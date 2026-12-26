@@ -14,9 +14,9 @@ otherwise ``~/.config/pyrefman/config.toml``, and it is read only when it exists
 ``--config PATH`` beats ``PYREFMAN_CONFIG``, which beats that default; ``--no-config``
 ignores all of them. An empty ``--config ""`` and combining ``--no-config`` with
 ``--config`` are usage errors (exit 2); an empty ``PYREFMAN_CONFIG`` is treated as unset.
-The only top-level keys are ``library`` (a non-empty string) and ``unique_keys`` (a
-boolean). Missing keys keep the existing behaviour: there is no default library, and
-``unique_keys`` is ``true``. Unknown keys, wrong types, and an unreadable or malformed file
+The only top-level keys are ``library`` (a non-empty string, ``~/Library`` when absent) and
+``unique_keys`` (a boolean, ``true`` when absent). Unknown keys, wrong types, and an
+unreadable or malformed file
 named explicitly or found at the default path exit 2 with ``usage``; a missing default
 file is not an error. A configured ``library`` follows the rules of ``--library`` (``~``
 is expanded, a relative path is resolved against the current directory, the path must

@@ -285,15 +285,14 @@ def _accept_extras(args: argparse.Namespace, extras: list[str]) -> None:
 
 def _resolve_library(args: argparse.Namespace, config: CliConfig) -> Path:
     """Choose the library from the flag, the environment, configuration and validate it."""
-    chosen: str | None = getattr(args, "library", None)
-    if chosen is None:
+    chosen = config.library
+    option = getattr(args, "library", None)
+    if option is not None:
+        chosen = option
+    else:
         environment = os.environ.get("PYREFMAN_LIBRARY")
-        chosen = environment if environment else config.library
-    if chosen is None:
-        raise CliError(
-            "library",
-            "no library: pass --library PATH, set PYREFMAN_LIBRARY or configure library",
-        )
+        if environment:
+            chosen = environment
     if chosen == "":
         raise CliError("library", "--library requires a non-empty PATH")
     path = resolve_path(str(chosen))

@@ -100,7 +100,7 @@ def test_missing_default_config_is_not_an_error_and_creates_nothing(
     assert not xdg.exists()
 
 
-def test_missing_default_config_with_no_library_exits_3(
+def test_missing_default_config_and_missing_default_library_exits_3(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     code = main(["find"])
@@ -109,7 +109,24 @@ def test_missing_default_config_with_no_library_exits_3(
     assert code == 3
     assert captured.out == ""
     assert "library" in captured.err.lower()
+    assert "~/Library" in captured.err
     assert not (tmp_path / "xdg").exists()
+    assert not (tmp_path / "home" / "Library").exists()
+
+
+def test_default_library_is_used_when_nothing_names_one(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = tmp_path / "home" / "Library"
+    library.mkdir(parents=True)
+    add_reference(ReferenceManager(library), "smith2020")
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "smith2020  article-journal  On Widgets  2020\n"
+    assert captured.err == ""
 
 
 def test_library_option_wins_over_environment_and_config(
@@ -195,15 +212,32 @@ def test_empty_config_file_without_a_library_exits_3(
     assert code == 3
     assert captured.out == ""
     assert "library" in captured.err.lower()
+    assert "~/Library" in captured.err
+
+
+def test_empty_config_file_uses_the_default_library(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = tmp_path / "home" / "Library"
+    library.mkdir(parents=True)
+    add_reference(ReferenceManager(library), "smith2020")
+    write_config(tmp_path / "xdg", "")
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "smith2020  article-journal  On Widgets  2020\n"
+    assert captured.err == ""
 
 
 def test_configured_library_expands_tilde(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    library = tmp_path / "home" / "library"
+    library = tmp_path / "home" / "Library"
     library.mkdir(parents=True)
     add_reference(ReferenceManager(library), "smith2020")
-    write_config(tmp_path / "xdg", 'library = "~/library"\n')
+    write_config(tmp_path / "xdg", 'library = "~/Library"\n')
 
     code = main(["find"])
 
@@ -1083,6 +1117,25 @@ def test_no_config_ignores_pyrefman_config(
     assert code == 3
     assert captured.out == ""
     assert "library" in captured.err.lower()
+    assert "~/Library" in captured.err
+
+
+def test_no_config_falls_back_to_the_default_library(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    configured_library = _configured_library(tmp_path, "configured-library")
+    add_reference(ReferenceManager(configured_library), "configured2020")
+    default_library = tmp_path / "home" / "Library"
+    default_library.mkdir(parents=True)
+    add_reference(ReferenceManager(default_library), "home2020")
+    write_config(tmp_path / "xdg", f'library = "{configured_library}"\n')
+
+    code = main(["--no-config", "find"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "home2020  article-journal  On Widgets  2020\n"
+    assert captured.err == ""
 
 
 def test_no_config_with_config_exits_2_with_usage(

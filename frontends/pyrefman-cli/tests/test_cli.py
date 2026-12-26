@@ -99,6 +99,7 @@ def test_missing_library_exits_3_with_library_code(
     assert code == 3
     assert captured.out == ""
     assert "library" in captured.err.lower()
+    assert "~/Library" in captured.err
 
 
 def test_non_existent_library_exits_3_and_is_not_created(

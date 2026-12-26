@@ -24,20 +24,21 @@ python -m pyrefman_cli --version
 
 Every command except `--help` and `--version` needs a library directory. Name it with
 `--library PATH`, the `PYREFMAN_LIBRARY` environment variable, or the `library` key in the
-configuration file; there is no default directory. The path must already be a directory:
-an explicitly empty `--library` value, a missing path, a file or an unset value exits 3
+configuration file; when none of them names one, `~/Library` is used. The path must already
+be a directory: an explicitly empty `--library` value, a missing path or a file exits 3
 with the `library` error code, and the command never creates a directory. A missing or
 empty `PYREFMAN_LIBRARY` is treated as unset and falls through to the configured
-`library`. An empty directory is a valid empty library and stays empty after a read.
+`library` (and then to `~/Library`). An empty directory is a valid empty library and stays
+empty after a read.
 
-`--library` wins over `PYREFMAN_LIBRARY`, which wins over the configured `library`. The
-global options `--config`, `--no-config`, `--library`, `--json` and `--version` are accepted
-before or after the subcommand:
+`--library` wins over `PYREFMAN_LIBRARY`, which wins over the configured `library` and the
+default `~/Library`. The global options `--config`, `--no-config`, `--library`, `--json` and
+`--version` are accepted before or after the subcommand:
 
 ```sh
-pyrefman --library ~/library find author:smith
-pyrefman find author:smith --library ~/library --json
-PYREFMAN_LIBRARY=~/library pyrefman show smith2020
+pyrefman --library ~/Library find author:smith
+pyrefman find author:smith --library ~/Library --json
+PYREFMAN_LIBRARY=~/Library pyrefman show smith2020
 pyrefman --config ~/work/refman.toml find author:smith
 ```
 
@@ -55,15 +56,16 @@ errors.
 The file has two flat top-level keys, both optional:
 
 ```toml
-library = "~/library"
+library = "~/Library"
 unique_keys = false
 ```
 
-`library` is a non-empty string supplying the default library directory; it is overridden by
-`--library` and `PYREFMAN_LIBRARY` and follows the same rules as the flag (`~` is expanded,
-a relative path is resolved against the current directory, the path must already be a
-directory, and nothing is created). `unique_keys` is a boolean passed to the façade and
-defaults to `true`. An empty file is valid; a missing key keeps its default. Unknown keys,
+`library` is a non-empty string supplying the library directory; it defaults to `~/Library`
+when the key is absent and is overridden by `--library` and `PYREFMAN_LIBRARY`. It follows
+the same rules as the flag (`~` is expanded, a relative path is resolved against the
+current directory, the path must already be a directory, and nothing is created).
+`unique_keys` is a boolean passed to the façade and defaults to `true`. An empty file is
+valid; a missing key keeps its default. Unknown keys,
 wrong types and an unreadable or malformed file exit 2 with `usage`, naming the file and
 the key or parse error. An explicitly named (`--config` or `PYREFMAN_CONFIG`) missing file
 is also exit 2, and an empty `library` value is rejected the same way. Without `--json`
@@ -163,9 +165,9 @@ The resulting reference is printed in the same text block as `show`, or as one r
 object under `--json`.
 
 ```sh
-pyrefman --library ~/library add --title "On Widgets" \
+pyrefman --library ~/Library add --title "On Widgets" \
   --author "Smith, Jane" --year 2020 --type article-journal --key smith2020
-pyrefman --library ~/library add --title "A Dataset" \
+pyrefman --library ~/Library add --title "A Dataset" \
   --field 'author=[{"literal": "World Health Organization"}]' --field volume=12
 ```
 

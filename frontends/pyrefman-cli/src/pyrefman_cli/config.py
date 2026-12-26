@@ -12,6 +12,9 @@ from .errors import CliError
 #: The top-level keys this version of the CLI accepts in its configuration file.
 KNOWN_KEYS: frozenset[str] = frozenset({"library", "unique_keys"})
 
+#: The library directory used when no flag, environment variable or key names one.
+DEFAULT_LIBRARY: str = "~/Library"
+
 
 @dataclass(frozen=True, kw_only=True)
 class CliConfig:
@@ -19,13 +22,13 @@ class CliConfig:
 
     Attributes
     ----------
-    library : str or None
-        The configured default library path, or ``None`` when the key is absent.
+    library : str
+        The configured library path; ``~/Library`` when the key is absent.
     unique_keys : bool
         Whether to rename colliding citation keys; ``True`` when the key is absent.
     """
 
-    library: str | None = None
+    library: str = DEFAULT_LIBRARY
     unique_keys: bool = True
 
 
@@ -147,6 +150,6 @@ def load_config(*, path_option: str | None = None, no_config: bool = False) -> C
     if unique_keys is not None and not isinstance(unique_keys, bool):
         raise _invalid_config(path, "key 'unique_keys' must be a boolean")
     return CliConfig(
-        library=library,
+        library=DEFAULT_LIBRARY if library is None else library,
         unique_keys=True if unique_keys is None else unique_keys,
     )
