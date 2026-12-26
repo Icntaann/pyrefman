@@ -55,11 +55,11 @@ def load_config() -> CliConfig:
         an unknown key, a wrong type or an empty ``library``.
     """
     path = default_config_path()
-    if not path.exists():
-        return CliConfig()
     try:
         with path.open("rb") as handle:
             data = tomllib.load(handle)
+    except FileNotFoundError:
+        return CliConfig()
     except OSError as error:
         raise CliError("usage", f"cannot read configuration file {path}: {error}") from error
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:

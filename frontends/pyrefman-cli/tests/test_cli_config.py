@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import json
+import os
 from pathlib import Path
 
 import pytest
 from cli_support import add_reference, new_library, write_config
-from pyrefman_cli import main
+from pyrefman_cli import __version__, main
 
 from pyrefman import ReferenceManager
+
+
+def _configured_library(tmp_path: Path, name: str = "library") -> Path:
+    library = tmp_path / name
+    library.mkdir()
+    return library
 
 
 def test_default_xdg_config_supplies_the_library(
@@ -24,3 +32,386 @@ def test_default_xdg_config_supplies_the_library(
     assert code == 0
     assert captured.out == "smith2020  article-journal  On Widgets  2020\n"
     assert captured.err == ""
+
+
+def test_home_fallback_config_supplies_the_library_when_xdg_is_unset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    write_config(tmp_path / "home" / ".config", f'library = "{library}"\n')
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "smith2020  article-journal  On Widgets  2020\n"
+    assert captured.err == ""
+
+
+def test_home_fallback_config_supplies_the_library_when_xdg_is_empty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+    monkeypatch.setenv("XDG_CONFIG_HOME", "")
+    write_config(tmp_path / "home" / ".config", f'library = "{library}"\n')
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "smith2020  article-journal  On Widgets  2020\n"
+    assert captured.err == ""
+
+
+def test_config_under_home_is_ignored_when_xdg_is_set(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home_library = _configured_library(tmp_path, "home-library")
+    add_reference(ReferenceManager(home_library), "home2020")
+    xdg_library = _configured_library(tmp_path, "xdg-library")
+    add_reference(ReferenceManager(xdg_library), "xdg2020")
+    write_config(tmp_path / "home" / ".config", f'library = "{home_library}"\n')
+    write_config(tmp_path / "xdg", f'library = "{xdg_library}"\n')
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert "xdg2020" in captured.out
+    assert "home2020" not in captured.out
+
+
+def test_missing_default_config_is_not_an_error_and_creates_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+    xdg = tmp_path / "xdg"
+
+    code = main(["--library", str(library), "find"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert "smith2020" in captured.out
+    assert captured.err == ""
+    assert not xdg.exists()
+
+
+def test_missing_default_config_with_no_library_exits_3(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 3
+    assert captured.out == ""
+    assert "library" in captured.err.lower()
+    assert not (tmp_path / "xdg").exists()
+
+
+def test_library_option_wins_over_environment_and_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    flag_library = _configured_library(tmp_path, "flag-library")
+    add_reference(ReferenceManager(flag_library), "flag2020")
+    environment_library = _configured_library(tmp_path, "environment-library")
+    add_reference(ReferenceManager(environment_library), "environment2020")
+    configured_library = _configured_library(tmp_path, "configured-library")
+    add_reference(ReferenceManager(configured_library), "configured2020")
+    write_config(tmp_path / "xdg", f'library = "{configured_library}"\n')
+    monkeypatch.setenv("PYREFMAN_LIBRARY", str(environment_library))
+
+    code = main(["--library", str(flag_library), "find"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert [line.split("  ", 1)[0] for line in captured.out.splitlines()] == ["flag2020"]
+
+
+def test_environment_wins_over_configured_library(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    environment_library = _configured_library(tmp_path, "environment-library")
+    add_reference(ReferenceManager(environment_library), "environment2020")
+    configured_library = _configured_library(tmp_path, "configured-library")
+    add_reference(ReferenceManager(configured_library), "configured2020")
+    write_config(tmp_path / "xdg", f'library = "{configured_library}"\n')
+    monkeypatch.setenv("PYREFMAN_LIBRARY", str(environment_library))
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert [line.split("  ", 1)[0] for line in captured.out.splitlines()] == ["environment2020"]
+
+
+def test_empty_config_file_is_accepted_and_creates_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+    config = write_config(tmp_path / "xdg", "")
+
+    code = main(["--library", str(library), "find"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert "smith2020" in captured.out
+    assert captured.err == ""
+    assert config.read_text(encoding="utf-8") == ""
+
+
+def test_empty_config_file_without_a_library_exits_3(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_config(tmp_path / "xdg", "")
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 3
+    assert captured.out == ""
+    assert "library" in captured.err.lower()
+
+
+def test_configured_library_expands_tilde(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = tmp_path / "home" / "library"
+    library.mkdir(parents=True)
+    add_reference(ReferenceManager(library), "smith2020")
+    write_config(tmp_path / "xdg", 'library = "~/library"\n')
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "smith2020  article-journal  On Widgets  2020\n"
+    assert captured.err == ""
+
+
+def test_configured_library_resolves_a_relative_path_against_the_cwd(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = tmp_path / "relative-library"
+    library.mkdir()
+    add_reference(ReferenceManager(library), "smith2020")
+    write_config(tmp_path / "xdg", 'library = "relative-library"\n')
+    monkeypatch.chdir(tmp_path)
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "smith2020  article-journal  On Widgets  2020\n"
+    assert captured.err == ""
+
+
+def test_configured_library_missing_path_exits_3_and_is_not_created(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    missing = tmp_path / "nested" / "missing-library"
+    write_config(tmp_path / "xdg", f'library = "{missing}"\n')
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 3
+    assert captured.out == ""
+    assert "library" in captured.err.lower()
+    assert not missing.exists()
+    assert not (tmp_path / "nested").exists()
+
+
+def test_configured_library_file_path_exits_3(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    not_a_directory = tmp_path / "not-a-directory"
+    not_a_directory.write_text("not a directory", encoding="utf-8")
+    write_config(tmp_path / "xdg", f'library = "{not_a_directory}"\n')
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 3
+    assert captured.out == ""
+    assert "not a directory" in captured.err
+
+
+def test_unique_keys_is_an_unknown_key_until_a_later_ticket(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = write_config(tmp_path / "xdg", "unique_keys = false\n")
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert str(config) in captured.err
+    assert "unique_keys" in captured.err
+
+
+def test_unknown_key_exits_2_usage_naming_file_and_key(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = write_config(tmp_path / "xdg", 'bogus = "value"\n')
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert str(config) in captured.err
+    assert "bogus" in captured.err
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "library = 42\n",
+        "library = true\n",
+        'library = ["a"]\n',
+        '[library]\npath = "x"\n',
+    ],
+)
+def test_wrong_library_type_exits_2_usage_naming_file_and_key(
+    tmp_path: Path, content: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = write_config(tmp_path / "xdg", content)
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert str(config) in captured.err
+    assert "library" in captured.err
+
+
+def test_empty_library_value_exits_2_usage_naming_file_and_key(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = write_config(tmp_path / "xdg", 'library = ""\n')
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert str(config) in captured.err
+    assert "library" in captured.err
+    assert "empty" in captured.err
+
+
+def test_malformed_config_exits_2_usage_naming_file_and_reason(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = write_config(tmp_path / "xdg", "library = [\n")
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert captured.err.startswith("error:")
+    assert str(config) in captured.err
+    assert "parse" in captured.err.lower()
+
+
+def test_unreadable_config_exits_2_usage_naming_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = tmp_path / "xdg" / "pyrefman" / "config.toml"
+    config.mkdir(parents=True)
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert str(config) in captured.err
+    assert "read" in captured.err.lower()
+
+
+def test_config_error_with_json_is_a_json_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = write_config(tmp_path / "xdg", 'bogus = "value"\n')
+
+    code = main(["--json", "find"])
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    lines = captured.err.splitlines()
+    assert len(lines) == 1
+    payload = json.loads(lines[0])
+    assert payload["error"]["code"] == "usage"
+    assert str(config) in payload["error"]["message"]
+    assert "bogus" in payload["error"]["message"]
+
+
+def test_malformed_config_is_read_when_the_flag_supplies_the_library(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    config = write_config(tmp_path / "xdg", "library = [\n")
+
+    code = main(["--library", str(library), "find"])
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert str(config) in captured.err
+
+
+def test_malformed_config_is_read_when_the_environment_supplies_the_library(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    monkeypatch.setenv("PYREFMAN_LIBRARY", str(library))
+    config = write_config(tmp_path / "xdg", "library = [\n")
+
+    code = main(["find"])
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert str(config) in captured.err
+
+
+def test_version_ignores_a_malformed_default_config(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_config(tmp_path / "xdg", "library = [\n")
+
+    code = main(["--version"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert __version__ in captured.out
+    assert captured.err == ""
+
+
+def test_help_ignores_a_malformed_default_config(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_config(tmp_path / "xdg", "library = [\n")
+
+    code = main(["--help"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert "usage: pyrefman" in captured.out
+    assert captured.err == ""
+
+
+def test_the_suite_isolates_the_user_configuration_environment(tmp_path: Path) -> None:
+    assert os.environ.get("XDG_CONFIG_HOME") == str(tmp_path / "xdg")
+    assert os.environ.get("HOME") == str(tmp_path / "home")
+    assert "PYREFMAN_CONFIG" not in os.environ
+    assert "PYREFMAN_LIBRARY" not in os.environ
