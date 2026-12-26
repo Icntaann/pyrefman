@@ -48,13 +48,15 @@ def _explicit_path(value: str) -> Path:
     return path
 
 
-def load_config(*, path_option: str | None = None) -> CliConfig:
+def load_config(*, path_option: str | None = None, no_config: bool = False) -> CliConfig:
     """Load the selected configuration file when it exists.
 
     Parameters
     ----------
     path_option : str or None, optional
         The ``--config`` value, or ``None`` when the option is absent.
+    no_config : bool, optional
+        Whether ``--no-config`` was given; ignores the environment and default file.
 
     Returns
     -------
@@ -68,6 +70,10 @@ def load_config(*, path_option: str | None = None) -> CliConfig:
         parsed, or when the existing file holds an unknown key, a wrong type or an
         empty ``library``.
     """
+    if no_config and path_option is not None:
+        raise CliError("usage", "--no-config and --config cannot be combined")
+    if no_config:
+        return CliConfig()
     if path_option is not None:
         if path_option == "":
             raise CliError("usage", "--config requires a non-empty PATH")

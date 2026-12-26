@@ -801,3 +801,80 @@ def test_config_option_with_empty_value_exits_2_usage(
     assert captured.err.startswith("error:")
     assert "config" in captured.err.lower()
     assert "empty" in captured.err.lower()
+
+
+def test_no_config_ignores_the_default_config_file_before_and_after_the_subcommand(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+    write_config(tmp_path / "xdg", "library = [\n")
+
+    before = main(["--no-config", "--library", str(library), "find"])
+    before_output = capsys.readouterr()
+    after = main(["find", "--no-config", "--library", str(library)])
+    after_output = capsys.readouterr()
+
+    assert before == 0
+    assert after == 0
+    assert before_output.out == "smith2020  article-journal  On Widgets  2020\n"
+    assert before_output.err == ""
+    assert after_output.out == before_output.out
+    assert after_output.err == ""
+
+
+def test_no_config_ignores_pyrefman_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = tmp_path / "broken.toml"
+    config.write_text("library = [\n", encoding="utf-8")
+    monkeypatch.setenv("PYREFMAN_CONFIG", str(config))
+
+    code = main(["--no-config", "find"])
+
+    captured = capsys.readouterr()
+    assert code == 3
+    assert captured.out == ""
+    assert "library" in captured.err.lower()
+
+
+def test_no_config_with_config_exits_2_with_usage(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    config = tmp_path / "project.toml"
+    config.write_text(f'library = "{library}"\n', encoding="utf-8")
+
+    code = main(["--no-config", "--config", str(config), "find"])
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert captured.err.startswith("error:")
+    assert "no-config" in captured.err
+    assert "--config" in captured.err
+
+
+def test_a_config_value_resembling_the_json_flag_does_not_select_json_errors(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code = main(["--config", "--json", "find"])
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert captured.err.startswith("error:")
+
+
+def test_version_ignores_an_explicit_malformed_config(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = tmp_path / "broken.toml"
+    config.write_text("library = [\n", encoding="utf-8")
+
+    code = main(["--config", str(config), "--version"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert __version__ in captured.out
+    assert captured.err == ""
