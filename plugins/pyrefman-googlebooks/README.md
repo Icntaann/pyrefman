@@ -36,8 +36,8 @@ the next one, so installing two sources chains them in the order the packages st
 
 This resolver declares `priority = 20`: an ISBN source declaring a lower number, such as an
 Open Library package, is asked first, and Google Books answers when that one does not know
-the book. The record's provenance says which resolver answered — `isbn-google` here, not a
-generic `isbn` — so a chained lookup still says where the fields came from.
+the book. The record's provenance says which resolver answered (`isbn-google` here, not a
+generic `isbn`), so a chained lookup still says where the fields came from.
 
 ## The 429 without an API key
 

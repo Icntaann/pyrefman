@@ -1,4 +1,4 @@
-"""pyrefman — reference management as a Python library."""
+"""pyrefman: reference management as a Python library."""
 
 from .api import ReferenceManager
 from .core.model import Attachment, Reference

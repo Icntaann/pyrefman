@@ -45,8 +45,8 @@ core and names everything else in the import report:
 | `rdf:type` `bf:Monograph` (book) or `bf:Serial` (serial) | CSL type `book` or `article-journal` |
 
 A creator label in the `Family, Given` form becomes a CSL family/given name; any other
-label becomes a literal. A contribution with a relator the importer does not map — a
-translator, say — is named in the report rather than guessed into an author.
+label becomes a literal. A contribution with a relator the importer does not map (a
+translator, say) is named in the report rather than guessed into an author.
 
 The Instance is not guessed from a position: each date, publisher and identifier comes
 from the first Instance that carries it. An Instance may be nested inside
@@ -59,7 +59,7 @@ fallback.
 Every element outside the table is named in one report line, counted once per file and not
 once per occurrence: a document with three `bf:adminMetadata` blocks reports
 `bf:adminMetadata (3)` in a single line. That line is the honest account of the ontology
-left behind — subjects, summaries, administrative metadata, media and extent, edition
+left behind: subjects, summaries, administrative metadata, media and extent, edition
 statements, electronic locators and relations included. The record imports anyway;
 nothing raises for the content.
 
@@ -83,7 +83,7 @@ only claimant; its `load` reports that it is not a BIBFRAME document.
 
 `export_to(path, fmt="bibframe")` writes one RDF/XML document holding one `bf:Work` and the
 `bf:Instance` that realises it per reference, linked by `bf:hasInstance` and
-`bf:instanceOf` and listed in library order — never one file per record:
+`bf:instanceOf` and listed in library order, never one file per record:
 
 | CSL | BIBFRAME |
 |---|---|

@@ -1,4 +1,4 @@
-"""A resolver can hand the record data CSL has no field for — without forging the rest."""
+"""A resolver can hand the record data CSL has no field for, without forging the rest."""
 
 from __future__ import annotations
 

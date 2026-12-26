@@ -1,8 +1,8 @@
 # pyrefman-tagged
 
 Imports tagged plain-text reference exports for
-[pyrefman](https://github.com/Icntaann/pyrefman). The formats in this family share a shape —
-`Tag value` lines and a blank line or end tag between records — so they share one parser;
+[pyrefman](https://github.com/Icntaann/pyrefman). The formats in this family share a shape
+(`Tag value` lines and a blank line or end tag between records), so they share one parser;
 each format is a dialect table. This package ships the ISI / Web of Science, RefWorks
 Tagged, Refer / BibIX and Ovid Tagged dialects under the `pyrefman.importers` entry points
 named `isi`, `refworks`, `refer` and `ovid`.
@@ -82,7 +82,7 @@ and bad bytes never raise.
 
 ## Detection
 
-The ISI importer claims `.txt` and `.isi` and declares two signatures — the literal
+The ISI importer claims `.txt` and `.isi` and declares two signatures: the literal
 `FN ISI Export Format` banner and a line-start `PT` tag. The RefWorks importer claims
 `.txt` with a line-start `RT` tag. The Refer importer claims `.txt` and declares the
 literal `%0 ` type line before a line-start percent tag, so its prefix outranks EndNote's

@@ -11,7 +11,7 @@ A library is a directory
    manager = ReferenceManager("library")
 
 Nothing is created until the first record. A record is one file, ``refman.csl.yaml``, inside a
-directory named after its identity — so the library survives a rename of anything a person can
+directory named after its identity, so the library survives a rename of anything a person can
 edit.
 
 Add a work
@@ -23,7 +23,7 @@ Add a work
        {"title": "On Widgets", "author": [{"family": "Smith", "given": "Jane"}]},
        type="article-journal",
    )
-   print(reference.citation_key)  # smith2020 — derived, unique, an alias
+   print(reference.citation_key)  # smith2020: derived, unique, an alias
    print(reference.id)  # the identity, which never changes
 
 Every field records its provenance ``origin``, ``"manual"`` for a caller unless the call
@@ -45,12 +45,12 @@ Files belong to the record
 .. code:: python
 
    attachment = manager.attach(reference.citation_key, "/tmp/widgets.pdf", origin="download")
-   print(attachment.path)  # 2020-smith2020/widgets.pdf — copied into the library
+   print(attachment.path)  # 2020-smith2020/widgets.pdf, copied into the library
    print(attachment.managed)  # True: the library owns it now
-   print(attachment.origin)  # download — what brought the file
+   print(attachment.origin)  # download: what brought the file
 
 An attached file moves with its record and is removed with it. A path the library did not copy
-— one you pointed at in an older version — stays ``managed=False`` and is never touched.
+(one you pointed at in an older version) stays ``managed=False`` and is never touched.
 
 Import and export
 -----------------
@@ -84,7 +84,7 @@ Does the library still follow its own layout?
    manager.organize(dry_run=True)  # what would move
    manager.organize()  # do it
 
-A library named by identity cannot fail this check — which is why that is the default.
+A library named by identity cannot fail this check, which is why that is the default.
 
 Cite and discover
 -----------------

@@ -1,7 +1,7 @@
 """Zotero's vocabulary onto CSL: item types, fields, creators and dates.
 
 The RDF importer and the library reader answer the same question over two different
-surfaces — a ``zotero.sqlite`` and an exported ``.rdf`` file — so the tables that decide
+surfaces (a ``zotero.sqlite`` and an exported ``.rdf`` file), so the tables that decide
 what a Zotero item *means* live here, once. A row added here changes both readers, which
 is the point: one change should never fix only half of Zotero.
 
@@ -228,7 +228,7 @@ def date_parts(text: str) -> list[list[int]]:
     that only carries a year.
 
     Two four-digit years joined by a slash or a dash are a range. Within a single date a
-    part that CSL cannot hold — a month outside 1–12, a day outside 1–31 — is not read at
+    part that CSL cannot hold (a month outside 1–12, a day outside 1–31) is not read at
     all: the invalid part and anything that depends on it are dropped, so ``2010-13`` is
     the year 2010 rather than the thirteenth month of it.
 

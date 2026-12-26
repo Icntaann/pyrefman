@@ -1,6 +1,6 @@
 """The MARC tables, exercised row by row.
 
-MARC has no type table — the leader and the host item decide — but it does have a set of
+MARC has no type table (the leader and the host item decide), but it does have a set of
 tags this importer takes and a language code table. Each row is one small MARCXML record;
 the case reads the field or the report line that row is responsible for.
 """

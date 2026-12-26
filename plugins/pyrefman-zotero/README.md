@@ -31,13 +31,13 @@ EndNote, because a blank reference is worse than a reported omission.
 
 ## Reading a live library
 
-`import_source("zotero")` imports every item of every non-feed library — the personal
-library, the publications library and every group library — straight out of Zotero's
+`import_source("zotero")` imports every item of every non-feed library (the personal
+library, the publications library and every group library) straight out of Zotero's
 database. There is no export step to repeat and no need to close Zotero.
 
 The path you give `ReferenceManager` is the new library, not Zotero's. Everything lands
-under that root, one directory per record — `<root>/<id>/refman.csl.yaml` with the copied
-files beside it — while Zotero's data directory is only read. A linked file stays where it
+under that root, one directory per record (`<root>/<id>/refman.csl.yaml` with the copied
+files beside it), while Zotero's data directory is only read. A linked file stays where it
 is and `organize()` never moves it.
 
 ```python
@@ -68,14 +68,14 @@ in the data directory and then its parent, the legacy layout where the database 
 profile's `zotero/` folder.
 
 A report names every item it left behind, with a closing count: `3 items skipped: 1 in the
-trash, 1 under an item in the trash, 1 without a title`. A line about one record — an
-attachment whose file is gone, a note with no text — carries the citation key the record was
+trash, 1 under an item in the trash, 1 without a title`. A line about one record (an
+attachment whose file is gone, a note with no text) carries the citation key the record was
 accepted under and is also in `report.record_warnings` under that key, so a caller can show
 what a single record lost without reading the whole list.
 
 - **Which items.** An ordinary item becomes a record carrying its CSL item type and its
-title. A note or attachment that hangs on no item becomes a File record of its own — a
-Reference of CSL type `document`, titled with its file name — while an item that yields no
+title. A note or attachment that hangs on no item becomes a File record of its own (a
+Reference of CSL type `document`, titled with its file name), while an item that yields no
 file, such as an embedded image or a URL-only attachment, is not a record. A note on an item
 arrives as a Markdown file on that item instead.
 - **The trash.** An item in Zotero's trash is skipped, and so is a child of a trashed item,
@@ -116,7 +116,7 @@ with the rest of the trash.
 
 The same bytes reach a record once: `attach()` compares the digest, so two attachment rows
 that point at one file, or a second import of the same library, add no second copy. Two
-different records each own their own copy — that is not a duplicate.
+different records each own their own copy; that is not a duplicate.
 
 ### Notes
 
@@ -131,13 +131,13 @@ never the source: Zotero stores the note's first 120 characters there for its ow
 | The first note written | `<item key>-note.md` |
 | The *n*-th note written | `<item key>-note-<n>.md` |
 
-The name comes from the Zotero key of the item the note hangs on — the eight-character key
-that also names its `storage/` folder — not from the citation key: a citation key is derived
+The name comes from the Zotero key of the item the note hangs on (the eight-character key
+that also names its `storage/` folder), not from the citation key: a citation key is derived
 and may be suffixed, so the same note would land under a different name on a second import.
 The number counts the notes that became a file, so neither a trashed note nor one with no
 text consumes one: the first note written is always `<item key>-note.md`, and a note whose
-bytes repeat another's does not renumber the rest. A note with no text — the default note a
-new one starts as, or whitespace alone — is never written as an empty file; it is named in
+bytes repeat another's does not renumber the rest. A note with no text (the default note a
+new one starts as, or whitespace alone) is never written as an empty file; it is named in
 the report instead: `note NOTE0007: no text; skipped`.
 
 The file is a managed attachment like a stored one, so `organize()` moves it with the
@@ -150,7 +150,7 @@ dependency.
 ### Stand-alone items
 
 Zotero lets an attachment or a note stand alone: a PDF dragged straight into the library, a
-note written without an item. Each one that yields a file becomes a **File record** — a
+note written without an item. Each one that yields a file becomes a **File record**, a
 Reference of CSL type `document` whose title is the file's name and whose Attachment is the
 file (ADR-0018). It is a record like any other: `find()` matches its title, `rename()`
 renames it, `organize()` moves it with its file, and an exporter writes it.
@@ -184,7 +184,7 @@ that came from a stand-alone item. A File record that folded into a known record
 
 Zotero's filing survives the import. Each item arrives carrying the full slash-separated
 path of every collection it is in, such as `Konferenzen` and `Konferenzen/2024`, and the
-library stores them on the record's own `collections` field — not in a directory and not in
+library stores them on the record's own `collections` field: not in a directory and not in
 the citation data.
 
 - **The full path, never a leaf.** `Konferenzen/2024` stays distinguishable from a
@@ -199,7 +199,7 @@ while the item's other memberships stay.
 - **An empty collection creates nothing.** Only a `collectionItems` row yields a path, so a
 collection holding no item is never invented as a record, a directory or a path.
 - **File records carry their own.** A stand-alone attachment or note keeps the memberships
-Zotero stored for it. A child attachment or note has none of its own — Zotero forbids them —
+Zotero stored for it. A child attachment or note has none of its own (Zotero forbids them)
 and reaches the record of the item it belongs to, which already carries that item's filing.
 
 `import_source("zotero", collections="ignore")` drops every membership before the record is

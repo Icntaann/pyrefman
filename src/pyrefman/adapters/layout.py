@@ -55,7 +55,7 @@ class DefaultLayout:
         ``id`` is the identity without its dashes. Sixteen hex characters are enough
         that a collision is not worth a check: at ten thousand records the chance is
         below one in a hundred billion. A layout built on ``key`` or ``year`` instead
-        moves files whenever those change — allowed, but it needs ``organize()``
+        moves files whenever those change, which is allowed, but it needs ``organize()``
         afterwards.
 
         Parameters

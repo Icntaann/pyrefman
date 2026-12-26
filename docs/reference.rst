@@ -4,7 +4,7 @@ API reference
 =============
 
 The public surface is small on purpose. ``pyrefman`` exports the façade and the record
-types; everything else --- importers, sources, resolvers, layouts, repositories --- arrives
+types; everything else (importers, sources, resolvers, layouts, repositories) arrives
 through a plugin, and a plugin depends on a port, never on an adapter. Which formats your
 installation can read is decided by what is installed, not by the import.
 
@@ -34,8 +34,8 @@ What lives where
 
 Each object gets its own page, generated from its docstring: the signature and parameters
 at the top, then what it returns and what it raises, then the notes a reader needs to use it
-correctly. Where an implementation belongs to a port --- an importer, a resolver, a layout
---- the page lives under the port it implements, so reading the contract and reading one
+correctly. Where an implementation belongs to a port (an importer, a resolver, a layout),
+the page lives under the port it implements, so reading the contract and reading one
 implementation are the same trip.
 
 Design conventions behind the API are in :doc:`adr/index`; the vocabulary it uses is in

@@ -19,7 +19,7 @@ each registers one resolver under ``pyrefman.resolvers``. Every one of them answ
 passes to the next, so installing two sources chains them in the order the packages state.
 ``pyrefman-isbn`` keeps the kind, ``canonical_isbn`` and ``isbn10_from_13``.
 
-*Considered options.* One package with a constructor — the previous decision — keeps the
+*Considered options.* One package with a constructor (the previous decision) keeps the
 sources in step and needs no new distribution, but it makes the scheme owner depend on
 three HTTP routes it does not use, and a user who wants one source installs the other two.
 One package with three entry points all claiming ``isbn`` was rejected when ADR-0011 was
@@ -28,7 +28,7 @@ per distribution costs three more releases but lets a source be fixed, replaced 
 alone, and lets a source serve a scheme whose owner it does not own.
 
 *Consequences.* Three more distributions to keep released alongside the kind, and the kind
-package has to be installed for any of them to be recognised — a source without the owner
+package has to be installed for any of them to be recognised: a source without the owner
 cannot even parse the value it answers. Installing several sources chains them: a book
 Open Library does not know reaches Google Books, and the report names which resolver
 answered, so provenance still says ``isbn-openl`` rather than a generic ``isbn``. Nothing

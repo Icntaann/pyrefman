@@ -12,7 +12,7 @@ tickets kept finding.
 - **Go through the façade.** A test drives `ReferenceManager` and reads back return values
   or the state on disk. Reaching into `manager.repository`, a private attribute or the SQL
   schema couples the test to an implementation that is allowed to change. The exception is a
-  test whose subject *is* the storage contract — say so in the test's name.
+  test whose subject *is* the storage contract: say so in the test's name.
 - **One behaviour per test, named after the behaviour.** A test called `test_renaming_…`
   that also asserts persistence is two tests waiting to fail for each other's reasons.
 - **A failing test must fail for the reason it claims.** If you cannot make the test fail by
@@ -32,8 +32,8 @@ tickets kept finding.
 
 ## Reports, not exceptions
 
-A domain-level failure — an unreadable record, an unresolvable identifier, a plugin that
-will not load — is a `Report` in the result, not an exception. Exceptions are for a caller
+A domain-level failure (an unreadable record, an unresolvable identifier, a plugin that
+will not load) is a `Report` in the result, not an exception. Exceptions are for a caller
 who asked for something impossible: an unknown key, a bad argument, a refused rename.
 
 ## Public surface
@@ -49,5 +49,5 @@ who asked for something impossible: an unknown key, a bad argument, a refused re
 
 ## Language
 
-Names follow `GLOSSARY.md`. If the concept you need is missing there, that is a signal — add
-the term or reconsider the concept — rather than inventing a synonym in code.
+Names follow `GLOSSARY.md`. If the concept you need is missing there, that is a signal:
+add the term or reconsider the concept rather than inventing a synonym in code.

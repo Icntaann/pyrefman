@@ -195,8 +195,8 @@ _MARC_MARKERS = ("marcxml", "marc21/slim")
 def _root_of(text: str) -> ET.Element:
     """Parse the document, tolerating an undeclared namespace prefix on element names.
 
-    A well-formed document is parsed as it is. When a parser rejects the prefixes — DNB
-    sends ``zs:`` elements with no ``xmlns:zs`` at all — the prefixes are removed from
+    A well-formed document is parsed as it is. When a parser rejects the prefixes (DNB
+    sends ``zs:`` elements with no ``xmlns:zs`` at all), the prefixes are removed from
     element names and the document is parsed again.
     """
     try:

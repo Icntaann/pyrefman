@@ -12,7 +12,7 @@ def author_year(reference: Reference) -> str:
     """``Smith (2020)``, ``Smith & Doe (2020)``, ``Smith et al. (2020)``.
 
     The shape follows the usual convention: one name, two names joined, three or more
-    collapsed — the reader needs a handle, not a list.
+    collapsed, since the reader needs a handle, not a list.
 
     Parameters
     ----------
@@ -38,7 +38,7 @@ def author_year(reference: Reference) -> str:
 
 
 def numeric(position: int) -> str:
-    """``[3]`` — the reference's place in the library's key order.
+    """``[3]``, the reference's place in the library's key order.
 
     Parameters
     ----------

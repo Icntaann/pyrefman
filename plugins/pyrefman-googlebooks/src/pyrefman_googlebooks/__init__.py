@@ -2,8 +2,8 @@
 
 The plugin speaks the ``Resolver`` contract without importing it: a name, the schemes it
 answers for, a ``priority`` among the resolvers that claim ``isbn``, and a ``resolve()``
-that returns ``(fields, error)``. Every failure becomes an error string — an empty answer,
-an HTTP status, a timeout, a malformed body — because an unknown book is a normal answer to
+that returns ``(fields, error)``. Every failure becomes an error string (an empty answer,
+an HTTP status, a timeout, a malformed body), because an unknown book is a normal answer to
 a lookup, not an exception.
 
 It resolves ISBNs but does not say what an ISBN looks like: the ``isbn`` identifier kind
@@ -47,7 +47,7 @@ class GoogleBooksResolver:
     name : str
         ``"isbn-google"``, recorded as the provenance origin of the fields.
     schemes : tuple of str
-        ``("isbn",)`` — the only scheme it answers for.
+        ``("isbn",)``, the only scheme it answers for.
     priority : int
         ``20``. Lower wins among the resolvers that claim ``isbn``, so a source declaring
         a lower number is asked first and this one answers when that one has nothing. A
@@ -73,8 +73,8 @@ class GoogleBooksResolver:
         Returns
         -------
         fields : dict or None
-            CSL fields, the canonical ``ISBN`` and — when the ten-digit scheme has one —
-            its ten-digit twin in a ``custom`` block, which the record keeps under
+            CSL fields, the canonical ``ISBN`` and, when the ten-digit scheme has one, its
+            ten-digit twin in a ``custom`` block, which the record keeps under
             ``custom.refman.identifiers``. ``None`` on failure.
         error : str or None
             A sentence naming Google Books and the ISBN: no record, an HTTP status, a

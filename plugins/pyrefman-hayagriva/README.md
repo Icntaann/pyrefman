@@ -39,7 +39,7 @@ zygos:
         publisher: Association for Computing Machinery
 ```
 
-A single unwrapped entry — `type:` at column zero, as Papis writes it — is read too; it has
+A single unwrapped entry (`type:` at column zero, as Papis writes it) is read too; it has
 no citation key of its own, so the manager derives one.
 
 The entry type is matched case-insensitively:
@@ -127,7 +127,7 @@ survive, use one of `article`, `article-journal`, `article-newspaper`, `paper-co
 `book`, `chapter`, `webpage`, `report`, `thesis` and `software`.
 
 Hayagriva's `affiliated` roles, `organization`, `runtime`, `genre`, totals and other
-presentation fields are not mapped — they are named in the report rather than guessed into
+presentation fields are not mapped: they are named in the report rather than guessed into
 a CSL field. A `serial-number` part other than `doi`, `isbn` and `issn` is named too. An
 abstract, a keyword list and the library's own bookkeeping are not written: the table
 above is the whole mapping.
@@ -135,8 +135,8 @@ above is the whole mapping.
 ## Detection
 
 Hayagriva and CSL YAML share the `.yaml` suffix, so the file's content selects the importer.
-The signature is a column-zero citation key followed by an indented `type:` line — the shape
-a real export has — and it does not match a CSL YAML export's `references:` root. The
+The signature is a column-zero citation key followed by an indented `type:` line (the shape
+a real export has), and it does not match a CSL YAML export's `references:` root. The
 importer's `priority` is `-1`, below CSL YAML's `0`, so a contested file never ends in a tie.
 
 With this plugin installed alone, a CSL YAML file is recognised inside `load()`, named as

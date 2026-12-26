@@ -2,8 +2,8 @@
 
 The database is built by :mod:`zotero_support`, never Zotero's own, and every expected
 value below is a literal from the fixture or from Zotero's schema. The tests read the
-Source directly for what it decides — which libraries, which items, what a record carries,
-what is reported — and go through ``ReferenceManager.import_source`` for what the library
+Source directly for what it decides (which libraries, which items, what a record carries,
+what is reported), and go through ``ReferenceManager.import_source`` for what the library
 decides, such as a second run adding nothing.
 """
 

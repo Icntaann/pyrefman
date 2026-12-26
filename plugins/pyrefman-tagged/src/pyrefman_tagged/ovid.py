@@ -1,8 +1,8 @@
 """Importing Ovid's tagged export: a record header, field names, indented values.
 
 Ovid writes a ``<n>`` record header, then one field name per line and its value indented
-below it. The fields the ticket maps — accession number, author, title, source, year,
-volume, issue, pages and DOI — are the ones Zotero's ``OVID Tagged`` translator and JabRef's
+below it. The fields the ticket maps (accession number, author, title, source, year,
+volume, issue, pages and DOI) are the ones Zotero's ``OVID Tagged`` translator and JabRef's
 ``OvidImporter`` read; where the two disagree, the real files in the workspace decide.
 
 The shared parser in :mod:`pyrefman_tagged.parser` reads the tag/value shape; this module

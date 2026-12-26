@@ -10,7 +10,7 @@ Every group a plugin can claim maps to a port, and no group is declared without 
 :class:`ReferenceManager <pyrefman.ReferenceManager>` raises one ``UserWarning`` per problem
 and
 :attr:`ReferenceManager.plugin_warnings <pyrefman.ReferenceManager.plugin_warnings>` lists
-the same sentences — a resolver whose scheme no installed kind owns, or a kind no installed
+the same sentences: a resolver whose scheme no installed kind owns, or a kind no installed
 resolver claims.
 
 .. list-table::

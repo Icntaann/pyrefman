@@ -21,14 +21,14 @@ print(report.added, report.warnings)
 
 The file's content decides the parser; the extension does not. A document whose first
 element is XML is read as PubMed XML, anything else as the tagged MEDLINE format. That is
-why a `.nbib` export renamed `.xml`, and the other way round, still import — and why
+why a `.nbib` export renamed `.xml`, and the other way round, still import, and why
 `fmt="medline"` works on a file with no useful suffix at all.
 
 ### Tagged MEDLINE (`.nbib`)
 
 A record is a run of `TAG- value` lines. The tag is two to four upper-case characters
 followed by `- `; a line indented under it continues its value, which is how PubMed wraps a
-long title or abstract. A blank line separates records, and so does a new `PMID` line —
+long title or abstract. A blank line separates records, and so does a new `PMID` line;
 real exports use both. A line that is neither a tag nor an indented continuation is
 ignored, so a stray sentence between records costs nothing.
 
@@ -55,7 +55,7 @@ is not named as unmapped.
 Repeated `AB` values become paragraphs of one abstract; repeated `TI` values are joined
 with a space. A DOI is taken from `LID`/`AID` only when the value carries the `[doi]`
 marker or the `doi:` prefix, so a PII is not mistaken for one. A date is read in the forms
-PubMed writes — `2016`, `2016 Apr 19`, `2010 06` — and a month or day is taken only when
+PubMed writes (`2016`, `2016 Apr 19`, `2010 06`), and a month or day is taken only when
 the next token really is one.
 
 `Journal Article` imports as `article-journal`, `Book` as `book` and `Technical Report` as
@@ -90,8 +90,8 @@ carries no `PubDate`, an `ArticleDate` supplies the date instead.
 MeSH headings and the rest of PubMed's clinical metadata are out of scope: `MH` and the
 other clinical tags in a `.nbib` file, and `MeshHeadingList`, `ChemicalList`, `GrantList`,
 `KeywordList` and their siblings in XML. Any other tag or element the importer does not
-read is treated the same way. All of them are named **once per file** in the import report
-— not once per record — so a thousand-record export says what it carried without burying
+read is treated the same way. All of them are named **once per file** in the import report,
+not once per record, so a thousand-record export says what it carried without burying
 the citation warnings.
 
 A record without a title is named in the report and not imported; a blank reference is
@@ -103,8 +103,8 @@ PubMed writes no citation key, so the manager derives one.
 
 ## Reading from text
 
-`entries_from_text(text)` parses a document that is already in memory — a response body, a
-string handed over by another tool — without writing a temporary file. It returns the same
+`entries_from_text(text)` parses a document that is already in memory (a response body, a
+string handed over by another tool) without writing a temporary file. It returns the same
 entries and warnings as `load(path)`, with the warnings not prefixed by a file name.
 
 ```python

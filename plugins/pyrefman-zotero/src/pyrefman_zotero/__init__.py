@@ -7,8 +7,8 @@ rather than dropped.
 
 A Zotero export is one RDF/XML document: every item is a subject typed in Zotero's export
 vocabulary, with its citation data in the Bibliontology, Dublin Core, FOAF and PRISM
-namespaces. The same reader accepts Zotero's plainer exports — unqualified Dublin Core and
-Bibliontology RDF — and chooses the vocabulary from what the document declares. Attachments
+namespaces. The same reader accepts Zotero's plainer exports (unqualified Dublin Core and
+Bibliontology RDF) and chooses the vocabulary from what the document declares. Attachments
 are reported by name instead of copying a foreign library's files into this one. The writer
 produces Zotero's own vocabulary, so an export opens in Zotero and imports back here.
 

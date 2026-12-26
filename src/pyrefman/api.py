@@ -48,7 +48,7 @@ class ReferenceManager:
     adapter, so a different store or layout is a matter of what you pass in.
 
     A library is a directory, not a service: the root you name holds one directory per
-    record — its CSL YAML, its files and its notes — plus an index that keeps ``find()``
+    record (its CSL YAML, its files and its notes) plus an index that keeps ``find()``
     from scanning. Nothing is written until the first record is, and the same root opened
     twice is the same library. A record is identified by an id that never changes, while
     the citation key is the name you and your documents use, so renaming a key does not
@@ -164,7 +164,7 @@ class ReferenceManager:
             key_fn=_as_key_fn(key_fn),
             unique_keys=unique_keys,
             registry=registry if registry is not None else default_registry(),
-            #: An explicit list wins over discovery — the seam tests need that.
+            #: An explicit list wins over discovery: the seam tests need that.
             importers=importers,
             repository=(
                 repository if repository is not None else DirectoryRepository(chosen_layout)
@@ -441,7 +441,7 @@ class ReferenceManager:
         -------
         Reference or None
             The new reference, the one it folded into, or ``None`` when the identifier could not
-            be resolved — the reason is on ``last_resolution``.
+            be resolved; the reason is on ``last_resolution``.
 
         Examples
         --------
@@ -540,7 +540,7 @@ class ReferenceManager:
 
         The same bytes are attached once: the hash decides, not the path, so a copy under
         another name does not duplicate the attachment. The copy is what makes the record
-        own the file — an attachment the library did not copy is marked unmanaged and left
+        own the file; an attachment the library did not copy is marked unmanaged and left
         where it lies.
 
         Parameters
@@ -645,9 +645,9 @@ class ReferenceManager:
             signature detection entirely. Defaults to ``None``, which detects the format
             from the file. An unknown name raises and lists the available names.
         enrich : bool, optional
-            Resolve every identifier the importer supplied — a DOI, an ISBN and each
-            ``custom.identifiers`` entry — and merge the result. Defaults to the importer's
-            ``enrich_by_default`` — true for PDF, false otherwise.
+            Resolve every identifier the importer supplied (a DOI, an ISBN and each
+            ``custom.identifiers`` entry) and merge the result. Defaults to the importer's
+            ``enrich_by_default`` (true for PDF, false otherwise).
 
         Returns
         -------
@@ -666,7 +666,7 @@ class ReferenceManager:
         """
         Import every record a registered Source hands over.
 
-        A Source is a whole library — Zotero's, for instance — read once into this one.
+        A Source is a whole library (Zotero's, for instance) read once into this one.
         Its records go through the ordinary accept path, so duplicate detection, merge,
         keys and the report behave as for :meth:`import_from`, and its files go through
         the attachment path, so the Layout decides where they live. A file the Source

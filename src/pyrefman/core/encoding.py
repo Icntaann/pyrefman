@@ -25,7 +25,7 @@ def decode_head(data: bytes) -> str:
     """Decode the first bytes of a file, guessing the encoding from the bytes.
 
     A byte-order mark decides UTF-8 or UTF-16 (LE/BE) first and is not part of the text. A
-    NULL-byte parity pattern recognises UTF-16 without a mark — an ASCII character in UTF-16
+    NULL-byte parity pattern recognises UTF-16 without a mark: an ASCII character in UTF-16
     leaves a NULL in every other byte. UTF-8 is tried next, and Windows-1252 with replacement
     is the fallback, so arbitrary bytes always produce a string.
 
@@ -70,7 +70,7 @@ def read_head(path: Path) -> str:
     -------
     str
         The decoded head. An empty file yields an empty string; arbitrary bytes never
-        raise — see :func:`decode_head`.
+        raise (see :func:`decode_head`).
     """
     with Path(path).open("rb") as handle:
         return decode_head(handle.read(HEAD_BYTES))

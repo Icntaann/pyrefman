@@ -1,7 +1,7 @@
 """Queries combine, and the order they come back in is the whole answer.
 
-The subject is a query as an algebra — ``or``, ``not`` and a leading ``-`` beside the
-conjunction the grammar already had, with parentheses deciding what groups — and the rank
+The subject is a query as an algebra: ``or``, ``not`` and a leading ``-`` beside the
+conjunction the grammar already had, with parentheses deciding what groups, and the rank
 that orders what matches. Every case runs through ``ReferenceManager.find`` against a
 temporary library and asserts the keys it returns, in the order it returns them.
 """

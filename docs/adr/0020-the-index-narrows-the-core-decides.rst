@@ -8,8 +8,8 @@ costs time; one that returns too little costs correctness, and nothing reports i
 **Decision: a Searcher returns a superset, and only the core decides.** A Searcher may return
 too many references and must never return too few. The scan over the stored records is the
 reference implementation; an index is an accelerator in front of it. Whatever the index cannot
-answer — a term shorter than its tokenizer's minimum, a script it does not cover, or an
-environment where it is not available at all — is answered by plain comparison over the same
+answer (a term shorter than its tokenizer's minimum, a script it does not cover, or an
+environment where it is not available at all) is answered by plain comparison over the same
 stored text.
 
 *Considered options.* Filtering exactly in SQL would create two implementations of one

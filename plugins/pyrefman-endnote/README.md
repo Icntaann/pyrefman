@@ -26,7 +26,7 @@ Both forms go through the same entry point, so a `.enw` file needs no other call
 report = manager.import_from("older-export.enw")
 ```
 
-`entries_from_text()` parses EndNote XML or tagged text that is already in memory — for a
+`entries_from_text()` parses EndNote XML or tagged text that is already in memory, for a
 resolver that received it over HTTP instead of from a file. It picks the form from the
 content, exactly as `load()` does.
 
@@ -100,7 +100,7 @@ the last; a `doi:` prefix on `%R` is stripped.
 `%0` names are matched case-insensitively against EndNote's record types (`Journal Article`,
 `Book`, `Book Section`, `Edited Book`, `Conference`, `Report`, `Review`, `Thesis`, ...); an
 unknown name imports as `article` with a report line. A record without a title, and one that
-carries no tag beside `%0`, are reported and not created — the same threshold as the XML
+carries no tag beside `%0`, are reported and not created, the same threshold as the XML
 reader. A record without `%0` is reported too.
 
 ## What it writes
@@ -131,7 +131,7 @@ mapping.
 
 A name with a family name is written `Family, Given` (and `Family,` alone without a given
 name), a literal name bare, the two shapes the importer reads back. The record type becomes
-the EndNote `ref-type` name and number that map to it — `Journal Article`, `Book`, `Book
+the EndNote `ref-type` name and number that map to it: `Journal Article`, `Book`, `Book
 Section`, `Conference Paper`, `Thesis`, `Report`, `Web Page`, `Dataset`, `Artwork` and the
 rest of the named types. A CSL type EndNote has no name for is written as `Generic`, which
 reads back as `article`: the alternative would be a type name this reader does not know and a

@@ -4,7 +4,7 @@ One fold, before the index
 Three candidates for one job disagreed. SQLite's ``lower()`` folds only ASCII. The
 normalisation the library already had transliterates to ASCII, which turns a Cyrillic or
 Japanese title into the empty string. A full-text tokenizer folds by its own rules, which do
-not include diacritics or ``ß``. One text, three answers — and a query that matches in one
+not include diacritics or ``ß``. One text, three answers, and a query that matches in one
 place and not in another.
 
 **Decision: one fold, in the core, computed before anything stores or indexes text.** NFKD,

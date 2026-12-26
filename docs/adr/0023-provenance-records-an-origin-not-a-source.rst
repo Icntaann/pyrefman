@@ -1,8 +1,8 @@
 Provenance records an Origin, not a Source
 ==========================================
 
-Two things in the library were called a source. A **Source** is a library outside pyrefman —
-a Zotero collection, a directory read in one go — and a plugin implements it as a port. The
+Two things in the library were called a source. A **Source** is a library outside pyrefman (a
+Zotero collection, a directory read in one go) and a plugin implements it as a port. The
 label on a field's provenance (``manual``, ``bibtex``, ``doi``) and on an attachment says
 what brought the value, which may be an Importer or a Resolver and is not a Source. The
 same word in the API and in ``refman.csl.yaml`` made the two impossible to tell apart.

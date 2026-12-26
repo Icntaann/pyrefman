@@ -15,8 +15,8 @@ and delivers different data: a Resolver can fail without ending the import; a Re
 different input than a Layout. A shared hook turns every signature into a special case.
 
 Amendment (December 2026): exporters got their own protocol and group. Reading and writing a
-format are different jobs with different shapes — one answers a file extension, the other a
-format name — and the core had been writing BibTeX through a hard-wired import until the
+format are different jobs with different shapes (one answers a file extension, the other a
+format name), and the core had been writing BibTeX through a hard-wired import until the
 BibTeX support became its own distribution.
 
 **Considered options:** a single generic hook (every signature becomes a special case,

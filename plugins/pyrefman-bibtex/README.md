@@ -20,7 +20,7 @@ manager.export_to("export.bib")
 
 `@article`, `@book`, `@inproceedings` and the rest map onto CSL types; a type BibTeX has no
 name for is imported as `article` with a warning in the report. Fields land where CSL has a
-slot and are dropped where it does not — never renamed to something invented.
+slot and are dropped where it does not, never renamed to something invented.
 
 BibLaTeX is read by the same importer, so a file may mix both dialects and needs no flag or
 per-entry choice. Its extra types keep their meaning: `@online`, `@software`, `@report` and
@@ -50,8 +50,8 @@ fields go out under their BibLaTeX spellings:
 
 - `@online`, `@software`, `@report` and `@thesis` keep the names BibLaTeX gives them; a
   CSL type with no BibLaTeX counterpart is written as `@misc` rather than dropped.
-- A journal container is `journaltitle`; any other container — a chapter's book, a
-  proceedings — is `booktitle`.
+- A journal container is `journaltitle`; any other container (a chapter's book, a
+  proceedings) is `booktitle`.
 - `date` carries the issued date with the precision the record has (`2020`, `2020-05`
   or `2020-05-01`), and `urldate` carries the accessed date.
 - `location` is the publisher place, `pages` the page range, `number` the issue;
@@ -78,7 +78,7 @@ are read as they come and not followed.
 ## Text, not only files
 
 `entries_from_text()` parses BibTeX that is already in memory. A resolver that receives
-BibTeX — DOI content negotiation returns exactly that — uses it instead of writing a
+BibTeX (DOI content negotiation returns exactly that) uses it instead of writing a
 throwaway file and inheriting a problem it never had.
 
 **Status: alpha.**

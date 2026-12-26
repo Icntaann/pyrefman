@@ -40,5 +40,5 @@ If your output contradicts an existing ADR, surface it explicitly rather than si
 
 ## Language
 
-Everything in this repository is written in English — issues, specs, ADRs, code comments
+Everything in this repository is written in English: issues, specs, ADRs, code comments
 and commit messages.

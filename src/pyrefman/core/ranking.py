@@ -2,7 +2,7 @@
 
 The scan, the text store and the trigram index all answer through this: ``matches`` says
 whether a record answers, ``rank`` places it, and ``matching`` returns what matched, most
-specific first. The ranking is an order, not a score — one tuple compared left to right, so
+specific first. The ranking is an order, not a score: one tuple compared left to right, so
 two calls, a reload and any Searcher agree (ADR-0019, ADR-0020).
 """
 
@@ -60,8 +60,8 @@ def rank(reference: Reference, query: Query) -> tuple[int, int, int, str, str] |
 
     The tuple is an order, not a score: a smaller value comes first, compared left to right.
     Its parts are, in turn, whether the hit is an exact one on a key, an alias or an
-    identifier; what kind of text was hit — identity before title, title before names, names
-    before other; how close the hit is — equality, then prefix, then containment; and the
+    identifier; what kind of text was hit (identity before title, title before names, names
+    before other); how close the hit is (equality, then prefix, then containment); and the
     citation key, then the identity, so that the order is total even where two records share
     a key (ADR-0019). Only an equality is identity: a key or an identifier that merely
     contains the word is other text, so it cannot outrank a title that equals it. Nothing of
@@ -279,7 +279,7 @@ def _term_parts(reference: Reference) -> Iterator[tuple[int, str]]:
 
     A term names no field, so it reaches only what makes a reference recognisable: its
     title, every key and alias, every name spelling and its identifiers. Anything else a
-    record carries — an abstract, a publisher, a note, a filed collection — is answered
+    record carries (an abstract, a publisher, a note, a filed collection) is answered
     only when a query names the field.
 
     Parameters

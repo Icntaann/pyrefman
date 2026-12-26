@@ -6,7 +6,7 @@ the book rather than a record of it (ADR-0013). The route is the edition item wh
 ISBN statement carries the requested value, read with ``wbgetentities``, and the article is
 that item's work's enwiki sitelink.
 
-Every failure becomes an error string — an unknown ISBN, an HTTP status, a timeout and a
+Every failure becomes an error string: an unknown ISBN, an HTTP status, a timeout and a
 malformed body are all normal answers to a lookup.
 """
 
@@ -65,7 +65,7 @@ class WikipediaResolver:
     name : str
         ``"isbn-wikipedia"``, recorded as the provenance origin of the fields.
     schemes : tuple of str
-        ``("isbn",)`` — the only scheme it answers for.
+        ``("isbn",)``, the only scheme it answers for.
     priority : int
         ``30``, behind Open Library and Google Books: the route needs three requests and
         is only as complete as Wikidata's ISBN statements, so it is asked last among the

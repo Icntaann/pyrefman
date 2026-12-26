@@ -81,7 +81,7 @@ there is no live reload.
 
 Two different things have similar names, and the CLI keeps them apart:
 
-- **Origin** is the provenance label on a field or an attachment — which route brought the
+- **Origin** is the provenance label on a field or an attachment: which route brought the
   value or file (`manual`, `download`, `doi`, …). In the CLI it is the `--origin` option of
   `add` and `attach`, and the `origin` key in an attachment's JSON and in a merge field
   decision. In a stored record it is the `origin` key under `custom.refman`.
@@ -407,16 +407,16 @@ routed to stderr in that format rather than left as Python warning noise.
 
 ## Exit codes and error codes
 
-- `0` — success, including `find` with no matches, `reconcile` or dry-run `organize` with
+- `0`: success, including `find` with no matches, `reconcile` or dry-run `organize` with
   findings, and `plugins` with warnings.
-- `1` — a check finding or refusal: `not_found` (a requested key does not exist or an
+- `1`: a check finding or refusal: `not_found` (a requested key does not exist or an
   identifier did not resolve) or `failed` (a facade refusal, including an ambiguous `show`
   key, an invalid citation key, a missing attachment source or an unknown Source name), or
   `check` with layout findings.
-- `2` — `usage`, including an unknown option or command, a query syntax error, an unknown
+- `2`: `usage`, including an unknown option or command, a query syntax error, an unknown
   citation style or export format, malformed `--field` JSON, missing or conflicting
   `import` arguments, and `merge` without `--yes`.
-- `3` — `library`, when the library is missing, unset, explicitly empty, not a directory or
+- `3`: `library`, when the library is missing, unset, explicitly empty, not a directory or
   unusable.
 
 The error codes are `usage`, `not_found`, `failed` and `library`. A failure other than

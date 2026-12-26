@@ -24,9 +24,9 @@ a claim the item does not have is left out rather than guessed.
 ## Wikipedia, found through Wikidata
 
 Wikipedia's own search index matches the words on a page, so searching it for an ISBN
-returns the pages that *cite* the book — a review, a syllabus, a bibliography — not a record
-of the book. There is no rule that turns that set into one book, and the first hit is as
-likely to be a review as the book itself (ADR-0013).
+returns the pages that *cite* the book (a review, a syllabus, a bibliography) rather than a
+record of the book. There is no rule that turns that set into one book, and the first hit
+is as likely to be a review as the book itself (ADR-0013).
 
 So the service keeps the name Wikipedia, because that is the encyclopaedia whose article a
 citation wants, and finds the article through Wikidata: the edition item whose P212 ISBN

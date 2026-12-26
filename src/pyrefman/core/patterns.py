@@ -23,8 +23,8 @@ class PatternError(ValueError):
 def render(pattern: str | Callable[..., str], /, **fields: Any) -> str:
     """Resolve a pattern with the fields a site has to offer.
 
-    A format string is rendered against exactly those fields — never against the
-    caller's namespace — so a template cannot reach attributes it was not given. A
+    A format string is rendered against exactly those fields, never against the
+    caller's namespace, so a template cannot reach attributes it was not given. A
     callable is called with the same fields as keywords.
 
     Parameters

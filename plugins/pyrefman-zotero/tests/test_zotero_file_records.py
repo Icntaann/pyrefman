@@ -1,7 +1,7 @@
 """A stand-alone Zotero attachment or note becomes a File record of its own.
 
-Zotero lets an attachment or a note hang on no parent item — a PDF dragged straight into
-the library, a note written without one. ADR-0018 turns each into a Reference of CSL type
+Zotero lets an attachment or a note hang on no parent item (a PDF dragged straight into
+the library, a note written without one). ADR-0018 turns each into a Reference of CSL type
 ``document``, titled with its file name, carrying the file as a managed attachment. Every
 literal below is the fixture row a test asserts against, not a value the reader computes.
 """

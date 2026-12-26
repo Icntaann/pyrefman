@@ -1,6 +1,6 @@
 """The EndNote tables, exercised row by row.
 
-EndNote speaks two dialects — tagged text and XML — and each has its own type table, so a
+EndNote speaks two dialects, tagged text and XML, and each has its own type table, so a
 row is checked in the dialect that carries it. Export names a type and a number; the same
 records come back as the CSL type the row says.
 """

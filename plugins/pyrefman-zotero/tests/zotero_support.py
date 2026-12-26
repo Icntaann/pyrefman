@@ -583,8 +583,8 @@ def build_collection_data_directory(root: Path) -> Path:
     A child attachment (``CHLD0001`` under item 1) is the file a child item contributes to
     its parent's record, a stand-alone attachment (``PDF00001``, filed in ``Leseliste``) and
     a stand-alone note (``NOTE0001``, also in ``Leseliste``) are File records carrying a
-    membership of their own. No child item can carry one Zotero does not store —
-    ``triggers.sql:79-94`` forbids it — and a stand-alone item may have one.
+    membership of their own. No child item can carry one Zotero does not store
+    (``triggers.sql:79-94`` forbids it), and a stand-alone item may have one.
 
     Parameters
     ----------

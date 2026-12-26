@@ -27,7 +27,7 @@ one path, so the library is laid out like this:
 - the first reference in library order is written to the path that was asked for;
 - every further reference is written beside it as `<stem>-<key>.cff`, using the record's
   citation key, or its running number when the record has no usable key;
-- the return value is the requested path, and it exists after the call — with no records
+- the return value is the requested path, and it exists after the call; with no records
   it is an empty file.
 
 That keeps `manager.export_to("CITATION.cff")` meaningful for a library of one and still
@@ -91,7 +91,7 @@ Types map onto the CSL type each one means:
 A missing `type` is `software`, which is CFF's own default. A type outside the table is
 named in the report and read as `misc` rather than costing the file.
 
-A key outside the mapped set — say `commit` or the multi-entry `references:` — is collected
+A key outside the mapped set (say `commit` or the multi-entry `references:`) is collected
 into one report line per entry, with the key names, and not taken. It is not an error: a
 file from a newer CFF version still imports its bibliographic data. Unknown keys inside an
 author object are reported the same way. A document without a title is a report line, not
@@ -104,8 +104,8 @@ rather than replaced by the top-level entry.
 The importer's parsing is also available as `entries_from_text(text)`, which takes the
 decoded document and returns the same `(entries, warnings)` pair as `load(path)`; the
 warnings carry no file name. ADR-0007 asks every format plugin for this function, so a
-resolver that already has the text — DOI content negotiation returns BibTeX or CSL, not a
-path — does not write a temporary file or own an encoding problem it never had.
+resolver that already has the text (DOI content negotiation returns BibTeX or CSL, not a
+path) does not write a temporary file or own an encoding problem it never had.
 
 ```python
 from pyrefman_cff import entries_from_text
@@ -129,7 +129,7 @@ the file reads the way a CFF file should.
 
 CFF 1.2 allows only `software` and `dataset` as the top-level `type`. A software record
 is written as `software`, a dataset as `dataset`, and both carry their fields at the top
-level. A record of any other type — a book, a report, an article — is written inside a
+level. A record of any other type (a book, a report, an article) is written inside a
 `software` envelope: its title and authors appear at the root because the schema requires
 them, and the record itself, with its true `type` and its other fields, becomes the
 `preferred-citation` block. That block is what the importer reads back, so a book
@@ -150,7 +150,7 @@ that list and would make the file invalid; they are left out, and the record kee
 text.
 
 A record without a title or authors does not get invented ones: the key is left out, so
-the file holds only what the record really says. Such a file is not schema-valid CFF —
+the file holds only what the record really says. Such a file is not schema-valid CFF:
 inventing a title would make it import as a different record, which is worse.
 
 ## What it deliberately does not do

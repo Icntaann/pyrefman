@@ -24,7 +24,7 @@ _SPACES = re.compile(r"\s+")
 _VERSION = re.compile(r"v\d+$", re.IGNORECASE)
 
 #: A preprint without a journal reference is an ``article``; with one it is published.
-#: ``posted-content`` is Crossref's type, not a CSL one — a record carrying it would fail
+#: ``posted-content`` is Crossref's type, not a CSL one; a record carrying it would fail
 #: the schema ADR-0002 promises.
 JOURNAL_REF_MEANS = "article-journal"
 DEFAULT_TYPE = "article"
@@ -46,7 +46,7 @@ class ArxivResolver:
     name : str
         ``"arxiv"``, recorded as the provenance origin of the fields.
     schemes : tuple of str
-        ``("arxiv",)`` — the only scheme it answers for.
+        ``("arxiv",)``, the only scheme it answers for.
     """
 
     name = "arxiv"

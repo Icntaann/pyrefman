@@ -3,13 +3,13 @@
 Zotero keeps its library in one SQLite database next to a ``storage/`` tree. Reading it is
 not reading a document: the database holds items that have no bibliography, the trash and
 the feed libraries, and Zotero itself keeps the file open in WAL mode while it runs. This
-module answers the questions that decide an import — which libraries, which items, what
-each record carries and what could not be represented — over one read-only snapshot, and
+module answers the questions that decide an import (which libraries, which items, what
+each record carries and what could not be represented) over one read-only snapshot, and
 reports what it left behind instead of raising for one item.
 
 The mapping itself is :mod:`pyrefman_zotero.mapping`, shared with the RDF importer. What
-is here is the database reading: one query per table — items, field values, creators and
-tags — so a library of ten thousand items costs the same four queries as a library of one.
+is here is the database reading: one query per table (items, field values, creators and
+tags), so a library of ten thousand items costs the same four queries as a library of one.
 """
 
 from __future__ import annotations
@@ -143,7 +143,7 @@ SELECT it.itemID AS itemID, t.name AS name
 #: distinguishable from a flat ``2024``. A collection in ``deletedCollections`` is dropped
 #: from the tree with everything beneath it, which removes the membership without losing
 #: the item's other memberships. The walk anchors at top-level collections, so a corrupt
-#: cycle — every member of which has a parent — is never entered and contributes no path;
+#: cycle (every member of which has a parent) is never entered and contributes no path;
 #: ``depth < 64`` truncates a chain deeper than that rather than recursing without bound.
 _COLLECTIONS = """
 WITH RECURSIVE tree(collectionID, path, depth) AS (
@@ -213,7 +213,7 @@ SELECT n.itemID AS itemID,
 #: Every attachment that hangs on no item, with the ``linkMode`` and ``path`` the file
 #: rules dispatch on. ``itemAttachments.parentItemID`` is nullable
 #: (``userdata.sql:205-220``); the item row already carries the trash state, so a
-#: parentless row is reported as untrashed here — it only reaches the file rules when the
+#: parentless row is reported as untrashed here; it only reaches the file rules when the
 #: item itself is not in the trash.
 _STANDALONE_ATTACHMENTS = """
 SELECT a.itemID AS itemID,
@@ -276,7 +276,7 @@ class ZoteroSource:
     in the report. Each note an item carries arrives as a Markdown file on that record, so
     a child note is read but is still not a record of its own: a file an attachment under
     the note holds reaches no record, and an embedded image among them is reported once. A
-    stand-alone attachment or note — one that hangs on no item — is a File record of its
+    stand-alone attachment or note (one that hangs on no item) is a File record of its
     own, of CSL type ``document`` (ADR-0018). Collections are #88's and reach this Source
     through the model's own field rather than through the CSL fields.
 
@@ -297,7 +297,7 @@ class ZoteroSource:
     Source marks managed is copied into the record's directory under that root and stored
     relative to it, a file it only links keeps its absolute path and is recorded unmanaged,
     and Zotero's directory is never written into. Which directory a record gets, and whether
-    a copied file keeps its name, is the Layout's decision, not this Source's — so the same
+    a copied file keeps its name, is the Layout's decision, not this Source's, so the same
     read lands differently in two libraries, while the Zotero side stays untouched.
 
     A relative linked attachment (``attachments:<rel>``) resolves against Zotero's
@@ -410,15 +410,15 @@ class ZoteroSource:
             point at. A stored file is handed over managed so the library copies and
             digests it; a linked file is handed over unmanaged, at its absolute path, with
             its digest. Each note the item carries is a managed Markdown file of its own,
-            named after the item's Zotero key. A stand-alone attachment or note — one that
-            hangs on no item — is a File record of type ``document``, titled with its file
+            named after the item's Zotero key. A stand-alone attachment or note (one that
+            hangs on no item) is a File record of type ``document``, titled with its file
             name and carrying that file, in the same order. It says ``file_record=True``
             so the import report counts it apart from the items imported; an ordinary
             Zotero ``document`` item is not one.
 
             ``warnings`` on the reading holds what belongs to no single record: one line
-            per item that was skipped, naming its key and the reason — in the trash, under
-            a trashed item, or without a title — one line per name that had no CSL
+            per item that was skipped, naming its key and the reason (in the trash, under
+            a trashed item, or without a title), one line per name that had no CSL
             counterpart, once per library however many items carried it, and, when
             anything was skipped, how many items each reason cost as one closing line. It
             is empty when every item became a record and every name was mapped.
@@ -426,9 +426,9 @@ class ZoteroSource:
             A warning that is about one record travels on that record's ``warnings``
             instead, naming only the attachment or note it is about and never the item's
             key: the import adds the key it accepts the record under. That covers one line
-            per attachment the import could not represent — a URL-only attachment, an
+            per attachment the import could not represent (a URL-only attachment, an
             embedded image, a stored file that is gone, a linked file that cannot be
-            resolved or read — so one bad attachment never costs its item, and one line per
+            resolved or read), so one bad attachment never costs its item, and one line per
             note that carried no text, so an empty note is reported rather than attached as
             an empty file.
 
@@ -1065,7 +1065,7 @@ def _note_files(rows: list[sqlite3.Row], parent_key: str) -> tuple[list[SourceFi
 
     Each note's HTML is converted whole, as Zotero stored it: the wrapper ``div`` around
     the text costs nothing, because a ``div`` becomes a paragraph break and the document is
-    stripped at the end. The ``title`` column is never read — Zotero keeps the note's first
+    stripped at the end. The ``title`` column is never read: Zotero keeps the note's first
     120 characters there for its own item list, not the note. A note with no text, such as
     the default note a new one starts as, is never written as an empty file; it is
     reported instead. A trashed note is silently absent, the way a trashed attachment is.

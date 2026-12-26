@@ -20,6 +20,6 @@ uv publish
 
 To cut a release: bump `version` in each package's `pyproject.toml`, add a `CHANGELOG.md`
 entry, run `uv build` in each directory, then upload `dist/` and each `plugins/*/dist/`. A
-published version is immutable — fix forward with a new version. Build every package first,
+published version is immutable: fix forward with a new version. Build every package first,
 then upload the core before any plugin that requires it: a plugin pinned to an unpublished
 core cannot be installed.

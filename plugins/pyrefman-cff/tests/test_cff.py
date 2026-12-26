@@ -28,7 +28,7 @@ def test_the_text_function_reports_without_a_file_name() -> None:
     entries, warnings = entries_from_text('cff-version: "1.2.0"\nmessage: A message\n')
 
     assert entries == []
-    assert warnings == ["no title, no entry — CFF cannot describe a work without one"], (
+    assert warnings == ["no title, no entry: CFF cannot describe a work without one"], (
         "the caller knows the file it read, so the text function names none"
     )
 

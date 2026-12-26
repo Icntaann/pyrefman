@@ -2,8 +2,8 @@
 
 Two dead ends, told apart. A suffix nobody claims says which extensions the library
 knows and does not open the file at all. A contested suffix whose content no claimant
-recognises names every claimant, shows the first bytes in hex — a PDF and a text file
-are then plainly different — and points at the explicit ``fmt=`` argument.
+recognises names every claimant, shows the first bytes in hex (a PDF and a text file
+are then plainly different), and points at the explicit ``fmt=`` argument.
 """
 
 from __future__ import annotations

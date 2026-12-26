@@ -26,7 +26,7 @@ manager.export_to("library.yaml", fmt="csl-yaml")
 A bare array of items, an object with an `items` array (Zotero and others wrap that way), or
 a single item object. An item's fields are already CSL fields, so they are taken as they are;
 `id`, `type` and `citation-key` are read into the model's own slots. An item without a `type`
-is skipped and named in the report — the schema requires it.
+is skipped and named in the report; the schema requires it.
 
 ### CSL YAML
 
@@ -37,8 +37,8 @@ upper-case spelling is accepted too). JabRef's scalar date (`issued: 2020-10-14`
 
 CSL YAML and Hayagriva share the `.yaml` suffix, so the file's content selects the importer:
 this one claims a `references:` root behind an optional `---` marker. A Hayagriva file is
-named in the report and produces no records — with this plugin installed alone as well as
-beside `pyrefman-hayagriva` — and a `.yaml` that is neither dialect is reported by naming
+named in the report and produces no records (with this plugin installed alone as well as
+beside `pyrefman-hayagriva`), and a `.yaml` that is neither dialect is reported by naming
 both, never raised over. Files are decoded by `pyrefman.core.encoding.read_text`, so a UTF-16
 or Windows-1252 export imports like any other.
 
@@ -77,7 +77,7 @@ importer also accepts CSL `date-parts`, so both tools' files read.
 An item's `custom` block is split the way the record stores it: our own slots go under
 `custom.refman`, every other tool's keys are preserved verbatim for a lossless rewrite, and
 the model-owned keys (`aliases`, `attachments`, `collections`, `provenance`) are left behind
-with a line in the report — an attachment imported as managed would make a foreign file
+with a line in the report: an attachment imported as managed would make a foreign file
 deletable here.
 
 Export writes the remaining block, so a library moving between two pyrefman installations
@@ -85,7 +85,7 @@ keeps its own slots and its identifiers.
 
 ## Text, not only files
 
-`entries_from_text()` parses a CSL-JSON document that is already in memory — for a resolver
+`entries_from_text()` parses a CSL-JSON document that is already in memory, for a resolver
 or an importer that received CSL-JSON over HTTP instead of from disk.
 
 **Status: alpha.**

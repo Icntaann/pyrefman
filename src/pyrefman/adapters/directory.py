@@ -26,7 +26,7 @@ from ..ports import AttachmentLayout, Layout
 from .layout import RECORD_NAME
 
 #: Where the repository remembers what it saw last time. Deleting it costs nothing
-#: but one round of reports — the records are the truth, this is a memo.
+#: but one round of reports: the records are the truth, this is a memo.
 INDEX_NAME = ".refman-index.json"
 
 #: Saves append one line here instead of rewriting the whole index: at a few thousand
@@ -430,8 +430,8 @@ class DirectoryRepository:
         """What to remember: everything on disk, plus what is still reported missing.
 
         A reference whose record was deleted keeps its entry, so the loss stays visible
-        until someone restores the file. Anything else that vanished from the index —
-        a ghost whose identity was edited elsewhere — is dropped rather than carried.
+        until someone restores the file. Anything else that vanished from the index
+        (a ghost whose identity was edited elsewhere) is dropped rather than carried.
         """
         remembered = {
             reference_id: self._entry(reference_id, path)

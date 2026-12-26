@@ -160,8 +160,8 @@ def _provided_schemes(kinds: Mapping[str, Any]) -> str:
 def _named_scheme(identifier: str) -> str | None:
     """The scheme a caller spelled before a colon, when there is one.
 
-    Reading a prefix is not deciding what a value of that scheme looks like — the
-    installed kind does that — so this only lets a refusal say ``invalid isbn``
+    Reading a prefix is not deciding what a value of that scheme looks like (the
+    installed kind does that), so this only lets a refusal say ``invalid isbn``
     rather than ``unknown`` once the owning kind has turned the value down.
 
     Parameters
@@ -218,7 +218,7 @@ def resolve(
     -----
     Only a candidate that answered contributes notes: the failures tried before it are
     not part of the result. A ``custom`` payload from a resolver is read as our own
-    block, so its keys are stored under ``custom.refman`` — except the model-owned
+    block, so its keys are stored under ``custom.refman``, except the model-owned
     ones, which are ignored and named in a note. ``type`` survives field cleaning: the
     model owns the slot, but a resolver is allowed to say what kind of work it found.
     """

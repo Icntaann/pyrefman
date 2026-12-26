@@ -29,8 +29,9 @@ def canonical_isbn(candidate: str) -> str | None:
     -------
     str or None
         Thirteen digits with the ``978``/``979`` prefix. A valid ten-digit value is
-        converted locally, because a catalogue's own ten/ thirteen pairing can be
-        wrong. ``None`` when the length, prefix or check digit says it is not an ISBN.
+        converted locally, because a catalogue's own pairing of the ten- and
+        thirteen-digit forms can be wrong. ``None`` when the length, prefix or check digit
+        says it is not an ISBN.
     """
     value = _LABEL.sub("", candidate.strip())
     value = _SEPARATORS.sub("", value).upper()
