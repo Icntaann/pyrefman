@@ -13,6 +13,7 @@ from typing import Any, NoReturn
 
 from pyrefman import Query, QuerySyntaxError, ReferenceManager
 
+from .config import CliConfig, load_config, resolve_path
 from .diagnostics import Diagnostics
 from .errors import CliError
 from .render import (
@@ -57,6 +58,18 @@ def _global_options(*, suppressed: bool) -> _Parser:
         metavar="PATH",
         default=argparse.SUPPRESS if suppressed else None,
         help="the library root",
+    )
+    parent.add_argument(
+        "--config",
+        metavar="PATH",
+        default=argparse.SUPPRESS if suppressed else None,
+        help="the configuration file to read",
+    )
+    parent.add_argument(
+        "--no-config",
+        action="store_true",
+        default=argparse.SUPPRESS if suppressed else False,
+        help="ignore the configuration file",
     )
     parent.add_argument(
         "--json",
@@ -246,10 +259,10 @@ def _wants_json(argv: list[str]) -> bool:
         token = argv[index]
         if token == "--":
             break
-        if token == "--library":
+        if token in ("--library", "--config"):
             index += 2
             continue
-        if token.startswith("--library="):
+        if token.startswith(("--library=", "--config=")):
             index += 1
             continue
         if token == "--json":
@@ -270,14 +283,20 @@ def _accept_extras(args: argparse.Namespace, extras: list[str]) -> None:
     raise CliError("usage", f"unrecognized arguments: {' '.join(extras)}")
 
 
-def _resolve_library(args: argparse.Namespace) -> Path:
-    """Choose the library from ``--library`` or ``PYREFMAN_LIBRARY`` and validate it."""
-    chosen = getattr(args, "library", None)
+def _resolve_library(args: argparse.Namespace, config: CliConfig) -> Path:
+    """Choose the library from the flag, the environment, configuration and validate it."""
+    chosen: str | None = getattr(args, "library", None)
     if chosen is None:
-        chosen = os.environ.get("PYREFMAN_LIBRARY")
-    if not chosen:
-        raise CliError("library", "no library: pass --library PATH or set PYREFMAN_LIBRARY")
-    path = Path(str(chosen))
+        environment = os.environ.get("PYREFMAN_LIBRARY")
+        chosen = environment if environment else config.library
+    if chosen is None:
+        raise CliError(
+            "library",
+            "no library: pass --library PATH, set PYREFMAN_LIBRARY or configure library",
+        )
+    if chosen == "":
+        raise CliError("library", "--library requires a non-empty PATH")
+    path = resolve_path(str(chosen))
     if not path.exists():
         raise CliError("library", f"library does not exist: {chosen}")
     if not path.is_dir():
@@ -285,13 +304,15 @@ def _resolve_library(args: argparse.Namespace) -> Path:
     return path
 
 
-def _open_manager(library: Path, diagnostics: Diagnostics) -> ReferenceManager:
+def _open_manager(
+    library: Path, diagnostics: Diagnostics, *, unique_keys: bool = True
+) -> ReferenceManager:
     """Open a manager, routing construction warnings to the chosen diagnostic format."""
     caught: list[warnings.WarningMessage]
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         try:
-            manager = ReferenceManager(library)
+            manager = ReferenceManager(library, unique_keys=unique_keys)
         except OSError as error:
             raise CliError("library", f"cannot open library {library}: {error}") from error
     for warning in caught:
@@ -636,9 +657,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         if args.command is None:
             raise CliError("usage", "a command is required")
-        library = _resolve_library(args)
+        config = load_config(
+            path_option=getattr(args, "config", None),
+            no_config=bool(getattr(args, "no_config", False)),
+        )
+        library = _resolve_library(args, config)
         diagnostics = Diagnostics(json_mode=json_mode)
-        manager = _open_manager(library, diagnostics)
+        manager = _open_manager(library, diagnostics, unique_keys=config.unique_keys)
         return _HANDLERS[args.command](args, manager, diagnostics)
     except CliError as error:
         Diagnostics(json_mode=json_mode).error(error)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -13,6 +14,30 @@ from pyrefman import Reference, ReferenceManager
 from pyrefman.core.importing import ImportedEntry, SourceReading, SourceRecord
 from pyrefman.core.resolution import IdentifierKind
 from pyrefman.plugins import Registry
+
+
+def isolated_environment(tmp_path: Path) -> dict[str, str]:
+    """Build a subprocess environment that cannot see the developer's configuration.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        The test's own directory, used as the isolated ``XDG_CONFIG_HOME`` and ``HOME``.
+
+    Returns
+    -------
+    dict
+        The current environment without the user configuration and library variables,
+        with both configuration roots pointed below ``tmp_path``.
+    """
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if name not in ("XDG_CONFIG_HOME", "HOME", "PYREFMAN_CONFIG", "PYREFMAN_LIBRARY")
+    }
+    environment["XDG_CONFIG_HOME"] = str(tmp_path / "xdg")
+    environment["HOME"] = str(tmp_path / "home")
+    return environment
 
 
 def new_library(tmp_path: Path) -> Path:
@@ -134,10 +159,31 @@ class StubSource:
         return SourceReading(records=tuple(self.records), warnings=tuple(self.warnings))
 
 
+def write_config(xdg_config_home: Path, content: str) -> Path:
+    """Write ``pyrefman/config.toml`` under one XDG configuration directory.
+
+    Parameters
+    ----------
+    xdg_config_home : pathlib.Path
+        The configuration root, as ``XDG_CONFIG_HOME`` names it.
+    content : str
+        The TOML text to write.
+
+    Returns
+    -------
+    pathlib.Path
+        The configuration file created.
+    """
+    config = xdg_config_home / "pyrefman" / "config.toml"
+    config.parent.mkdir(parents=True)
+    config.write_text(content, encoding="utf-8")
+    return config
+
+
 def use_registry(monkeypatch: Any, registry: Registry) -> None:
     """Make the CLI open a real manager carrying a test's registry and no discovery."""
 
-    def factory(library: Path) -> ReferenceManager:
-        return ReferenceManager(library, registry=registry)
+    def factory(library: Path, **kwargs: Any) -> ReferenceManager:
+        return ReferenceManager(library, registry=registry, **kwargs)
 
     monkeypatch.setattr(cli_module, "ReferenceManager", factory)
