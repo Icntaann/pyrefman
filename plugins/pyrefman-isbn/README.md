@@ -9,7 +9,7 @@ pip install pyrefman pyrefman-isbn
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 print(manager.find("isbn:9780262033848"))
 ```
 

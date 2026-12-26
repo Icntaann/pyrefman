@@ -10,7 +10,7 @@ pip install pyrefman pyrefman-doi
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 reference = manager.add(identifier="10.5281/zenodo.24969117")
 print(reference.title)
 ```

@@ -11,7 +11,7 @@ pip install pyrefman pyrefman-csl
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 manager.import_from("library.json")  # an array of CSL items
 manager.export_to("library.json", fmt="csl-json")
 

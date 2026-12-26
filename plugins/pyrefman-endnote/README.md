@@ -13,7 +13,7 @@ pip install pyrefman pyrefman-endnote
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 report = manager.import_from("EndNote Library.xml")
 print(report.added, report.warnings)
 

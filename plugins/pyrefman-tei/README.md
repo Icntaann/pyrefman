@@ -13,7 +13,7 @@ pip install pyrefman pyrefman-tei
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 manager.export_to("library.xml", fmt="tei")
 ```
 

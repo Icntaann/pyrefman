@@ -9,7 +9,7 @@ pip install pyrefman pyrefman-dblp
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 reference = manager.add(identifier="dblp:conf/nips/VaswaniSPUJGKP17")
 print(reference.title, reference.year)
 ```

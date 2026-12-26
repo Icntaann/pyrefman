@@ -9,7 +9,7 @@ pip install pyrefman pyrefman-crossref
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 reference = manager.add(identifier="10.1038/nphys1170", type="article-journal")
 print(reference.title)  # Measured measurement
 ```

@@ -9,7 +9,7 @@ pip install pyrefman pyrefman-arxiv
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 reference = manager.add(identifier="arXiv:2101.00001")
 print(reference.title, reference.year)
 ```

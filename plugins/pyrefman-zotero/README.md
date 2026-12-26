@@ -14,7 +14,7 @@ pip install pyrefman pyrefman-zotero
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 
 report = manager.import_source("zotero")  # reads ~/Zotero/zotero.sqlite
 print(report.added, report.file_records, report.warnings)
@@ -44,7 +44,7 @@ is and `organize()` never moves it.
 from pyrefman import ReferenceManager
 from pyrefman_zotero import ZoteroSource
 
-manager = ReferenceManager("library")  # finds the installed plugins
+manager = ReferenceManager("~/Library")  # finds the installed plugins
 
 # Only for a library that does not sit in ~/Zotero: replace the Source on the
 # manager's own registry, so its importers, exporters and resolvers stay registered.

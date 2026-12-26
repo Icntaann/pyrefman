@@ -9,7 +9,7 @@ pip install pyrefman pyrefman-googlebooks
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 reference = manager.add(identifier="9781493905249", type="book")
 print(reference.title)  # Ecoregions: The Ecosystem Geography of the Oceans and Continents
 ```

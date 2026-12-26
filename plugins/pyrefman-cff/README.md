@@ -12,7 +12,7 @@ pip install pyrefman pyrefman-cff
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 report = manager.import_from("CITATION.cff")
 print(report.added, report.warnings)
 manager.export_to("CITATION.cff", fmt="cff")

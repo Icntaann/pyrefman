@@ -10,7 +10,7 @@ pip install pyrefman pyrefman-csv
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 manager.export_to("library.csv", fmt="csv")
 ```
 

@@ -8,7 +8,7 @@ A library is a directory
 
    from pyrefman import ReferenceManager
 
-   manager = ReferenceManager("library")
+   manager = ReferenceManager("~/Library")
 
 Nothing is created until the first record. A record is one file, ``refman.csl.yaml``, inside a
 directory named after its identity, so the library survives a rename of anything a person can

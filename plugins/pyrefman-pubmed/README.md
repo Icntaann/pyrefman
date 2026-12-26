@@ -10,7 +10,7 @@ pip install pyrefman pyrefman-pubmed
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 reference = manager.add(identifier="pmid:22664220")
 print(reference.title)
 ```

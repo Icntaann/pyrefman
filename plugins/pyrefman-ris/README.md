@@ -11,7 +11,7 @@ pip install pyrefman pyrefman-ris
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 report = manager.import_from("export.ris")
 print(report.added, report.warnings)
 

@@ -7,6 +7,8 @@ separately, so one entry per package.
 
 **Added**
 
+- `ReferenceManager` expands a leading `~` in its root, so `ReferenceManager("~/Library")`
+  names the home library instead of a directory called `~`.
 - `check()` learns what answers a query through a port of its own:
   `SearchStatusProvider`, whose `search_status()` reports the mode, whether the text is
   current and what is wrong when it is not. The directory store and the SQLite store

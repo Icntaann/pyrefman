@@ -11,7 +11,7 @@ pip install pyrefman pyrefman-bibtex
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 manager.import_from("references.bib")  # folded by identifier, then by title
 manager.export_to("export.bib")
 ```
