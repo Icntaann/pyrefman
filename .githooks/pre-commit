@@ -1,10 +1,14 @@
 #!/bin/sh
-# Two deterministic guards, both for mistakes that have actually happened here.
+# Three deterministic guards, all for mistakes that have actually happened here.
 #
 # 1. Refuses a commit that stages files outside the places this project keeps them. A review
 #    sub-agent once wrote a scratch library into the repo and `git add -A` swept it into a
 #    commit.
-# 2. Runs the same four code checks CI runs, plus the test suite of any plugin or frontend
+# 2. Refuses a commit that changes a public API signature without a staged docs/specs/
+#    update, or a CLI option or subcommand without a staged CLI README update. A review
+#    found the contract document in a later commit of the same ticket, when the commit
+#    boundary could no longer be fixed without rewriting history.
+# 3. Runs the same four code checks CI runs, plus the test suite of any plugin or frontend
 #    the commit touches. Twice a green local run hid a red one, because `ruff check` passes
 #    while `ruff format --check` fails; a commit that cannot pass CI should not be made.
 set -eu
@@ -24,6 +28,11 @@ fi
 
 # The checks need the project environment; without it the hook still guards the paths.
 [ -x .venv/bin/python ] || exit 0
+
+echo "pre-commit: contract docs" >&2
+if ! .venv/bin/python scripts/check_commit_contract.py; then
+  exit 1
+fi
 
 echo "pre-commit: ruff format --check, ruff check, mypy, pytest" >&2
 if ! .venv/bin/ruff format --check . >/dev/null 2>&1; then

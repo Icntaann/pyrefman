@@ -12,7 +12,8 @@ Issues and specs for this repo live as GitHub issues in `Icntaann/pyrefman`. Use
 - **Count open blockers**: `gh api repos/<owner>/<repo>/issues/<n> --jq .issue_dependencies_summary.blocked_by` (open blockers only; 0 means startable).
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
-- **Close**: post the explanation with `gh issue comment <number> --body "..."`, then `gh issue close <number>`.
+- **Close with a PR**: work lands through a PR from its branch to `main` whose body contains `Closes #<issue>` lines for the spec and every ticket; the issues close when the PR merges. Use the manual close below only when there is no PR.
+- **Close without a PR**: post the explanation with `gh issue comment <number> --body "..."`, then `gh issue close <number>`.
 - **Describe JSON output**: when a ticket fixes a JSON or machine-readable output shape, name the exact keys and distinguish a dataclass field from a computed property (for example a `moves` list versus a `moved` count), so the implementer and reviewer can match each key to the report without guessing.
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
