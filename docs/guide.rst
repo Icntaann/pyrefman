@@ -12,7 +12,9 @@ A library is a directory
 
 Nothing is created until the first record. A record is one file, ``refman.csl.yaml``, inside a
 directory named after its identity, first author and year (``{id}_{given}_{family}_{year}``),
-so the path stays readable while the identity keeps the record recognizable.
+so the path stays readable while the identity keeps the record recognizable. Directory names
+are normalized into safe path segments: ``Müller`` stays readable and spaces become
+underscores.
 
 Add a work
 ----------
@@ -49,8 +51,10 @@ Files belong to the record
    print(attachment.managed)  # True: the library owns it now
    print(attachment.origin)  # download: what brought the file
 
-An attached file moves with its record and is removed with it. A path the library did not copy
-(one you pointed at in an older version) stays ``managed=False`` and is never touched.
+The default attachment name is the original file name and extension (``{original}{ext}``),
+normalized into one safe file name: ``my paper.pdf`` becomes ``my_paper.pdf``. An attached
+file moves with its record and is removed with it. A path the library did not copy (one you
+pointed at in an older version) stays ``managed=False`` and is never touched.
 
 Import and export
 -----------------
@@ -86,7 +90,10 @@ Does the library still follow its own layout?
 
 The default layout includes the author and year, so correcting them or changing the layout
 can leave a record off its path. A key rename leaves the default directory where it is;
-``check()`` and ``organize()`` report and repair paths that drift.
+``check()`` and ``organize()`` report and repair paths that drift. A layout or attachment
+pattern is a format string over the record's raw fields, or a callable taking them as
+keywords; format strings are normalized for their destination, while a callable returns the
+finished name and is checked at the boundary.
 
 Cite and discover
 -----------------

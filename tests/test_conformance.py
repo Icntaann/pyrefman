@@ -134,6 +134,28 @@ def test_organize_repairs_a_pattern_with_id_after_metadata_changes(tmp_path: Pat
     assert manager.check().clean
 
 
+def test_organize_repairs_an_old_spaced_attachment_name(tmp_path: Path) -> None:
+    first = ReferenceManager(
+        tmp_path, layout=DefaultLayout(tmp_path, "{year}-{key}", rename_attachments=False)
+    )
+    first.add(WIDGETS, type="article-journal", key="smith2020")
+    first.attach("smith2020", paper(tmp_path, "my paper.pdf"))
+
+    second = ReferenceManager(
+        tmp_path,
+        layout=DefaultLayout(tmp_path, "{year}-{key}", attachment_pattern="{original}{ext}"),
+    )
+    report = second.check()
+    assert [(item.reason, item.actual.name, item.expected.name) for item in report.misplaced] == [
+        ("attachment-name", "my paper.pdf", "my_paper.pdf")
+    ]
+
+    second.organize()
+
+    assert second.check().clean
+    assert (tmp_path / "2020-smith2020" / "my_paper.pdf").exists()
+
+
 def test_a_record_moved_by_hand_is_reported_and_put_back(tmp_path: Path) -> None:
     manager = ReferenceManager(tmp_path, layout=DefaultLayout(tmp_path, "{year}-{key}"))
     manager.add(WIDGETS, type="article-journal", key="smith2020")

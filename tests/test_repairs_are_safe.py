@@ -31,6 +31,22 @@ def test_a_collision_suffix_never_lands_on_an_occupied_name(tmp_path: Path) -> N
     assert all("-" in path.rsplit("/", 1)[1] for path in stored if path != plain)
 
 
+def test_normalized_attachment_names_do_not_overwrite_each_other(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+    (tmp_path / "one").mkdir()
+    (tmp_path / "two").mkdir()
+    (tmp_path / "one" / "my paper.pdf").write_bytes(b"first")
+    (tmp_path / "two" / "my paper.pdf").write_bytes(b"second")
+    first = manager.attach("smith2020", tmp_path / "one" / "my paper.pdf")
+    second = manager.attach("smith2020", tmp_path / "two" / "my paper.pdf")
+
+    assert first.path.endswith("/my_paper.pdf")
+    assert second.path != first.path
+    assert (tmp_path / first.path).read_bytes() == b"first"
+    assert (tmp_path / second.path).read_bytes() == b"second"
+
+
 def test_merge_keeps_both_files_when_names_collide(tmp_path: Path) -> None:
     manager = ReferenceManager(
         tmp_path, layout=DefaultLayout(tmp_path, "{year}-{key}", rename_attachments=False)
