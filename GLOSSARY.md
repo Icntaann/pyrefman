@@ -34,6 +34,18 @@ The rule for where a Record lives and what its files are called: which directory
 which file name, where attachments go. A Layout is replaceable; a Library survives a Layout
 change through `organize`.
 
+## Organize
+
+The repair that moves Records and their managed Attachments onto the active Layout. It
+changes no fields and deletes no files, and it may act on the whole Library or on one
+selected Record.
+
+## Check
+
+The report of how a Library's files deviate from the active Layout: misplaced Records,
+misplaced or misnamed managed Attachments, and unknown files. Check changes nothing;
+Organize is its repair.
+
 ## Pattern
 
 A rule that derives a name from a Reference: a format string over raw Field values or a
