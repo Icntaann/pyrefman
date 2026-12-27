@@ -6,16 +6,17 @@ import hashlib
 import json
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import NamedTuple
 
 import pytest
-from cli_support import add_reference, new_library
-from pyrefman_cli import cli as cli_module
+import yaml
+from cli_support import add_reference, new_library, use_manager
 from pyrefman_cli import main
 
 from pyrefman import Reference, ReferenceManager
 from pyrefman.adapters.directory import DirectoryRepository
 from pyrefman.adapters.layout import DefaultLayout
+from pyrefman.adapters.sqlite import SqliteRepository
 from pyrefman.core.conformance import SearchStatus
 
 
@@ -548,6 +549,45 @@ def _misplace_record(tmp_path: Path) -> tuple[Path, Reference, Path, Path]:
     return library, reference, expected, wrong_dir / "refman.csl.yaml"
 
 
+class _TwoMisplacedRecords(NamedTuple):
+    """Two records, each moved into a directory the layout does not name."""
+
+    library: Path
+    expected_smith: Path
+    actual_smith: Path
+    expected_doe: Path
+    actual_doe: Path
+
+
+def _misplace_two_records(tmp_path: Path) -> _TwoMisplacedRecords:
+    """A library whose two records each sit in a directory the layout does not name."""
+    library = new_library(tmp_path)
+    manager = ReferenceManager(library)
+    add_reference(manager, "smith2020")
+    add_reference(manager, "doe2021", title="Widgets at Scale", family="Doe", year=2021)
+
+    def record_for(key: str) -> Path:
+        for path in library.rglob("refman.csl.yaml"):
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+            if document.get("citation-key") == key:
+                return path
+        raise AssertionError(f"no record for {key}")
+
+    expected_smith = record_for("smith2020")
+    expected_doe = record_for("doe2021")
+    wrong_smith = library / "wrong-smith"
+    wrong_doe = library / "wrong-doe"
+    shutil.move(str(expected_smith.parent), str(wrong_smith))
+    shutil.move(str(expected_doe.parent), str(wrong_doe))
+    return _TwoMisplacedRecords(
+        library=library,
+        expected_smith=expected_smith,
+        actual_smith=wrong_smith / "refman.csl.yaml",
+        expected_doe=expected_doe,
+        actual_doe=wrong_doe / "refman.csl.yaml",
+    )
+
+
 def test_organize_plans_by_default_and_moves_no_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -630,6 +670,142 @@ def test_organize_apply_json_reports_moved_count_and_plan(
     assert expected.is_file()
     assert not actual.exists()
     assert ReferenceManager(library).find("")[0].id == reference.id
+
+
+def test_organize_key_dry_run_prints_only_the_selected_record(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    case = _misplace_two_records(tmp_path)
+
+    code = main(["--library", str(case.library), "organize", "smith2020"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    assert "moved: 1" in captured.out
+    assert f"{case.actual_smith} -> {case.expected_smith}" in captured.out
+    assert str(case.actual_doe) not in captured.out
+    assert case.actual_smith.is_file()
+    assert not case.expected_smith.exists()
+    assert case.actual_doe.is_file()
+    assert not case.expected_doe.exists()
+
+
+def test_organize_key_apply_moves_only_the_selected_record(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    case = _misplace_two_records(tmp_path)
+
+    code = main(["--library", str(case.library), "organize", "smith2020", "--apply"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    assert "moved: 1" in captured.out
+    assert case.expected_smith.is_file()
+    assert not case.actual_smith.exists()
+    assert case.actual_doe.is_file()
+    assert not case.expected_doe.exists()
+
+
+def test_organize_key_apply_is_idempotent(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    case = _misplace_two_records(tmp_path)
+    applied = main(["--library", str(case.library), "organize", "smith2020", "--apply"])
+    capsys.readouterr()
+
+    again = main(["--library", str(case.library), "organize", "smith2020", "--apply"])
+
+    again_captured = capsys.readouterr()
+    assert applied == 0
+    assert again == 0
+    assert again_captured.err == ""
+    assert "moved: 0" in again_captured.out
+
+
+def test_organize_key_json_dry_run_has_public_fields_for_the_selected_record(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    case = _misplace_two_records(tmp_path)
+
+    code = main(["--library", str(case.library), "--json", "organize", "smith2020"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    document = json.loads(captured.out)
+    assert set(document) == {"moved", "moves", "renames"}
+    assert document == {
+        "moved": 1,
+        "moves": [{"old": str(case.actual_smith), "new": str(case.expected_smith)}],
+        "renames": [],
+    }
+    assert case.actual_smith.is_file()
+    assert not case.expected_smith.exists()
+    assert case.actual_doe.is_file()
+    assert not case.expected_doe.exists()
+
+
+@pytest.mark.parametrize("arguments", [["organize", "missing"], ["organize", "missing", "--apply"]])
+def test_organize_missing_key_exits_1_not_found(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], arguments: list[str]
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+
+    code = main(["--library", str(library), *arguments])
+
+    captured = capsys.readouterr()
+    assert code == 1
+    assert captured.out == ""
+    assert captured.err.startswith("error: ")
+    assert "missing" in captured.err
+
+
+def test_organize_missing_key_under_json_is_a_not_found_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+
+    code = main(["--library", str(library), "--json", "organize", "missing"])
+
+    captured = capsys.readouterr()
+    assert code == 1
+    assert captured.out == ""
+    payload = json.loads(captured.err.splitlines()[0])
+    assert payload["error"]["code"] == "not_found"
+    assert "missing" in payload["error"]["message"]
+
+
+@pytest.mark.parametrize("json_mode", [False, True])
+def test_organize_on_a_store_without_paths_exits_1_failed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    json_mode: bool,
+) -> None:
+    library = new_library(tmp_path)
+    store = tmp_path / "library.sqlite"
+
+    use_manager(monkeypatch, repository=lambda library_path: SqliteRepository(store))
+    options = ["--library", str(library)]
+    if json_mode:
+        options.append("--json")
+
+    code = main([*options, "organize", "smith2020"])
+
+    captured = capsys.readouterr()
+    assert code == 1
+    assert captured.out == ""
+    if json_mode:
+        payload = json.loads(captured.err.splitlines()[0])
+        assert payload["error"]["code"] == "failed"
+        assert "no records to move" in payload["error"]["message"]
+    else:
+        assert captured.err.startswith("error: ")
+        assert "no records to move" in captured.err
 
 
 def _reconcile_library(
@@ -835,11 +1011,10 @@ def test_check_exits_0_when_only_the_search_status_is_stale(
     library = new_library(tmp_path)
     add_reference(ReferenceManager(library), "smith2020")
 
-    def factory(library_path: Path, **kwargs: Any) -> ReferenceManager:
-        layout = DefaultLayout(library_path)
-        return ReferenceManager(library_path, repository=_StaleSearchRepository(layout), **kwargs)
-
-    monkeypatch.setattr(cli_module, "ReferenceManager", factory)
+    use_manager(
+        monkeypatch,
+        repository=lambda library_path: _StaleSearchRepository(DefaultLayout(library_path)),
+    )
 
     code = main(["--library", str(library), "check"])
 
@@ -868,14 +1043,10 @@ def test_organize_dry_run_reports_attachment_renames_without_moving(
     layout = DefaultLayout(library, attachment_pattern="{key}{ext}")
     target = layout.attachment_for(ReferenceManager(library).find("")[0], original)
 
-    def factory(library_path: Path, **kwargs: Any) -> ReferenceManager:
-        return ReferenceManager(
-            library_path,
-            layout=DefaultLayout(library_path, attachment_pattern="{key}{ext}"),
-            **kwargs,
-        )
-
-    monkeypatch.setattr(cli_module, "ReferenceManager", factory)
+    use_manager(
+        monkeypatch,
+        layout=lambda library_path: DefaultLayout(library_path, attachment_pattern="{key}{ext}"),
+    )
 
     text_code = main(["--library", str(library), "organize"])
     text_captured = capsys.readouterr()

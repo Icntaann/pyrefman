@@ -33,6 +33,15 @@ separately, so one entry per package.
   only after a successful key refresh changes the key, not when the suffix matches the
   Reference's own current key), and `rename()` shares the same key-changing logic and
   returns the saved Reference.
+- `organize()` accepts an optional keyword selector `key`. Without it the whole Library is
+  planned and repaired as before; a current citation key or Alias selects one Record, and
+  only that Record and its managed Attachments are planned and repaired. A missing selector
+  raises `KeyError`, while a store without the `Organizer` capability raises
+  `NotImplementedError` before the selector is resolved. The selector accepts only a key or
+  Alias, not a query. The report is the same `OrganizeReport`, targeted dry run changes
+  nothing, targeted apply moves only the selected Record, repeated calls are idempotent, an
+  already conforming Record returns an empty report, and unmanaged Attachments stay where
+  they are.
 - `Pattern` is the public type alias `str | Callable[..., str]` in `pyrefman.core.patterns`,
   beside `render()` and `PatternError`, and names the pattern parameter of the default layout
   and its attachment rule.
@@ -261,6 +270,22 @@ separately, so one entry per package.
   `--identifier` (resolved through the facade; unresolved exits 1 `not_found` with
   `last_resolution`'s reason on stderr, while `--field DOI=…` stores the field without a
   lookup). The resulting reference is reported like `show`.
+- `update KEY` patches an existing reference through the field update API: `--title`,
+  repeatable `--author "Family, Given"`, `--year YYYY`, `--type` (no default, changes the
+  type only when supplied), repeatable `--field NAME=VALUE` (strings unless a value starts
+  with `{` or `[`, then JSON; malformed input is a usage error), repeatable
+  `--clear-field NAME`, `--new-key NEW`, `--refresh-key` and `--origin` (default `manual`).
+  Omitted fields stay untouched, repeated `--field` entries use the last value, sugar flags
+  override `--field` for the same field, and setting and clearing the same field, giving no
+  change or combining `--new-key` and `--refresh-key` exits 2 `usage`. `--new-key` follows
+  the facade's rename rules (validation, refusal of a taken key or alias, alias promotion
+  and keeping the old key as an alias), while `--refresh-key` derives the key through the
+  active key pattern and the configured `unique_keys` collision policy. Protected
+  model-owned names are refused by the facade; malformed or taken keys and other refusals
+  map to `failed` (exit 1), missing keys map to `not_found`. Plain text prints the updated
+  reference like `show` followed by the `organize` report format, and `--json` writes one
+  document with `reference`, `moves` and `renames`, reporting the actual Record moves and
+  managed Attachment renames caused by a field, type, key or Pattern change.
 - `import PATH` takes `--fmt` and `--enrich`/`--no-enrich`; `import --source NAME` takes
   `--collections store|ignore`. A path and `--source` are mutually exclusive and either
   being absent or both supplied is a usage error. Import reports render concisely in text
@@ -278,13 +303,15 @@ separately, so one entry per package.
   `--origin` (default `manual`) and reports the exact attachment object. Missing keys in
   mutations map to `not_found`; other facade or filesystem refusals map to `failed` with
   the reason on stderr.
-- `organize` plans by default (`dry_run=True`, exit 0, no file moved) and moves only with
-  `--apply`, rendering `moves`, `renames` and the text `moved` count; `reconcile` renders
-  `missing`, `changed`, `adopted` and `orphaned` findings and exits 0; `check` renders
-  `misplaced`, `unknown` and `search` status, exiting 0 when clean and 1 on layout findings
-  while still writing the report to stdout. Every report writes its public fields with
-  nested values intact and paths as strings, and a stale search status alone does not make
-  `check` fail.
+- `organize [KEY]` plans by default (`dry_run=True`, exit 0, no file moved) and moves only
+  with `--apply`, rendering `moves`, `renames` and the text `moved` count; `KEY` selects one
+  reference by citation key or alias while omitting it keeps whole-library behavior, missing
+  keys map to `not_found` and a store without the Organizer capability maps to `failed`, in
+  both text and JSON output. `reconcile` renders `missing`, `changed`, `adopted` and
+  `orphaned` findings and exits 0; `check` renders `misplaced`, `unknown` and `search`
+  status, exiting 0 when clean and 1 on layout findings while still writing the report to
+  stdout. Every report writes its public fields with nested values intact and paths as
+  strings, and a stale search status alone does not make `check` fail.
 - Facade refusals such as an invalid citation key or an unknown Source map to `failed`
   (exit 1) with the reason on stderr, while missing keys and unresolved identifiers map to
   `not_found`; diagnostics remain JSON Lines under `--json`.

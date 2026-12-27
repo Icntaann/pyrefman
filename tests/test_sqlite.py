@@ -172,6 +172,17 @@ def test_a_sqlite_library_has_nothing_to_organise(tmp_path: Path) -> None:
         manager.organize()
 
 
+def test_targeted_organize_on_a_sqlite_library_checks_capability_before_the_key(
+    tmp_path: Path,
+) -> None:
+    manager = sqlite_manager(tmp_path)
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+
+    for key in ("smith2020", "missing"):
+        with pytest.raises(NotImplementedError):
+            manager.organize(key=key)
+
+
 def test_the_sqlite_repository_ignores_the_layout(tmp_path: Path) -> None:
     manager = ReferenceManager(
         tmp_path / "library",

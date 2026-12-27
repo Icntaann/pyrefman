@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ from pyrefman import Reference, ReferenceManager
 from pyrefman.core.importing import ImportedEntry, SourceReading, SourceRecord
 from pyrefman.core.resolution import IdentifierKind
 from pyrefman.plugins import Registry
+from pyrefman.ports import Layout
 
 
 def isolated_environment(tmp_path: Path) -> dict[str, str]:
@@ -185,5 +187,42 @@ def use_registry(monkeypatch: Any, registry: Registry) -> None:
 
     def factory(library: Path, **kwargs: Any) -> ReferenceManager:
         return ReferenceManager(library, registry=registry, **kwargs)
+
+    monkeypatch.setattr(cli_module, "ReferenceManager", factory)
+
+
+def use_manager(
+    monkeypatch: Any,
+    *,
+    key_pattern: str | None = None,
+    layout: Callable[[Path], Layout] | None = None,
+    repository: Callable[[Path], Any] | None = None,
+) -> None:
+    """Make the CLI open a real manager with a test's pattern, layout or repository.
+
+    Each callable receives the library path the CLI opened and returns the collaborator
+    for it; an omitted collaborator keeps the manager default.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        The test's monkeypatch fixture.
+    key_pattern : str, optional
+        The key pattern the manager uses when supplied.
+    layout : callable, optional
+        Builds the layout for the opened library.
+    repository : callable, optional
+        Builds the repository for the opened library.
+    """
+
+    def factory(library: Path, **kwargs: Any) -> ReferenceManager:
+        overrides: dict[str, Any] = {}
+        if key_pattern is not None:
+            overrides["key_pattern"] = key_pattern
+        if layout is not None:
+            overrides["layout"] = layout(library)
+        if repository is not None:
+            overrides["repository"] = repository(library)
+        return ReferenceManager(library, **{**kwargs, **overrides})
 
     monkeypatch.setattr(cli_module, "ReferenceManager", factory)

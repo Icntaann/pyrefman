@@ -111,6 +111,42 @@ def test_an_unmanaged_attachment_is_never_moved(tmp_path: Path) -> None:
     assert external.exists(), "a file the library does not own stays where it lies"
 
 
+def test_targeted_organize_leaves_an_unmanaged_attachment_alone(tmp_path: Path) -> None:
+    external = tmp_path / "external.pdf"
+    external.write_bytes(b"not copied by the library")
+    registry = Registry()
+    registry.register(
+        "sources",
+        _Source(
+            SourceRecord(
+                fields=WIDGETS,
+                origin="external",
+                key="smith2020",
+                type="article-journal",
+                files=(SourceFile(path=external, managed=False),),
+            )
+        ),
+    )
+    library = tmp_path / "library"
+    manager = ReferenceManager(library, registry=registry)
+    manager.import_source("external")
+    other = ReferenceManager(library, registry=Registry())
+    other.add(
+        {"title": "Widgets at Scale", "author": [{"family": "Doe", "given": "John"}]},
+        type="article-journal",
+        key="doe2021",
+    )
+    reorganized = ReferenceManager(
+        library, layout=DefaultLayout(library, pattern="{key}"), registry=Registry()
+    )
+
+    report = reorganized.organize(key="smith2020")
+
+    assert report.moved == 1
+    assert external.exists(), "a file the library does not own stays where it lies"
+    assert reorganized.find("smith2020")[0].attachments[0].path == str(external)
+
+
 def test_the_dry_run_shows_attachment_renames_too(tmp_path: Path) -> None:
     first = ReferenceManager(
         tmp_path, layout=DefaultLayout(tmp_path, "{year}-{key}", attachment_pattern="{key}{ext}")

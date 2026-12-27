@@ -9,7 +9,10 @@ fails before review.
 from __future__ import annotations
 
 import ast
+import inspect
 from pathlib import Path
+
+from pyrefman import ReferenceManager
 
 TESTS = Path(__file__).resolve().parent
 
@@ -66,3 +69,9 @@ def test_facade_tests_do_not_reach_into_the_repository() -> None:
     assert offenders == [], (
         "reach the repository through the ReferenceManager facade: " + ", ".join(offenders)
     )
+
+
+def test_no_sync_repair_or_update_repair_convenience_exists() -> None:
+    assert not hasattr(ReferenceManager, "sync")
+    assert not hasattr(ReferenceManager, "repair")
+    assert "repair" not in inspect.signature(ReferenceManager.update).parameters

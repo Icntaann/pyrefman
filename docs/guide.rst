@@ -88,6 +88,17 @@ saved reference and the actual record moves and attachment renames; a pathless s
 as SQLite returns empty lists. ``update()`` does not call ``reconcile()``, ``check()`` or
 ``organize()``: external edits still use ``reconcile()`` then ``organize()``.
 
+The terminal command ``pyrefman update KEY`` exposes the same field, type and key changes:
+``--title``, repeatable ``--author "Family, Given"``, ``--year YYYY``, ``--type`` (no
+default), repeatable ``--field NAME=VALUE``, repeatable ``--clear-field NAME``,
+``--new-key NEW``, ``--refresh-key`` and ``--origin`` (default ``manual``). ``--new-key``
+sets an explicit key with the same rules as ``rename()``, and ``--refresh-key`` derives one
+through the active ``key_pattern`` using the configured ``unique_keys`` collision policy;
+giving both or giving no action is a usage error. Only supplied flags change anything; the
+plain-text output prints the updated reference in the ``show`` format followed by the
+``moved``, ``moves`` and ``renames`` sections of the report, and ``--json`` writes one
+document with ``reference``, ``moves`` and ``renames``. See :doc:`cli`.
+
 Files belong to the record
 --------------------------
 
@@ -134,14 +145,18 @@ Does the library still follow its own layout?
    print(manager.check().misplaced)
    manager.organize(dry_run=True)  # what would move
    manager.organize()  # do it
+   manager.organize(key="smith2020")  # repair one record and its managed attachments
 
 The default layout includes the author and year, so correcting them or changing the layout
 can leave a record off its path. ``update()`` repairs the changed record and its managed
 attachments through the save, while ``check()`` and ``organize()`` report and repair drift
-from a layout change or an external edit. A key rename leaves the default directory where
-it is; a layout or attachment pattern is a format string over the record's raw fields, or
-a callable taking them as keywords; format strings are normalized for their destination,
-while a callable returns the finished name and is checked at the boundary.
+from a layout change or an external edit. ``organize(key=...)`` takes a citation key or
+alias and repairs only that record and its managed attachments, raising ``KeyError`` for an
+unknown selector; without a selector it repairs the whole library. A key rename leaves the
+default directory where it is; a layout or attachment pattern is a format string over the
+record's raw fields, or a callable taking them as keywords; format strings are normalized
+for their destination, while a callable returns the finished name and is checked at the
+boundary.
 
 Cite and discover
 -----------------
