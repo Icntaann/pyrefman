@@ -18,7 +18,8 @@ Read `GLOSSARY.md` and the ADRs in `docs/adr/` before touching the domain model.
   `gh run list --limit 1`. CI has failed twice while the local loop looked green.
 - Docs only: `scripts/check.sh --docs-only` after setup.
 - **Frontend work** starts at `frontends/pyrefman-cli/README.md` (the CLI contract) and
-  `frontends/pyrefman-cli/tests/cli_support.py` (the offline registry seam). The
+  `frontends/pyrefman-cli/tests/cli_support.py` (shared CLI test helpers and the offline
+  registry seam). The
   public-import boundary applies to `frontends/*/src`: public `pyrefman` names and the
   standard library only. Frontend tests may import core and plugin types for stubs.
 - Search with `rg`: it honours `.gitignore`. Every plugin keeps its own `.venv`, so a

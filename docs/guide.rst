@@ -152,7 +152,9 @@ can leave a record off its path. ``update()`` repairs the changed record and its
 attachments through the save, while ``check()`` and ``organize()`` report and repair drift
 from a layout change or an external edit. ``organize(key=...)`` takes a citation key or
 alias and repairs only that record and its managed attachments, raising ``KeyError`` for an
-unknown selector; without a selector it repairs the whole library. A key rename leaves the
+unknown selector; without a selector it repairs the whole library. A directory library
+reads its records when the manager opens, so a targeted run narrows planning and repair
+rather than that initial load. A key rename leaves the
 default directory where it is; a layout or attachment pattern is a format string over the
 record's raw fields, or a callable taking them as keywords; format strings are normalized
 for their destination, while a callable returns the finished name and is checked at the
