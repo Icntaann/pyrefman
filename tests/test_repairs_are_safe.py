@@ -6,12 +6,26 @@ from pathlib import Path
 
 from pyrefman import ReferenceManager
 from pyrefman.adapters import DefaultLayout
+from pyrefman.core.importing import SourceFile, SourceReading, SourceRecord
+from pyrefman.plugins import Registry
 
 WIDGETS = {
     "title": "On Widgets",
     "author": [{"family": "Smith", "given": "Jane"}],
     "issued": {"date-parts": [[2020]]},
 }
+
+
+class _Source:
+    """A Source that hands over one prepared, linked record."""
+
+    name = "external"
+
+    def __init__(self, record: SourceRecord) -> None:
+        self._record = record
+
+    def read(self) -> SourceReading:
+        return SourceReading(records=(self._record,))
 
 
 def test_a_collision_suffix_never_lands_on_an_occupied_name(tmp_path: Path) -> None:
@@ -74,18 +88,23 @@ def test_merge_keeps_both_files_when_names_collide(tmp_path: Path) -> None:
 
 
 def test_an_unmanaged_attachment_is_never_moved(tmp_path: Path) -> None:
-    manager = ReferenceManager(tmp_path)
-    reference = manager.add(WIDGETS, type="article-journal", key="smith2020")
-    assert reference is not None
     external = tmp_path / "external.pdf"
     external.write_bytes(b"not copied by the library")
-
-    from pyrefman.core.model import Attachment
-
-    reference.attachments.append(
-        Attachment(path=str(external), sha256="0" * 64, added="2026-01-01", managed=False)
+    registry = Registry()
+    registry.register(
+        "sources",
+        _Source(
+            SourceRecord(
+                fields=WIDGETS,
+                origin="external",
+                key="smith2020",
+                type="article-journal",
+                files=(SourceFile(path=external, managed=False),),
+            )
+        ),
     )
-    manager.repository.save(reference)
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+    manager.import_source("external")
 
     manager.organize()
 

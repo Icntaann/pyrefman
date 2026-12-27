@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -100,10 +101,13 @@ def test_organize_repairs_a_pattern_with_id_after_metadata_changes(tmp_path: Pat
     manager = ReferenceManager(tmp_path, layout=layout)
     created = manager.add(WIDGETS, type="article-journal", key="smith2020")
     manager.attach("smith2020", paper(tmp_path))
+    changes = {
+        "author": [{"family": "Jones", "given": "Janet"}],
+        "issued": {"date-parts": [[2021]]},
+    }
     record = next(tmp_path.rglob(RECORD_NAME))
     document = yaml.safe_load(record.read_text(encoding="utf-8"))
-    document["author"] = [{"family": "Jones", "given": "Janet"}]
-    document["issued"] = {"date-parts": [[2021]]}
+    document.update(changes)
     record.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
 
     manager.reconcile()
@@ -111,26 +115,23 @@ def test_organize_repairs_a_pattern_with_id_after_metadata_changes(tmp_path: Pat
     report = manager.organize()
 
     assert created is not None
-    identity = created.id.replace("-", "")[:16]
-    old_dir = f"{identity}_Jane_Smith_2020"
-    new_dir = f"{identity}_Janet_Jones_2021"
+    updated = replace(created, fields={**created.fields, **changes})
+    old_dir = layout.directory_for(created)
+    new_dir = layout.directory_for(updated)
+    old_attachment = layout.attachment_for(created, tmp_path / "widgets.pdf")
+    new_attachment = layout.attachment_for(updated, tmp_path / "widgets.pdf")
     assert [(move.old, move.new) for move in report.moves] == [
-        (tmp_path / old_dir / RECORD_NAME, tmp_path / new_dir / RECORD_NAME)
+        (old_dir / RECORD_NAME, new_dir / RECORD_NAME)
     ]
-    assert [(move.old, move.new) for move in report.renames] == [
-        (
-            tmp_path / old_dir / "Jane_Smith_2020.pdf",
-            tmp_path / new_dir / "Janet_Jones_2021.pdf",
-        )
-    ]
+    assert [(move.old, move.new) for move in report.renames] == [(old_attachment, new_attachment)]
     assert [(move.old, move.new) for move in plan.moves] == [
         (move.old, move.new) for move in report.moves
     ]
     assert [(move.old, move.new) for move in plan.renames] == [
         (move.old, move.new) for move in report.renames
     ]
-    assert not (tmp_path / old_dir).exists()
-    assert (tmp_path / new_dir / "Janet_Jones_2021.pdf").read_bytes() == b"%PDF widgets"
+    assert not old_dir.exists()
+    assert new_attachment.read_bytes() == b"%PDF widgets"
     assert manager.check().clean
 
 
