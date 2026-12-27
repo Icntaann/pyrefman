@@ -10,6 +10,7 @@ from ..core.conformance import ConformanceReport, Misplaced
 from ..core.organize import Move, OrganizeReport
 from ..core.reconcile import ReconcileReport
 from ..ports import AttachmentLayout, Organizer, SearchStatusProvider
+from ._paths import attachment_moves, attachment_paths, record_move, record_path
 from .context import LibraryContext
 
 
@@ -50,10 +51,8 @@ class Organizing:
         layout = self._context.layout
         if dry_run:
             for reference in repository.all():
-                current = getattr(repository, "path_of", lambda _ref: None)(reference)
-                target = layout.record_for(reference)
-                if current is not None and current != target:
-                    report.moves.append(Move(old=current, new=target))
+                current_path = record_path(repository, reference)
+                report.moves.extend(record_move(current_path, layout.record_for(reference)))
                 if not isinstance(layout, AttachmentLayout):
                     continue
                 for attachment in reference.attachments:
@@ -66,12 +65,7 @@ class Organizing:
             return report
 
         for reference in repository.all():
-            before = None
-            if isinstance(layout, AttachmentLayout):
-                before = [
-                    (layout.root / attachment.path, attachment.managed)
-                    for attachment in reference.attachments
-                ]
+            before = attachment_paths(layout, reference)
 
             move = repository.organize(reference)
             if move is not None:
@@ -89,13 +83,7 @@ class Organizing:
 
             # Report every attachment whose path changed, including files carried along
             # by a record move or renamed by the attachment pattern.
-            if before is not None:
-                for (old, managed), attachment in zip(before, current.attachments, strict=True):
-                    if not managed:
-                        continue
-                    new = layout.root / attachment.path
-                    if old != new:
-                        report.renames.append(Move(old=old, new=new))
+            report.renames.extend(attachment_moves(layout, before, current))
         return report
 
     def reconcile(self) -> ReconcileReport:

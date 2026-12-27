@@ -77,11 +77,13 @@ reference through the active ``key_pattern``, excluding the reference's own key 
 aliases from the taken set. A refreshed collision is suffixed like in ``add()`` and
 reported as ``(requested, used)`` in ``last_collision``; with ``unique_keys=False`` the
 derived key is kept after validation. ``new_key`` and ``refresh_key=True`` cannot be
-combined. ``last_collision`` resets to ``None`` at the start of every update.
+combined. ``last_collision`` resets to ``None`` at the start of every update and is set
+only after a successful key refresh changes the key.
 
 The save recomputes the layout target and moves the record and managed attachments,
 including an attachment name changed by the attachment pattern while the record
-directory stays the same. Unmanaged attachments stay where they are. The report lists the
+directory stays the same, resolving a name collision with a suffix rather than
+overwriting another file. Unmanaged attachments stay where they are. The report lists the
 saved reference and the actual record moves and attachment renames; a pathless store such
 as SQLite returns empty lists. ``update()`` does not call ``reconcile()``, ``check()`` or
 ``organize()``: external edits still use ``reconcile()`` then ``organize()``.

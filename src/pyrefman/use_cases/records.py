@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import replace
-from pathlib import Path
 from typing import Any
 
 from ..core.keys import _derive_key, ensure_unique
@@ -12,16 +11,23 @@ from ..core.matching import normalise_title
 from ..core.merge import MergeReport
 from ..core.merge import merge as merge_references
 from ..core.model import KEY_PATTERN, MODEL_OWNED, RESERVED, Reference, now, validate_key
-from ..core.organize import Move, UpdateReport
+from ..core.organize import UpdateReport
 from ..core.payload import FieldPayload, reference_from
 from ..core.query import MATCH_ALL, Query
 from ..core.ranking import matching
 from ..core.resolution import ResolutionReport, resolve
-from ..ports import AttachmentLayout
+from ._paths import attachment_moves, attachment_paths, record_move, record_path
 from .context import LibraryContext
 
-#: Names a caller may not smuggle in through an update patch.
-_PROTECTED_FIELDS = RESERVED | MODEL_OWNED
+#: Model-owned names a caller may not smuggle in through an update patch.
+_MODEL_OWNED_NAMES = RESERVED | MODEL_OWNED
+
+
+def _lookup_changed(before: Reference, after: Reference) -> bool:
+    """Whether a saved record changed what the duplication index reads."""
+    return set(before.identifiers()) != set(after.identifiers()) or normalise_title(
+        before.title
+    ) != normalise_title(after.title)
 
 
 class Records:
@@ -143,16 +149,10 @@ class Records:
             return merged
 
         taken = frozenset(self._context.repository.keys())
-        requested = requested_key or _derive_key(self._context.key_pattern, incoming, taken)
-        if self._context.unique_keys:
-            used, collided_with = ensure_unique(requested, taken)
-            if collided_with is not None:
-                self._context.last_collision = (collided_with, used)
-        else:
-            used = requested
-
+        used, collision = self._key_for(incoming, requested_key, taken)
         incoming.citation_key = used
         self._context.repository.save(incoming)
+        self._context.last_collision = collision
         self._context.index(incoming)
         return incoming
 
@@ -251,10 +251,10 @@ class Records:
             raise ValueError("update() cannot take both new_key and refresh_key")
 
         patch = dict(fields) if fields is not None else {}
-        protected = sorted(name for name in patch if name in _PROTECTED_FIELDS)
-        if protected:
+        model_owned = sorted(name for name in patch if name in _MODEL_OWNED_NAMES)
+        if model_owned:
             raise ValueError(
-                f"field {protected[0]!r} is model-owned and cannot be patched through fields"
+                f"field {model_owned[0]!r} is model-owned and cannot be patched through fields"
             )
 
         new_fields = dict(reference.fields)
@@ -282,60 +282,73 @@ class Records:
             provenance=new_provenance,
         )
         key_changed = False
-        if new_key is not None:
-            validate_key(new_key)
-            taken_keys = repository.keys() - set(reference.all_keys())
-            if new_key in taken_keys:
-                raise ValueError(f"citation key {new_key!r} is already taken")
-            if new_key != updated.citation_key:
-                updated = updated.with_key(new_key)
-                key_changed = True
-        elif refresh_key:
+        pending_collision: tuple[str, str] | None = None
+        if new_key is not None or refresh_key:
             taken = frozenset(repository.keys() - set(reference.all_keys()))
-            requested = _derive_key(self._context.key_pattern, updated, taken)
-            if self._context.unique_keys:
-                used, collided_with = ensure_unique(requested, taken)
-                if collided_with is not None:
-                    self._context.last_collision = (collided_with, used)
+            if new_key is not None:
+                validate_key(new_key)
+                if new_key in taken:
+                    raise ValueError(f"citation key {new_key!r} is already taken")
+                if new_key != updated.citation_key:
+                    updated = updated.with_key(new_key)
+                    key_changed = True
             else:
-                used = validate_key(requested)
-            if used != updated.citation_key:
-                updated = updated.with_key(used)
-                key_changed = True
+                used, collision = self._key_for(updated, None, taken)
+                if used != updated.citation_key:
+                    updated = updated.with_key(used)
+                    key_changed = True
+                    pending_collision = collision
         if not changed and not key_changed:
             return UpdateReport(reference=reference, moves=[], renames=[])
 
         self._check_update_conflicts(reference, updated)
 
-        path_of = getattr(repository, "path_of", None)
         layout = self._context.layout
-        old_record = path_of(reference) if path_of is not None else None
-        before_attachments: list[tuple[Path, bool]] | None = None
-        if path_of is not None and isinstance(layout, AttachmentLayout):
-            before_attachments = [
-                (layout.root / attachment.path, attachment.managed)
-                for attachment in reference.attachments
-            ]
-
+        old_record = record_path(repository, reference)
+        before_attachments = attachment_paths(layout, reference) if old_record is not None else None
         repository.save(updated)
-        self._context.rebuild_lookups()
         saved = repository.get(updated.id) or updated
+        if _lookup_changed(reference, saved):
+            self._context.unindex(reference)
+        self._context.index(saved)
+        self._context.last_collision = pending_collision
 
-        moves: list[Move] = []
-        new_record = path_of(saved) if path_of is not None else None
-        if old_record is not None and new_record is not None and old_record != new_record:
-            moves.append(Move(old=old_record, new=new_record))
-        renames: list[Move] = []
-        if before_attachments is not None and isinstance(layout, AttachmentLayout):
-            for (old_path, managed), attachment in zip(
-                before_attachments, saved.attachments, strict=True
-            ):
-                if not managed:
-                    continue
-                new_path = layout.root / attachment.path
-                if old_path != new_path:
-                    renames.append(Move(old=old_path, new=new_path))
+        moves = record_move(old_record, record_path(repository, saved))
+        renames = (
+            attachment_moves(layout, before_attachments, saved)
+            if before_attachments is not None
+            else []
+        )
         return UpdateReport(reference=saved, moves=moves, renames=renames)
+
+    def _key_for(
+        self, reference: Reference, requested_key: str | None, taken: frozenset[str]
+    ) -> tuple[str, tuple[str, str] | None]:
+        """Derive or validate a citation key and resolve a uniqueness collision.
+
+        Parameters
+        ----------
+        reference : Reference
+            The reference, carrying the fields the key pattern reads.
+        requested_key : str or None
+            The key the caller asked for, or ``None`` to derive one.
+        taken : frozenset of str
+            Keys and aliases already in use by other references.
+
+        Returns
+        -------
+        key : str
+            The validated key to store.
+        collision : tuple of (str, str) or None
+            ``(requested, used)`` when uniqueness had to suffix the key, else ``None``.
+        """
+        requested = validate_key(
+            requested_key or _derive_key(self._context.key_pattern, reference, taken)
+        )
+        if not self._context.unique_keys:
+            return requested, None
+        used, collided_with = ensure_unique(requested, taken)
+        return used, (None if collided_with is None else (collided_with, used))
 
     def _check_update_conflicts(self, before: Reference, candidate: Reference) -> None:
         """Refuse an update whose changed identifier or title names another record."""

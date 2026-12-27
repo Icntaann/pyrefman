@@ -10,9 +10,10 @@ import pytest
 import yaml
 from support import CountingRepository, paper, record_of
 
-from pyrefman import Attachment, ReferenceManager
+from pyrefman import ReferenceManager
 from pyrefman.adapters import RECORD_NAME, DefaultLayout
 from pyrefman.adapters.sqlite import SqliteRepository
+from pyrefman.core.importing import SourceFile, SourceReading, SourceRecord
 from pyrefman.core.organize import UpdateReport
 from pyrefman.plugins import Registry
 
@@ -22,7 +23,7 @@ WIDGETS = {
     "issued": {"date-parts": [[2020]]},
 }
 
-PROTECTED_NAMES = (
+MODEL_OWNED_NAMES = (
     "id",
     "type",
     "citation-key",
@@ -32,6 +33,18 @@ PROTECTED_NAMES = (
     "collections",
     "provenance",
 )
+
+
+class _Source:
+    """A Source that hands over one prepared record."""
+
+    name = "external"
+
+    def __init__(self, record: SourceRecord) -> None:
+        self._record = record
+
+    def read(self) -> SourceReading:
+        return SourceReading(records=(self._record,))
 
 
 def test_update_patches_only_named_fields(tmp_path: Path) -> None:
@@ -100,11 +113,6 @@ def test_update_records_provenance_only_for_changed_fields(tmp_path: Path) -> No
 
     assert report.reference.provenance["title"]["origin"] == "bibtex"
     assert report.reference.provenance["page"]["origin"] == "crossref"
-    changed = report.reference.provenance["page"]
-    assert changed["at"]
-    parsed = datetime.fromisoformat(changed["at"])
-    assert parsed.tzinfo == UTC
-    assert abs(datetime.now(UTC) - parsed) < timedelta(seconds=60)
 
 
 def test_update_uses_current_timestamp_for_changed_field(tmp_path: Path) -> None:
@@ -170,8 +178,8 @@ def test_update_missing_selector_raises_key_error(tmp_path: Path) -> None:
         manager.update("nobody", {"title": "New title"})
 
 
-@pytest.mark.parametrize("name", PROTECTED_NAMES)
-def test_update_refuses_protected_names_without_changing_the_library(
+@pytest.mark.parametrize("name", MODEL_OWNED_NAMES)
+def test_update_refuses_model_owned_names_without_changing_the_library(
     tmp_path: Path, name: str
 ) -> None:
     repository = CountingRepository(DefaultLayout(tmp_path))
@@ -347,16 +355,13 @@ def test_update_moves_record_and_managed_attachment_in_the_default_layout(
     attachment = manager.attach("smith2020", paper(tmp_path))
     old_record = record_of(tmp_path, "smith2020")
     old_attachment = tmp_path / attachment.path
-    identity = created.id.replace("-", "")[:16]
-    new_dir = tmp_path / f"{identity}_Janet_Jones_2021"
+    changes = {
+        "author": [{"family": "Jones", "given": "Janet"}],
+        "issued": {"date-parts": [[2021]]},
+    }
+    new_dir = manager.layout.directory_for(replace(created, fields=created.fields | changes))
 
-    report = manager.update(
-        "smith2020",
-        {
-            "author": [{"family": "Jones", "given": "Janet"}],
-            "issued": {"date-parts": [[2021]]},
-        },
-    )
+    report = manager.update("smith2020", changes)
 
     assert [(move.old, move.new) for move in report.moves] == [(old_record, new_dir / RECORD_NAME)]
     assert [(move.old, move.new) for move in report.renames] == [
@@ -437,19 +442,28 @@ def test_update_type_change_moves_record_and_attachments_through_the_layout(
 
 
 def test_update_leaves_unmanaged_attachment_where_it_is(tmp_path: Path) -> None:
-    manager = ReferenceManager(tmp_path)
-    created = manager.add(WIDGETS, type="article-journal", key="smith2020")
-    assert created is not None
     external = tmp_path / "external.pdf"
     external.write_bytes(b"external")
-    reference = manager.find("smith2020")[0]
-    unmanaged = Attachment(path=str(external), sha256="0" * 64, added="2026-01-01", managed=False)
-    manager.repository.save(replace(reference, attachments=[*reference.attachments, unmanaged]))
+    registry = Registry()
+    registry.register(
+        "sources",
+        _Source(
+            SourceRecord(
+                fields=WIDGETS,
+                origin="external",
+                key="smith2020",
+                type="article-journal",
+                files=(SourceFile(path=external, managed=False),),
+            )
+        ),
+    )
+    manager = ReferenceManager(tmp_path / "library", registry=registry)
+    manager.import_source("external")
 
     report = manager.update("smith2020", {"author": [{"family": "Jones", "given": "Janet"}]})
 
     assert external.exists()
-    assert report.reference.attachments[-1].path == str(external)
+    assert report.reference.attachments[-1].path == str(external.resolve())
     assert report.renames == []
     assert len(report.moves) == 1
     assert manager.check().clean
@@ -488,6 +502,17 @@ def test_update_on_pathless_store_returns_empty_moves_and_renames(tmp_path: Path
         assert report.reference.title == "New title"
         assert report.reference.type == "book"
         assert [reference.title for reference in manager.find("new title")] == ["New title"]
+
+
+def test_update_ordinary_field_edit_does_not_scan_the_library(tmp_path: Path) -> None:
+    repository = CountingRepository(DefaultLayout(tmp_path))
+    manager = ReferenceManager(tmp_path, repository=repository)
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+    scans = repository.scans
+
+    manager.update("smith2020", {"note": "A note"})
+
+    assert repository.scans == scans
 
 
 def test_update_does_not_call_reconcile_check_or_organize(

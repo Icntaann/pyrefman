@@ -125,6 +125,28 @@ class LibraryContext:
         for reference in self.repository.all():
             self.index(reference)
 
+    def unindex(self, reference: Reference) -> None:
+        """Forget the lookup entries a reference contributed to the duplication index.
+
+        Parameters
+        ----------
+        reference : Reference
+            The reference as it was before its identifiers or title changed. Only entries
+            that still point at this reference are removed, so another record's entry is
+            never dropped.
+
+        Returns
+        -------
+        None
+            The index is updated in place.
+        """
+        for identifier in reference.identifiers():
+            if self.by_identifier.get(identifier) == reference.id:
+                del self.by_identifier[identifier]
+        title = normalise_title(reference.title)
+        if title and self.by_title.get(title) == reference.id:
+            del self.by_title[title]
+
     def index(self, reference: Reference) -> None:
         """Record one reference in the duplication index.
 

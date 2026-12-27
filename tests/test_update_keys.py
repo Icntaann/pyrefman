@@ -214,7 +214,7 @@ def test_update_new_key_renames_managed_attachment_when_directory_stays(tmp_path
     created = manager.add(WIDGETS, type="article-journal", key="smith2020")
     assert created is not None
     manager.attach("smith2020", paper(tmp_path))
-    directory = tmp_path / f"{created.id.replace('-', '')[:16]}_Jane_Smith_2020"
+    directory = manager.layout.directory_for(created)
 
     report = manager.update("smith2020", new_key="smith-widgets-2020")
 
@@ -354,6 +354,49 @@ def test_update_refresh_key_does_not_collide_with_its_own_current_key(tmp_path: 
     assert report.reference.aliases == []
     assert manager.last_collision is None
     assert repository.saves == saves
+
+
+def test_update_refresh_key_keeps_its_own_key_when_a_suffix_matches_it(tmp_path: Path) -> None:
+    repository = CountingRepository(DefaultLayout(tmp_path))
+    manager = ReferenceManager(tmp_path, repository=repository)
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+    second = manager.add(
+        WIDGETS | {"title": "Widgets Revisited"},
+        type="article-journal",
+        key="smith2020a",
+    )
+    assert second is not None
+    saves = repository.saves
+
+    report = manager.update("smith2020a", refresh_key=True)
+
+    assert report.reference.id == second.id
+    assert report.reference.citation_key == "smith2020a"
+    assert report.reference.aliases == []
+    assert report.moves == []
+    assert report.renames == []
+    assert manager.last_collision is None
+    assert repository.saves == saves
+
+
+def test_update_failed_conflict_leaves_last_collision_none(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+    second = manager.add(
+        WIDGETS | {"title": "Widgets Revisited"},
+        type="article-journal",
+        key="other",
+    )
+    assert second is not None
+
+    with pytest.raises(ValueError, match="title"):
+        manager.update("other", {"title": "On Widgets"}, refresh_key=True)
+
+    assert manager.last_collision is None
+    stored = manager.find("other")[0]
+    assert stored.citation_key == "other"
+    assert stored.aliases == []
+    assert stored.title == "Widgets Revisited"
 
 
 def test_update_refresh_key_suffixes_a_collision_and_records_it(tmp_path: Path) -> None:
