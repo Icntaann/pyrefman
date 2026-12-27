@@ -134,14 +134,18 @@ Does the library still follow its own layout?
    print(manager.check().misplaced)
    manager.organize(dry_run=True)  # what would move
    manager.organize()  # do it
+   manager.organize(key="smith2020")  # repair one record and its managed attachments
 
 The default layout includes the author and year, so correcting them or changing the layout
 can leave a record off its path. ``update()`` repairs the changed record and its managed
 attachments through the save, while ``check()`` and ``organize()`` report and repair drift
-from a layout change or an external edit. A key rename leaves the default directory where
-it is; a layout or attachment pattern is a format string over the record's raw fields, or
-a callable taking them as keywords; format strings are normalized for their destination,
-while a callable returns the finished name and is checked at the boundary.
+from a layout change or an external edit. ``organize(key=...)`` takes a citation key or
+alias and repairs only that record and its managed attachments, raising ``KeyError`` for an
+unknown selector; without a selector it repairs the whole library. A key rename leaves the
+default directory where it is; a layout or attachment pattern is a format string over the
+record's raw fields, or a callable taking them as keywords; format strings are normalized
+for their destination, while a callable returns the finished name and is checked at the
+boundary.
 
 Cite and discover
 -----------------

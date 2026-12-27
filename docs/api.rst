@@ -152,7 +152,10 @@ Reports
 -------
 
 What every call returns instead of raising: the shape of an import, a merge, a reconcile, a
-conformance check, an organize run or a field update. An import from a Source counts the
+conformance check, an organize run or a field update. ``OrganizeReport`` is the same shape
+for a whole-Library run and for one Record selected by ``organize(dry_run=False, *,
+key=None)``; a missing selector raises ``KeyError`` and a store without paths raises
+``NotImplementedError`` before the selector is resolved. An import from a Source counts the
 File records it created apart from the items it imported: ``added`` holds every record created, and
 ``file_records`` names the stand-alone attachments and notes among them. A warning about
 one record follows the citation key the record was accepted under, and ``record_warnings``

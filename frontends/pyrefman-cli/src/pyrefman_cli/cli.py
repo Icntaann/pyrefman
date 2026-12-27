@@ -227,6 +227,13 @@ def _build_parser() -> argparse.ArgumentParser:
         allow_abbrev=False,
     )
     organize.add_argument(
+        "key",
+        nargs="?",
+        metavar="KEY",
+        default=None,
+        help="citation key or alias of the one reference to organize",
+    )
+    organize.add_argument(
         "--apply",
         action="store_true",
         help="perform the planned moves instead of only printing them",
@@ -565,7 +572,11 @@ def _run_attach(
 def _run_organize(
     args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics
 ) -> int:
-    report = manager.organize(dry_run=not bool(args.apply))
+    key = str(args.key) if args.key is not None else None
+    try:
+        report = manager.organize(dry_run=not bool(args.apply), key=key)
+    except KeyError as error:
+        raise _key_error(error, args.key) from error
     return _emit(
         args,
         document={"moved": report.moved, "moves": report.moves, "renames": report.renames},

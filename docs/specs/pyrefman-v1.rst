@@ -254,9 +254,13 @@ the same bargain JabRef, Calibre and Papis make, and each of them pays for it wi
 run (JabRef’s cleanup jobs, Calibre’s ``check_library``, Papis’ ``doctor``).
 
 The repair here is ``organize(dry_run=True)`` for the plan and ``organize()`` to carry it out,
-with ``reconcile()`` reporting what is missing or changed first. Neither guesses: a record
-whose path no longer matches its layout is moved, an attachment the library does not manage
-is left alone, and nothing is deleted.
+with ``reconcile()`` reporting what is missing or changed first. ``organize(dry_run=False,
+*, key=None)`` repairs the whole Library by default; a key or Alias selects one Record and
+its managed Attachments, a missing selector raises ``KeyError``, and a store without the
+``Organizer`` capability raises ``NotImplementedError`` before the selector is resolved.
+The selector accepts only a key or Alias, not a query. Neither guesses: a record whose path
+no longer matches its layout is moved, an attachment the library does not manage is left
+alone, and nothing is deleted.
 
 **Conformance is its own question (ADR-0006).** ``check()`` reports what exists but does
 not follow the layout: ``misplaced`` with a reason of ``record``, ``outside-record`` or
@@ -340,7 +344,7 @@ reports, never raw data:
 
 ``add(fields=None, *, type, key, origin, identifier, collections)`` · ``import_from(path, fmt=None)`` · ``import_source(source, collections="store")`` · ``export_to(path, fmt)`` ·
 ``find(query=MatchAll())`` · ``update(key, fields=None, *, type, new_key, refresh_key, origin)`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path, origin)`` ·
-``rename(current_key, new_key)`` · ``organize(dry_run=False)`` · ``reconcile()`` · ``check()``
+``rename(current_key, new_key)`` · ``organize(dry_run=False, *, key=None)`` · ``reconcile()`` · ``check()``
 
 ``rename`` was added when the identity work showed that user stories 14–15 (rename without
 losing identity, old key still findable) had no entry point in the API.
