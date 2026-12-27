@@ -6,11 +6,11 @@ import hashlib
 import json
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import NamedTuple
 
 import pytest
-from cli_support import add_reference, new_library
-from pyrefman_cli import cli as cli_module
+import yaml
+from cli_support import add_reference, new_library, use_manager
 from pyrefman_cli import main
 
 from pyrefman import Reference, ReferenceManager
@@ -549,9 +549,17 @@ def _misplace_record(tmp_path: Path) -> tuple[Path, Reference, Path, Path]:
     return library, reference, expected, wrong_dir / "refman.csl.yaml"
 
 
-def _misplace_two_records(
-    tmp_path: Path,
-) -> tuple[Path, Path, Path, Path, Path]:
+class _TwoMisplacedRecords(NamedTuple):
+    """Two records, each moved into a directory the layout does not name."""
+
+    library: Path
+    expected_smith: Path
+    actual_smith: Path
+    expected_doe: Path
+    actual_doe: Path
+
+
+def _misplace_two_records(tmp_path: Path) -> _TwoMisplacedRecords:
     """A library whose two records each sit in a directory the layout does not name."""
     library = new_library(tmp_path)
     manager = ReferenceManager(library)
@@ -559,11 +567,11 @@ def _misplace_two_records(
     add_reference(manager, "doe2021", title="Widgets at Scale", family="Doe", year=2021)
 
     def record_for(key: str) -> Path:
-        return next(
-            path
-            for path in library.rglob("refman.csl.yaml")
-            if key in path.read_text(encoding="utf-8")
-        )
+        for path in library.rglob("refman.csl.yaml"):
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+            if document.get("citation-key") == key:
+                return path
+        raise AssertionError(f"no record for {key}")
 
     expected_smith = record_for("smith2020")
     expected_doe = record_for("doe2021")
@@ -571,12 +579,12 @@ def _misplace_two_records(
     wrong_doe = library / "wrong-doe"
     shutil.move(str(expected_smith.parent), str(wrong_smith))
     shutil.move(str(expected_doe.parent), str(wrong_doe))
-    return (
-        library,
-        expected_smith,
-        wrong_smith / "refman.csl.yaml",
-        expected_doe,
-        wrong_doe / "refman.csl.yaml",
+    return _TwoMisplacedRecords(
+        library=library,
+        expected_smith=expected_smith,
+        actual_smith=wrong_smith / "refman.csl.yaml",
+        expected_doe=expected_doe,
+        actual_doe=wrong_doe / "refman.csl.yaml",
     )
 
 
@@ -667,43 +675,50 @@ def test_organize_apply_json_reports_moved_count_and_plan(
 def test_organize_key_dry_run_prints_only_the_selected_record(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    library, expected_smith, actual_smith, expected_doe, actual_doe = _misplace_two_records(
-        tmp_path
-    )
+    case = _misplace_two_records(tmp_path)
 
-    code = main(["--library", str(library), "organize", "smith2020"])
+    code = main(["--library", str(case.library), "organize", "smith2020"])
 
     captured = capsys.readouterr()
     assert code == 0
     assert captured.err == ""
     assert "moved: 1" in captured.out
-    assert f"{actual_smith} -> {expected_smith}" in captured.out
-    assert str(actual_doe) not in captured.out
-    assert actual_smith.is_file()
-    assert not expected_smith.exists()
-    assert actual_doe.is_file()
-    assert not expected_doe.exists()
+    assert f"{case.actual_smith} -> {case.expected_smith}" in captured.out
+    assert str(case.actual_doe) not in captured.out
+    assert case.actual_smith.is_file()
+    assert not case.expected_smith.exists()
+    assert case.actual_doe.is_file()
+    assert not case.expected_doe.exists()
 
 
-def test_organize_key_apply_moves_only_the_selected_record_and_is_idempotent(
+def test_organize_key_apply_moves_only_the_selected_record(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    library, expected_smith, actual_smith, expected_doe, actual_doe = _misplace_two_records(
-        tmp_path
-    )
+    case = _misplace_two_records(tmp_path)
 
-    applied = main(["--library", str(library), "organize", "smith2020", "--apply"])
-    apply_captured = capsys.readouterr()
-    again = main(["--library", str(library), "organize", "smith2020"])
+    code = main(["--library", str(case.library), "organize", "smith2020", "--apply"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    assert "moved: 1" in captured.out
+    assert case.expected_smith.is_file()
+    assert not case.actual_smith.exists()
+    assert case.actual_doe.is_file()
+    assert not case.expected_doe.exists()
+
+
+def test_organize_key_apply_is_idempotent(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    case = _misplace_two_records(tmp_path)
+    applied = main(["--library", str(case.library), "organize", "smith2020", "--apply"])
+    capsys.readouterr()
+
+    again = main(["--library", str(case.library), "organize", "smith2020", "--apply"])
+
     again_captured = capsys.readouterr()
-
     assert applied == 0
-    assert apply_captured.err == ""
-    assert "moved: 1" in apply_captured.out
-    assert expected_smith.is_file()
-    assert not actual_smith.exists()
-    assert actual_doe.is_file()
-    assert not expected_doe.exists()
     assert again == 0
     assert again_captured.err == ""
     assert "moved: 0" in again_captured.out
@@ -712,11 +727,9 @@ def test_organize_key_apply_moves_only_the_selected_record_and_is_idempotent(
 def test_organize_key_json_dry_run_has_public_fields_for_the_selected_record(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    library, expected_smith, actual_smith, expected_doe, actual_doe = _misplace_two_records(
-        tmp_path
-    )
+    case = _misplace_two_records(tmp_path)
 
-    code = main(["--library", str(library), "--json", "organize", "smith2020"])
+    code = main(["--library", str(case.library), "--json", "organize", "smith2020"])
 
     captured = capsys.readouterr()
     assert code == 0
@@ -725,13 +738,13 @@ def test_organize_key_json_dry_run_has_public_fields_for_the_selected_record(
     assert set(document) == {"moved", "moves", "renames"}
     assert document == {
         "moved": 1,
-        "moves": [{"old": str(actual_smith), "new": str(expected_smith)}],
+        "moves": [{"old": str(case.actual_smith), "new": str(case.expected_smith)}],
         "renames": [],
     }
-    assert actual_smith.is_file()
-    assert not expected_smith.exists()
-    assert actual_doe.is_file()
-    assert not expected_doe.exists()
+    assert case.actual_smith.is_file()
+    assert not case.expected_smith.exists()
+    assert case.actual_doe.is_file()
+    assert not case.expected_doe.exists()
 
 
 @pytest.mark.parametrize("arguments", [["organize", "missing"], ["organize", "missing", "--apply"]])
@@ -776,10 +789,7 @@ def test_organize_on_a_store_without_paths_exits_1_failed(
     library = new_library(tmp_path)
     store = tmp_path / "library.sqlite"
 
-    def factory(library_path: Path, **kwargs: Any) -> ReferenceManager:
-        return ReferenceManager(library_path, repository=SqliteRepository(store), **kwargs)
-
-    monkeypatch.setattr(cli_module, "ReferenceManager", factory)
+    use_manager(monkeypatch, repository=lambda library_path: SqliteRepository(store))
     options = ["--library", str(library)]
     if json_mode:
         options.append("--json")
@@ -1001,11 +1011,10 @@ def test_check_exits_0_when_only_the_search_status_is_stale(
     library = new_library(tmp_path)
     add_reference(ReferenceManager(library), "smith2020")
 
-    def factory(library_path: Path, **kwargs: Any) -> ReferenceManager:
-        layout = DefaultLayout(library_path)
-        return ReferenceManager(library_path, repository=_StaleSearchRepository(layout), **kwargs)
-
-    monkeypatch.setattr(cli_module, "ReferenceManager", factory)
+    use_manager(
+        monkeypatch,
+        repository=lambda library_path: _StaleSearchRepository(DefaultLayout(library_path)),
+    )
 
     code = main(["--library", str(library), "check"])
 
@@ -1034,14 +1043,10 @@ def test_organize_dry_run_reports_attachment_renames_without_moving(
     layout = DefaultLayout(library, attachment_pattern="{key}{ext}")
     target = layout.attachment_for(ReferenceManager(library).find("")[0], original)
 
-    def factory(library_path: Path, **kwargs: Any) -> ReferenceManager:
-        return ReferenceManager(
-            library_path,
-            layout=DefaultLayout(library_path, attachment_pattern="{key}{ext}"),
-            **kwargs,
-        )
-
-    monkeypatch.setattr(cli_module, "ReferenceManager", factory)
+    use_manager(
+        monkeypatch,
+        layout=lambda library_path: DefaultLayout(library_path, attachment_pattern="{key}{ext}"),
+    )
 
     text_code = main(["--library", str(library), "organize"])
     text_captured = capsys.readouterr()

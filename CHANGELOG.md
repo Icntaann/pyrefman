@@ -41,7 +41,7 @@ separately, so one entry per package.
   Alias, not a query. The report is the same `OrganizeReport`, targeted dry run changes
   nothing, targeted apply moves only the selected Record, repeated calls are idempotent, an
   already conforming Record returns an empty report, and unmanaged Attachments stay where
-  they are; a targeted run does not scan the rest of the Library.
+  they are.
 - `Pattern` is the public type alias `str | Callable[..., str]` in `pyrefman.core.patterns`,
   beside `render()` and `PatternError`, and names the pattern parameter of the default layout
   and its attachment rule.
