@@ -60,7 +60,8 @@ class UpdateReport:
     Attributes
     ----------
     reference : Reference
-        The saved reference, carrying the updated fields, type and attachment paths.
+        The saved reference, carrying the updated fields, type, key and attachment
+        paths.
     moves : list of Move
         Records whose path changed through the save.
     renames : list of Move

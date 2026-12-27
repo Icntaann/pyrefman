@@ -196,9 +196,11 @@ class Records:
         fields: dict[str, Any] | None = None,
         *,
         type: str | None = None,
+        new_key: str | None = None,
+        refresh_key: bool = False,
         origin: str = "manual",
     ) -> UpdateReport:
-        """Change fields or type of an existing reference, repairing its paths.
+        """Change fields, type or key of an existing reference, repairing its paths.
 
         Parameters
         ----------
@@ -210,6 +212,16 @@ class Records:
         type : str, optional
             New CSL type. ``None`` leaves the type unchanged, and a change records no
             field provenance.
+        new_key : str, optional
+            Explicit new citation key. It follows the same rules as ``rename()``:
+            validated, refused when another reference holds it, promoting an alias when
+            it names one, and keeping the previous key as an alias. Cannot be combined
+            with ``refresh_key=True``.
+        refresh_key : bool, optional
+            Derive the key from the updated reference through the active
+            ``key_pattern``. The reference's own keys and aliases are excluded from the
+            taken set; a collision is suffixed when ``unique_keys`` is true and
+            recorded in ``last_collision``. Defaults to ``False``.
         origin : str, optional
             Provenance origin recorded for every field whose value changed. Default
             ``"manual"``.
@@ -225,13 +237,18 @@ class Records:
         KeyError
             If no reference carries ``key``.
         ValueError
-            If ``fields`` names a model-owned field or an identifier or normalised
-            title changed to one another reference already owns.
+            If ``fields`` names a model-owned field, ``new_key`` and ``refresh_key`` are
+            both given, the key is malformed or taken by another reference, or a
+            changed identifier or normalised title already belongs to another
+            reference.
         """
+        self._context.last_collision = None
         repository = self._context.repository
         reference = repository.find_by_key(key)
         if reference is None:
             raise KeyError(key)
+        if new_key is not None and refresh_key:
+            raise ValueError("update() cannot take both new_key and refresh_key")
 
         patch = dict(fields) if fields is not None else {}
         protected = sorted(name for name in patch if name in _PROTECTED_FIELDS)
@@ -257,8 +274,6 @@ class Records:
         if type is not None and type != reference.type:
             new_type = type
             changed = True
-        if not changed:
-            return UpdateReport(reference=reference, moves=[], renames=[])
 
         updated = replace(
             reference,
@@ -266,6 +281,30 @@ class Records:
             fields=new_fields,
             provenance=new_provenance,
         )
+        key_changed = False
+        if new_key is not None:
+            validate_key(new_key)
+            taken_keys = repository.keys() - set(reference.all_keys())
+            if new_key in taken_keys:
+                raise ValueError(f"citation key {new_key!r} is already taken")
+            if new_key != updated.citation_key:
+                updated = updated.with_key(new_key)
+                key_changed = True
+        elif refresh_key:
+            taken = frozenset(repository.keys() - set(reference.all_keys()))
+            requested = _derive_key(self._context.key_pattern, updated, taken)
+            if self._context.unique_keys:
+                used, collided_with = ensure_unique(requested, taken)
+                if collided_with is not None:
+                    self._context.last_collision = (collided_with, used)
+            else:
+                used = validate_key(requested)
+            if used != updated.citation_key:
+                updated = updated.with_key(used)
+                key_changed = True
+        if not changed and not key_changed:
+            return UpdateReport(reference=reference, moves=[], renames=[])
+
         self._check_update_conflicts(reference, updated)
 
         path_of = getattr(repository, "path_of", None)
@@ -340,21 +379,7 @@ class Records:
         ValueError
             If ``new_key`` is taken or malformed.
         """
-        repository = self._context.repository
-        reference = repository.find_by_key(current_key)
-        if reference is None:
-            raise KeyError(current_key)
-
-        taken = repository.keys() - set(reference.all_keys())
-        if new_key in taken:
-            raise ValueError(f"citation key {new_key!r} is already taken")
-
-        # Record first, index second: a failed write must not leave the index ahead.
-        renamed = reference.with_key(new_key)
-        repository.save(renamed)
-        self._context.rebuild_lookups()
-        # save() may have relocated the record and its files; return the stored object.
-        return repository.get(renamed.id) or renamed
+        return self.update(current_key, new_key=new_key).reference
 
     def merge(self, keep_key: str, other_key: str) -> MergeReport:
         """Fold one reference into another.

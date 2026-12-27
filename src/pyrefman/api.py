@@ -91,7 +91,8 @@ class ReferenceManager:
     searcher : Searcher or None
         Narrows the candidates ``find()`` evaluates, or ``None`` to scan every record.
     last_collision : tuple of (str, str) or None
-        ``(requested, used)`` when the last ``add()`` had to change a key.
+        ``(requested, used)`` when the last ``add()`` or ``update(refresh_key=True)``
+        had to change a key.
     last_merge : MergeReport or None
         What the last fold into an existing record decided.
     last_resolution : ResolutionReport or None
@@ -313,18 +314,19 @@ class ReferenceManager:
 
     @property
     def last_collision(self) -> tuple[str, str] | None:
-        """``(requested, used)`` when the last ``add()`` had to change a key.
+        """``(requested, used)`` when the last call had to change a derived key.
 
         Returns
         -------
         tuple of (str, str) or None
-            ``None`` when the last call could keep the key it asked for.
+            ``None`` when the last call could keep the key it asked for, including
+            every update that did not refresh a colliding key.
         """
         return self._context.last_collision
 
     @last_collision.setter
     def last_collision(self, value: tuple[str, str] | None) -> None:
-        """Record what the last ``add()`` decided about the key.
+        """Record what the last call decided about a derived key.
 
         Parameters
         ----------
@@ -489,18 +491,25 @@ class ReferenceManager:
         fields: dict[str, Any] | None = None,
         *,
         type: str | None = None,
+        new_key: str | None = None,
+        refresh_key: bool = False,
         origin: str = "manual",
     ) -> UpdateReport:
         """
-        Change fields or type of an existing reference, repairing its paths.
+        Change fields, type or key of an existing reference, repairing its paths.
 
         The patch touches only the fields it names: an absent name keeps its value and
         provenance, and a value of ``None`` removes the field and its provenance. A
         changed value records ``origin`` and the current time; an equal value keeps the
         old provenance. ``type`` is changed through its own parameter and records no
-        field provenance. The save recomputes the layout target and moves the record
-        and its managed attachments; the report lists the actual moves and renames.
-        ``update()`` does not call ``reconcile()``, ``check()`` or ``organize()``.
+        field provenance. ``new_key`` follows the same rules as ``rename()`` and keeps
+        the previous key as an alias; ``refresh_key=True`` derives the key from the
+        updated reference through the active ``key_pattern``, excluding the
+        reference's own keys and aliases and suffixing a collision when ``unique_keys``
+        is on. The two key instructions are mutually exclusive. The save recomputes
+        the layout target and moves the record and its managed attachments; the report
+        lists the actual moves and renames. ``update()`` does not call ``reconcile()``,
+        ``check()`` or ``organize()``.
 
         Parameters
         ----------
@@ -511,6 +520,13 @@ class ReferenceManager:
             field and its provenance. Defaults to no field change.
         type : str, optional
             New CSL type. ``None`` leaves the type unchanged.
+        new_key : str, optional
+            Explicit new citation key. Refused with ``ValueError`` when another
+            reference owns it or it is malformed; cannot be combined with
+            ``refresh_key=True``.
+        refresh_key : bool, optional
+            Derive a new key from the updated reference through the active
+            ``key_pattern``. Defaults to ``False``.
         origin : str, optional
             Provenance origin recorded for every field whose value changed. Default
             ``"manual"``.
@@ -526,10 +542,19 @@ class ReferenceManager:
         KeyError
             If no reference carries ``key``.
         ValueError
-            If ``fields`` names a model-owned field, or a changed identifier or
-            normalised title already belongs to another reference.
+            If ``fields`` names a model-owned field, ``new_key`` and ``refresh_key`` are
+            both given, the key is malformed or taken by another reference, or a
+            changed identifier or normalised title already belongs to another
+            reference.
         """
-        return self._records.update(key, fields, type=type, origin=origin)
+        return self._records.update(
+            key,
+            fields,
+            type=type,
+            new_key=new_key,
+            refresh_key=refresh_key,
+            origin=origin,
+        )
 
     def rename(self, current_key: str, new_key: str) -> Reference:
         """

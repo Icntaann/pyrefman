@@ -65,7 +65,8 @@ class LibraryContext:
     by_title : dict
         Normalised title to reference id, kept in step with the store.
     last_collision : tuple of (str, str) or None
-        ``(requested, used)`` when the last ``add()`` had to change a key.
+        ``(requested, used)`` when the last ``add()`` or
+        ``update(refresh_key=True)`` had to change a key.
     last_merge : MergeReport or None
         What the last fold into an existing record decided.
     last_resolution : ResolutionReport or None

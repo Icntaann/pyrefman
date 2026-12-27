@@ -35,7 +35,8 @@ The citation key comes from the key Pattern, ``"{family}{year}"`` by default: a 
 string over the raw fields ``id``, ``given``, ``family``, ``year`` and ``type`` (not
 ``key``), normalized to lowercase ASCII key characters, or a callable taking the reference
 and the keys already taken. Configure it with ``ReferenceManager(..., key_pattern=...)``;
-an explicit ``key=`` in ``add()`` or ``rename()`` stays an override.
+an explicit ``key=`` in ``add()``, ``new_key=`` in ``update()`` or ``rename()`` stays an
+override.
 
 An identifier is enough when an installed kind recognises it and a resolver claims its scheme
 (the DOI value below needs `pyrefman-doi` and `pyrefman-crossref`):
@@ -57,6 +58,8 @@ Change a work
    print(report.moves, report.renames)  # record and managed attachment path changes
    manager.update("smith2020", {"note": None})  # remove a field and its provenance
    manager.update("smith2020", type="book")  # type belongs in its own parameter
+   manager.update("smith2020", new_key="smith-widgets-2020")  # explicit key change
+   manager.update("smith2020", refresh_key=True)  # derive through key_pattern
 
 ``update()`` patches only the fields it names. A changed value receives the requested
 ``origin`` and the current timestamp, an equal value keeps its existing provenance, and a
@@ -66,6 +69,15 @@ Change a work
 that belongs to another reference is refused the same way and leaves the library
 unchanged. A call with no actual change writes nothing and returns an empty
 ``UpdateReport``.
+
+``new_key`` follows the same rules as ``rename()``: it is validated, a key or alias held
+by another reference raises ``ValueError``, an alias is promoted when named, and the
+previous key stays as an alias. ``refresh_key=True`` derives the key from the updated
+reference through the active ``key_pattern``, excluding the reference's own key and
+aliases from the taken set. A refreshed collision is suffixed like in ``add()`` and
+reported as ``(requested, used)`` in ``last_collision``; with ``unique_keys=False`` the
+derived key is kept after validation. ``new_key`` and ``refresh_key=True`` cannot be
+combined. ``last_collision`` resets to ``None`` at the start of every update.
 
 The save recomputes the layout target and moves the record and managed attachments,
 including an attachment name changed by the attachment pattern while the record

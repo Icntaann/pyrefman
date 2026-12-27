@@ -19,7 +19,16 @@ separately, so one entry per package.
   unmanaged Attachments stay put. `UpdateReport` carries the saved `reference`, record
   `moves` and managed Attachment `renames` with actual old and new paths; pathless stores
   return empty lists. Identifier and title lookup data is rebuilt after the save, and
-  `update()` does not call `reconcile()`, `check()` or `organize()`.
+  `update()` does not call `reconcile()`, `check()` or `organize()`. `update()` also
+  takes an explicit `new_key`, following `rename()` rules (validation, refusal of a key
+  or alias held by another Reference, alias promotion and keeping the previous key as
+  an alias), or `refresh_key=True`, which derives the key from the updated Reference
+  through the active `key_pattern`, excludes the Reference's own key and aliases, and
+  suffixes a collision through the same uniqueness helper as `add()` while recording
+  `(requested, used)` in `last_collision`. `unique_keys=False` keeps the validated
+  derived key. `new_key` and `refresh_key=True` are mutually exclusive and raise
+  `ValueError`; `last_collision` resets to `None` at the start of every update, and
+  `rename()` shares the same key-changing logic and returns the saved Reference.
 - `Pattern` is the public type alias `str | Callable[..., str]` in `pyrefman.core.patterns`,
   beside `render()` and `PatternError`, and names the pattern parameter of the default layout
   and its attachment rule.

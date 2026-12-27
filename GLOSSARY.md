@@ -54,7 +54,7 @@ Changeable. Several keys may point at the same Reference.
 ## Alias
 
 A Citation key that used to be a Reference's primary key and still resolves to it after a
-merge or a rename.
+merge, a rename or a Field update.
 
 ## Attachment
 
