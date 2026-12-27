@@ -80,6 +80,12 @@ separately, so one entry per package.
 
 **Changed**
 
+- The default record directory is `{id}_{given}_{family}_{year}` instead of `{id}`: the
+  identity without dashes keeps it unique, and the first author's given and family name and
+  the year make it readable. `DefaultLayout.fields_for()` now exposes `given` and `family`.
+  Names are reduced to safe path segments, with anything outside letters, digits, hyphens
+  and underscores replaced by underscores. A layout change or an external move still needs
+  `organize()`.
 - The label on provenance and on an attachment is `origin`, not `source` (ADR-0023).
   `FieldPayload.origin` and `field_origins`, `Reference.create(..., origin=...,
   field_origins=...)`, `ReferenceManager.add(..., origin=...)`, `attach(..., origin=...)`,

@@ -51,8 +51,9 @@ class ReferenceManager:
     record (its CSL YAML, its files and its notes) plus an index that keeps ``find()``
     from scanning. Nothing is written until the first record is, and the same root opened
     twice is the same library. A record is identified by an id that never changes, while
-    the citation key is the name you and your documents use, so renaming a key does not
-    move the directory.
+    the citation key is the name you and your documents use. The default layout names the
+    directory after the identity, first author and year, so renaming a key leaves it in
+    place while a save that changes one of those fields relocates it.
 
     There are two ways in, and they share one promise. :meth:`add` takes fields you
     already hold; :meth:`import_from` reads a file and :meth:`import_source` reads a live
@@ -67,7 +68,7 @@ class ReferenceManager:
         construction.
     layout : Layout, optional
         Where records and their files sit. Defaults to :class:`DefaultLayout`, one
-        directory per record named after its identity.
+        directory per record named after its identity, first author and year.
     key_fn : callable, default: ``default_key``
         Derives a citation key when the caller names none. Takes the reference and the
         keys already taken.
@@ -616,11 +617,12 @@ class ReferenceManager:
     def check(self) -> ConformanceReport:
         """Report the layout, and what answers queries.
 
-        A layout named by identity cannot fail this check, which is why that is the default.
+        A layout derived from editable fields such as author or year can drift when those
+        values change, so ``check()`` and ``organize()`` are part of the normal lifecycle.
         Nothing is moved here: ``organize(dry_run=True)`` shows the plan, ``organize()``
         carries it out. ``report.search`` says whether the store narrows from an index and
-        whether its text is current, when the repository can answer; ``total`` and
-        ``clean`` stay about layout findings only.
+        whether its text is current, when the repository can answer; ``total`` and ``clean``
+        stay about layout findings only.
 
         Returns
         -------

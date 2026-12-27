@@ -36,8 +36,9 @@ library, the publications library and every group library) straight out of Zoter
 database. There is no export step to repeat and no need to close Zotero.
 
 The path you give `ReferenceManager` is the new library, not Zotero's. Everything lands
-under that root, one directory per record (`<root>/<id>/refman.csl.yaml` with the copied
-files beside it), while Zotero's data directory is only read. A linked file stays where it
+under that root, one directory per record
+(`<root>/<id>_<given>_<family>_<year>/refman.csl.yaml` with the copied files beside it),
+while Zotero's data directory is only read. A linked file stays where it
 is and `organize()` never moves it.
 
 ```python

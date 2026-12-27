@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 
@@ -10,6 +11,29 @@ from ..core.patterns import render
 
 #: The file a record lives in, inside the directory the layout names.
 RECORD_NAME = "refman.csl.yaml"
+
+
+def _path_part(value: object) -> str:
+    """Reduce one name to a single directory component without escaping the root."""
+    text = unicodedata.normalize("NFC", str(value or ""))
+    cleaned: list[str] = []
+    for character in text:
+        if character.isalnum() or character in {"-", "_"}:
+            cleaned.append(character)
+        elif cleaned and cleaned[-1] != "_":
+            cleaned.append("_")
+    return "".join(cleaned).strip("_-")
+
+
+def _first_author_names(reference: Reference) -> tuple[str, str]:
+    """The first author's given and family name, or empty strings."""
+    authors = reference.fields.get("author")
+    first = authors[0] if isinstance(authors, (list, tuple)) and authors else None
+    if not isinstance(first, dict):
+        return "", ""
+    given = str(first.get("given") or "")
+    family = str(first.get("family") or first.get("literal") or "")
+    return _path_part(given), _path_part(family)
 
 
 class DefaultLayout:
@@ -22,10 +46,14 @@ class DefaultLayout:
     ----------
     root : str or pathlib.Path
         The library's root directory. Created on demand, not in the constructor.
-    pattern : str or callable, default: ``"{id}"``
+    pattern : str or callable, default: ``"{id}_{given}_{family}_{year}"``
         Names the directory. ``{id}`` is the identity without its dashes, which never
-        changes; ``{key}``, ``{year}`` and ``{type}`` are allowed but drift when those
-        values change.
+        changes; ``{given}`` and ``{family}`` are the first author's names; ``{year}``
+        is the issued year. The default joins them so the directory is readable while
+        the identity keeps it unique. Characters outside letters, digits, hyphens and
+        underscores become underscores, and a missing part stays empty. ``{key}`` and
+        ``{type}`` are allowed too; a layout that includes ``{key}`` moves on rename,
+        while any layout needs ``organize()`` after a change to a field it names.
     attachment_pattern : str or callable, default: ``"{original}{ext}"``
         Names an attached file. Reads ``{original}`` and ``{ext}`` in addition to the
         record's fields.
@@ -37,10 +65,10 @@ class DefaultLayout:
     def __init__(
         self,
         root: str | Path,
-        pattern: str | Callable[..., str] = "{id}",
+        pattern: str | Callable[..., str] = "{id}_{given}_{family}_{year}",
         *,
-        #: The file keeps the name it arrived with: a key-derived name would reintroduce
-        #: drift into a layout that is otherwise built on identity.
+        #: The file keeps the name it arrived with: a metadata-derived name would
+        #: reintroduce drift into a layout that already follows author and year.
         attachment_pattern: str | Callable[..., str] = "{original}{ext}",
         rename_attachments: bool = True,
     ) -> None:
@@ -54,9 +82,12 @@ class DefaultLayout:
 
         ``id`` is the identity without its dashes. Sixteen hex characters are enough
         that a collision is not worth a check: at ten thousand records the chance is
-        below one in a hundred billion. A layout built on ``key`` or ``year`` instead
-        moves files whenever those change, which is allowed, but it needs ``organize()``
-        afterwards.
+        below one in a hundred billion. ``given`` and ``family`` are the first author's
+        names, reduced to one safe path segment; a corporate author's ``literal`` fills
+        ``family``, and a missing part is empty. ``year`` is the issued year, ``key``
+        the citation key and ``type`` the CSL type. The default pattern joins ``id``,
+        ``given``, ``family`` and ``year``; a save that changes one of them relocates
+        the record, and ``organize()`` repairs a layout change or an external move.
 
         Parameters
         ----------
@@ -66,11 +97,14 @@ class DefaultLayout:
         Returns
         -------
         dict of str
-            ``id``, ``year``, ``key`` and ``type``, all as strings so a pattern never
-            has to format a number differently.
+            ``id``, ``given``, ``family``, ``year``, ``key`` and ``type``, all as
+            strings so a pattern never has to format a number differently.
         """
+        given, family = _first_author_names(reference)
         return {
             "id": reference.id.replace("-", "")[:16],
+            "given": given,
+            "family": family,
             "year": reference.year,
             "key": reference.citation_key,
             "type": reference.type,

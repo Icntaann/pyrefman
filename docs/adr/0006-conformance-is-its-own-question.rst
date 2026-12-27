@@ -8,8 +8,8 @@ vocabulary is made of events: ``missing``, ``changed``, ``adopted``, ``orphaned`
 Whether a library still follows its own layout is a different question with a different
 trigger: nothing happened, the rule moved. A file sits in the wrong directory, or carries a
 name the current pattern would no longer produce. Answering both from one method would make
-every report require the reader to work out which question produced each line, and a library
-named by identity, the default, would pay for a check it cannot fail.
+every report require the reader to work out which question produced each line, and a layout
+named by identity alone would pay for a check it cannot fail.
 
 So ``check()`` is its own call with its own report (``misplaced``, ``unknown``), and ``organize()``
 is the repair for both: it moves records and renames managed attachments to what the layout

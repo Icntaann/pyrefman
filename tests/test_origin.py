@@ -151,7 +151,7 @@ def test_rewriting_a_legacy_record_storage_contract_writes_origin_and_keeps_the_
     manager.rename("smith2020", "smith2020b")
 
     document = yaml.safe_load(
-        (tmp_path / "7f3c1e2a11114c3d" / RECORD_NAME).read_text(encoding="utf-8")
+        (tmp_path / "7f3c1e2a11114c3d_Jane_Smith_2020" / RECORD_NAME).read_text(encoding="utf-8")
     )
     provenance = document["custom"]["refman"]["provenance"]
     assert provenance["title"] == {"origin": "bibtex", "at": "2026-01-01T00:00:00+00:00"}

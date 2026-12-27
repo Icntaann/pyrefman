@@ -215,15 +215,17 @@ refusal is reported in ``last_resolution.notes``.
 between leaves the index stale, never the data. A key change moves the record; the old file
 is removed, not left behind.
 
-**Layouts and the paths they derive.** The default pattern is ``{id}``, the identity, not the
-citation key. A record then never moves: renaming a key, correcting a year or re-deriving a
-key leaves the path alone, and ``organize()`` is the only thing that moves anything.
+**Layouts and the paths they derive.** The default pattern is
+``{id}_{given}_{family}_{year}``: the identity without its dashes keeps the directory unique,
+and the first author's given and family name and the year make it readable. A key rename
+leaves the default directory alone; a layout change, a correction to author or year, or a
+move outside the library needs ``organize()``.
 
 A layout may derive from ``key``, ``year`` or anything else (ADR-0005), because readable paths
-are worth something. The cost is drift: every change to the fields a path is built from
-leaves the file where it was, so the path stops describing the record. That is the same
-bargain JabRef, Calibre and Papis make, and each of them pays for it with a repair run
-(JabRef’s cleanup jobs, Calibre’s ``check_library``, Papis’ ``doctor``).
+are worth something. The cost is drift: a change to a field the path is built from either
+moves the file on the next save or leaves the path behind until ``organize()`` runs. That is
+the same bargain JabRef, Calibre and Papis make, and each of them pays for it with a repair
+run (JabRef’s cleanup jobs, Calibre’s ``check_library``, Papis’ ``doctor``).
 
 The repair here is ``organize(dry_run=True)`` for the plan and ``organize()`` to carry it out,
 with ``reconcile()`` reporting what is missing or changed first. Neither guesses: a record

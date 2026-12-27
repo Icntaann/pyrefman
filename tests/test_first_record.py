@@ -37,8 +37,9 @@ def test_add_writes_the_record_at_the_layout_path(tmp_path: Path) -> None:
     written = records(tmp_path)
     assert len(written) == 1
     assert written[0].name == RECORD_NAME
-    assert written[0].parent.name == reference.id.replace("-", "")[:16], (
-        "the default layout names the directory by identity, not by the key"
+    expected = f"{reference.id.replace('-', '')[:16]}_Jane_Smith_2020"
+    assert written[0].parent.name == expected, (
+        "the default layout names the directory by identity, author and year"
     )
 
     document = yaml.safe_load(written[0].read_text(encoding="utf-8"))
@@ -46,6 +47,26 @@ def test_add_writes_the_record_at_the_layout_path(tmp_path: Path) -> None:
     assert document["type"] == "article-journal"
     assert document["citation-key"] == "smith2020"
     assert document["title"] == "On Widgets"
+
+
+def test_the_default_path_uses_the_first_authors_names(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+    reference = manager.add(
+        {
+            "title": "On Widgets",
+            "author": [
+                {"family": "van der Berg", "given": "Mary Jane"},
+                {"family": "Jones", "given": "Alex"},
+            ],
+            "issued": {"date-parts": [[2020]]},
+        },
+        type="article-journal",
+        key="berg2020",
+    )
+
+    [written] = records(tmp_path)
+    expected = f"{reference.id.replace('-', '')[:16]}_Mary_Jane_van_der_Berg_2020"
+    assert written.parent.name == expected
 
 
 def test_the_root_expands_a_leading_tilde(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
