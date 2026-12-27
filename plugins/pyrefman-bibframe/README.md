@@ -13,7 +13,7 @@ pip install pyrefman pyrefman-bibframe
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 report = manager.import_from("export.rdf")
 print(report.added, report.warnings)
 

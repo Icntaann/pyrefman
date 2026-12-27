@@ -9,7 +9,7 @@ pip install pyrefman pyrefman-isbn pyrefman-wikipedia
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 reference = manager.add(identifier="isbn:9780262033848", type="book")
 print(reference.title)  # Introduction to Algorithms
 ```

@@ -12,7 +12,7 @@ pip install pyrefman pyrefman-medline
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 report = manager.import_from("pubmed.nbib")
 print(report.added, report.warnings)
 ```

@@ -14,7 +14,7 @@ pip install pyrefman pyrefman-tagged
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 report = manager.import_from("savedrecs.txt")
 print(report.added, report.warnings)
 ```

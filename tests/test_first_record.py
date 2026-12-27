@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import yaml
 
 from pyrefman import Reference, ReferenceManager
@@ -45,6 +46,19 @@ def test_add_writes_the_record_at_the_layout_path(tmp_path: Path) -> None:
     assert document["type"] == "article-journal"
     assert document["citation-key"] == "smith2020"
     assert document["title"] == "On Widgets"
+
+
+def test_the_root_expands_a_leading_tilde(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.chdir(tmp_path)
+
+    manager = ReferenceManager("~/Library")
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+
+    assert records(home / "Library")
+    assert not (tmp_path / "~").exists()
 
 
 def test_a_fresh_manager_finds_the_reference_again(tmp_path: Path) -> None:

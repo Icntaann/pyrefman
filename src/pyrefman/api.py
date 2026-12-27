@@ -63,7 +63,8 @@ class ReferenceManager:
     Parameters
     ----------
     root : str or pathlib.Path
-        The library's root. Created on first write, not on construction.
+        The library's root. A leading ``~`` is expanded. Created on first write, not on
+        construction.
     layout : Layout, optional
         Where records and their files sit. Defaults to :class:`DefaultLayout`, one
         directory per record named after its identity.
@@ -158,6 +159,7 @@ class ReferenceManager:
         repository: Repository | None = None,
         searcher: Searcher | None = None,
     ) -> None:
+        root = Path(root).expanduser()
         chosen_layout = layout or DefaultLayout(root)
         self._context = LibraryContext(
             layout=chosen_layout,

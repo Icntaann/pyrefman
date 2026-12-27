@@ -9,7 +9,7 @@ pip install pyrefman pyrefman-pdf
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 report = manager.import_from("paper.pdf")
 print(report.added, report.skipped)
 ```

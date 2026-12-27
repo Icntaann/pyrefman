@@ -12,7 +12,7 @@ pip install pyrefman pyrefman-mods
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 report = manager.import_from("export.xml")
 print(report.added, report.warnings)
 

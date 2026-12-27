@@ -11,7 +11,7 @@ pip install pyrefman pyrefman-marc
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 report = manager.import_from("dnb.xml")
 print(report.added, report.warnings)
 

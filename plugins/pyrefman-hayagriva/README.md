@@ -12,7 +12,7 @@ pip install pyrefman pyrefman-hayagriva
 ```python
 from pyrefman import ReferenceManager
 
-manager = ReferenceManager("library")
+manager = ReferenceManager("~/Library")
 report = manager.import_from("references.yml")
 print(report.added, report.warnings)
 manager.export_to("references.yml", fmt="hayagriva")
