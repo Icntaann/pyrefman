@@ -12,7 +12,7 @@ from .core.conformance import ConformanceReport
 from .core.importing import ImportReport
 from .core.merge import MergeReport
 from .core.model import Attachment, Reference
-from .core.organize import OrganizeReport
+from .core.organize import OrganizeReport, UpdateReport
 from .core.patterns import Pattern
 from .core.query import MATCH_ALL, Query
 from .core.reconcile import ReconcileReport
@@ -482,6 +482,54 @@ class ReferenceManager:
             If the text does not form a query.
         """
         return self._records.find(query)
+
+    def update(
+        self,
+        key: str,
+        fields: dict[str, Any] | None = None,
+        *,
+        type: str | None = None,
+        origin: str = "manual",
+    ) -> UpdateReport:
+        """
+        Change fields or type of an existing reference, repairing its paths.
+
+        The patch touches only the fields it names: an absent name keeps its value and
+        provenance, and a value of ``None`` removes the field and its provenance. A
+        changed value records ``origin`` and the current time; an equal value keeps the
+        old provenance. ``type`` is changed through its own parameter and records no
+        field provenance. The save recomputes the layout target and moves the record
+        and its managed attachments; the report lists the actual moves and renames.
+        ``update()`` does not call ``reconcile()``, ``check()`` or ``organize()``.
+
+        Parameters
+        ----------
+        key : str
+            Key or alias the reference is known by.
+        fields : dict, optional
+            CSL fields to change. Missing names are untouched, and ``None`` removes a
+            field and its provenance. Defaults to no field change.
+        type : str, optional
+            New CSL type. ``None`` leaves the type unchanged.
+        origin : str, optional
+            Provenance origin recorded for every field whose value changed. Default
+            ``"manual"``.
+
+        Returns
+        -------
+        UpdateReport
+            The saved reference, record moves and managed attachment renames. A call
+            with no actual change writes nothing and reports empty lists.
+
+        Raises
+        ------
+        KeyError
+            If no reference carries ``key``.
+        ValueError
+            If ``fields`` names a model-owned field, or a changed identifier or
+            normalised title already belongs to another reference.
+        """
+        return self._records.update(key, fields, type=type, origin=origin)
 
     def rename(self, current_key: str, new_key: str) -> Reference:
         """
