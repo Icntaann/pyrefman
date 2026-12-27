@@ -36,8 +36,9 @@ every connection to the outside world (importer, resolver, file layout) is a rep
 plugin.
 
 Callers get domain objects instead of field dictionaries: ``manager.add(...)`` returns a
-Reference, ``manager.find("widgets")`` a list of them. Eleven methods cover the lifecycle:
-create, import, export, find, merge, cite, attach, rename, organise, reconcile, check.
+Reference, ``manager.find("widgets")`` a list of them. Twelve methods cover the lifecycle:
+create, import, export, find, update, merge, cite, attach, rename, organise, reconcile,
+check.
 
 User Stories
 ------------
@@ -331,15 +332,33 @@ too (``missing`` or ``changed``), reported on the next run. The cache is a memo,
 truth: deleting it costs one round of ``adopted`` reports and nothing else, and a library
 copied without it reports its records once rather than losing them.
 
-**API contract.** Twelve methods on ``ReferenceManager``, all returning domain objects or
+**API contract.** Thirteen methods on ``ReferenceManager``, all returning domain objects or
 reports, never raw data:
 
 ``add(fields=None, *, type, key, origin, identifier, collections)`` · ``import_from(path, fmt=None)`` · ``import_source(source, collections="store")`` · ``export_to(path, fmt)`` ·
-``find(query=MatchAll())`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path, origin)`` ·
+``find(query=MatchAll())`` · ``update(key, fields=None, *, type, origin)`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path, origin)`` ·
 ``rename(current_key, new_key)`` · ``organize(dry_run=False)`` · ``reconcile()`` · ``check()``
 
 ``rename`` was added when the identity work showed that user stories 14–15 (rename without
 losing identity, old key still findable) had no entry point in the API.
+
+**Field update.** ``update(key, fields=None, *, type=None, origin="manual")`` changes
+fields and type of an existing Reference while keeping its Identity and Attachments. A
+missing selector raises ``KeyError``. ``fields`` is a patch: unnamed fields and their
+Provenance stay untouched, a ``None`` value removes the field and its Provenance, and a
+changed CSL value records ``origin`` and the current timestamp. Equal values keep their
+Provenance, and a type change has no field Provenance. The protected names ``id``, ``type``,
+``citation-key``, ``custom``, ``aliases``, ``attachments``, ``collections`` and
+``provenance`` raise ``ValueError`` in ``fields``; a changed Identifier or normalised title
+that matches another Reference raises ``ValueError`` and leaves the Library unchanged. An
+empty or unchanged call writes nothing and returns an empty ``UpdateReport``. A changed
+call saves once through the Repository: the save recomputes the Layout target and moves
+the Record and managed Attachments, applying the current Attachment Pattern even when the
+directory stays the same, while unmanaged Attachments stay put. ``UpdateReport`` carries
+the saved ``reference``, record ``moves`` and managed Attachment ``renames`` with the
+actual old and new paths; a pathless store returns empty lists and accepts the update.
+Lookup data for identifiers and normalised titles is rebuilt after the save. ``update()``
+does not call ``reconcile()``, ``check()`` or ``organize()`` (ADR-0025).
 
 ``ReferenceManager`` also takes ``searcher=`` as an optional constructor argument: a
 ``Searcher`` that narrows what ``find`` evaluates. The default is ``None``, the scan over

@@ -47,6 +47,33 @@ An identifier is enough when an installed kind recognises it and a resolver clai
 
 Two records of the same work fold into one: by identifier first, by normalised title second.
 
+Change a work
+-------------
+
+.. code:: python
+
+   report = manager.update("smith2020", {"title": "On Widgets, revised"}, origin="manual")
+   print(report.reference.fields["title"])  # On Widgets, revised
+   print(report.moves, report.renames)  # record and managed attachment path changes
+   manager.update("smith2020", {"note": None})  # remove a field and its provenance
+   manager.update("smith2020", type="book")  # type belongs in its own parameter
+
+``update()`` patches only the fields it names. A changed value receives the requested
+``origin`` and the current timestamp, an equal value keeps its existing provenance, and a
+``None`` value removes the field and its provenance. Model-owned names such as ``id``,
+``type``, ``citation-key``, ``custom``, ``aliases``, ``attachments``, ``collections`` and
+``provenance`` are refused with ``ValueError``; a changed identifier or normalised title
+that belongs to another reference is refused the same way and leaves the library
+unchanged. A call with no actual change writes nothing and returns an empty
+``UpdateReport``.
+
+The save recomputes the layout target and moves the record and managed attachments,
+including an attachment name changed by the attachment pattern while the record
+directory stays the same. Unmanaged attachments stay where they are. The report lists the
+saved reference and the actual record moves and attachment renames; a pathless store such
+as SQLite returns empty lists. ``update()`` does not call ``reconcile()``, ``check()`` or
+``organize()``: external edits still use ``reconcile()`` then ``organize()``.
+
 Files belong to the record
 --------------------------
 
@@ -95,11 +122,12 @@ Does the library still follow its own layout?
    manager.organize()  # do it
 
 The default layout includes the author and year, so correcting them or changing the layout
-can leave a record off its path. A key rename leaves the default directory where it is;
-``check()`` and ``organize()`` report and repair paths that drift. A layout or attachment
-pattern is a format string over the record's raw fields, or a callable taking them as
-keywords; format strings are normalized for their destination, while a callable returns the
-finished name and is checked at the boundary.
+can leave a record off its path. ``update()`` repairs the changed record and its managed
+attachments through the save, while ``check()`` and ``organize()`` report and repair drift
+from a layout change or an external edit. A key rename leaves the default directory where
+it is; a layout or attachment pattern is a format string over the record's raw fields, or
+a callable taking them as keywords; format strings are normalized for their destination,
+while a callable returns the finished name and is checked at the boundary.
 
 Cite and discover
 -----------------

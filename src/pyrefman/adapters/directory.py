@@ -156,9 +156,10 @@ class DirectoryRepository:
         """
         path = self.layout.record_for(reference)
         previous = self._paths.get(reference.id)
-        if previous is not None and previous != path:
-            # A field the layout names changed; the library's own files move with it.
-            reference = self._relocate(reference, previous.parent, path.parent)
+        # A field the layout or attachment pattern names changed; the files follow.
+        reference = self._relocate(
+            reference, previous.parent if previous is not None else None, path.parent
+        )
 
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".tmp")
@@ -221,22 +222,29 @@ class DirectoryRepository:
         """
         return self._items.get(reference_id)
 
-    def _relocate(self, reference: Reference, old_dir: Path, new_dir: Path) -> Reference:
+    def _relocate(self, reference: Reference, old_dir: Path | None, new_dir: Path) -> Reference:
         """Move a record's managed files with it and rewrite their paths.
 
-        An unmanaged attachment points at a file the library does not own, so it stays
-        where it is.
+        The current Attachment Pattern is applied even when the record directory stays
+        the same, and collisions are resolved through :func:`free_path` rather than
+        overwriting another file. An unmanaged attachment points at a file the library
+        does not own, so it stays where it is.
         """
-        if old_dir == new_dir or not isinstance(self.layout, AttachmentLayout):
+        if not isinstance(self.layout, AttachmentLayout):
             return reference
+        directory_moved = old_dir is not None and old_dir != new_dir
         attachments = []
         for attachment in reference.attachments:
             if not attachment.managed:
                 attachments.append(attachment)
                 continue
-            source = old_dir / Path(attachment.path).name
-            target = new_dir / self.layout.attachment_for(reference, source).name
-            if source.exists():
+            source = self.layout.root / Path(attachment.path)
+            proposed = self.layout.attachment_for(reference, source)
+            if proposed == source or (not source.exists() and not directory_moved):
+                attachments.append(attachment)
+                continue
+            target = free_path(proposed, attachment.sha256)
+            if source.exists() and source != target:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(source), str(target))
             attachments.append(replace(attachment, path=self._store(target)))

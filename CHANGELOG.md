@@ -7,6 +7,19 @@ separately, so one entry per package.
 
 **Added**
 
+- `ReferenceManager.update()` changes fields and the CSL type of an existing Reference
+  in one save. `fields` is a patch: a missing name is untouched, `None` removes the field
+  and its Provenance, a changed value records the requested `origin` and the current
+  timestamp, equal values keep their Provenance, and a `type` change records no field
+  Provenance. Model-owned names in `fields` (including `type`) and duplicate changed
+  identifiers or normalised titles raise `ValueError` and leave the Library unchanged;
+  a missing selector raises `KeyError`, and an unchanged call writes nothing. The save
+  recomputes the Layout target and moves the Record and managed Attachments, applying
+  the current Attachment Pattern even when the directory stays the same, while
+  unmanaged Attachments stay put. `UpdateReport` carries the saved `reference`, record
+  `moves` and managed Attachment `renames` with actual old and new paths; pathless stores
+  return empty lists. Identifier and title lookup data is rebuilt after the save, and
+  `update()` does not call `reconcile()`, `check()` or `organize()`.
 - `Pattern` is the public type alias `str | Callable[..., str]` in `pyrefman.core.patterns`,
   beside `render()` and `PatternError`, and names the pattern parameter of the default layout
   and its attachment rule.

@@ -2,19 +2,26 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 from ..core.keys import _derive_key, ensure_unique
 from ..core.matching import normalise_title
 from ..core.merge import MergeReport
 from ..core.merge import merge as merge_references
-from ..core.model import KEY_PATTERN, Reference, validate_key
+from ..core.model import KEY_PATTERN, MODEL_OWNED, RESERVED, Reference, now, validate_key
+from ..core.organize import Move, UpdateReport
 from ..core.payload import FieldPayload, reference_from
 from ..core.query import MATCH_ALL, Query
 from ..core.ranking import matching
 from ..core.resolution import ResolutionReport, resolve
+from ..ports import AttachmentLayout
 from .context import LibraryContext
+
+#: Names a caller may not smuggle in through an update patch.
+_PROTECTED_FIELDS = RESERVED | MODEL_OWNED
 
 
 class Records:
@@ -182,6 +189,133 @@ class Records:
             searcher.candidates(parsed) if searcher is not None else self._context.repository.all()
         )
         return matching(candidates, parsed)
+
+    def update(
+        self,
+        key: str,
+        fields: dict[str, Any] | None = None,
+        *,
+        type: str | None = None,
+        origin: str = "manual",
+    ) -> UpdateReport:
+        """Change fields or type of an existing reference, repairing its paths.
+
+        Parameters
+        ----------
+        key : str
+            Key or alias the reference is known by.
+        fields : dict, optional
+            CSL fields to change. A missing name is untouched; a value of ``None``
+            removes the field and its provenance. Defaults to no field change.
+        type : str, optional
+            New CSL type. ``None`` leaves the type unchanged, and a change records no
+            field provenance.
+        origin : str, optional
+            Provenance origin recorded for every field whose value changed. Default
+            ``"manual"``.
+
+        Returns
+        -------
+        UpdateReport
+            The saved reference, the record moves and the managed attachment renames.
+            A call with no actual change writes nothing and reports no paths.
+
+        Raises
+        ------
+        KeyError
+            If no reference carries ``key``.
+        ValueError
+            If ``fields`` names a model-owned field or an identifier or normalised
+            title changed to one another reference already owns.
+        """
+        repository = self._context.repository
+        reference = repository.find_by_key(key)
+        if reference is None:
+            raise KeyError(key)
+
+        patch = dict(fields) if fields is not None else {}
+        protected = sorted(name for name in patch if name in _PROTECTED_FIELDS)
+        if protected:
+            raise ValueError(
+                f"field {protected[0]!r} is model-owned and cannot be patched through fields"
+            )
+
+        new_fields = dict(reference.fields)
+        new_provenance = dict(reference.provenance)
+        changed = False
+        for name, value in patch.items():
+            if value is None:
+                if name in new_fields:
+                    del new_fields[name]
+                    new_provenance.pop(name, None)
+                    changed = True
+            elif name not in new_fields or new_fields[name] != value:
+                new_fields[name] = deepcopy(value)
+                new_provenance[name] = {"origin": origin, "at": now()}
+                changed = True
+        new_type = reference.type
+        if type is not None and type != reference.type:
+            new_type = type
+            changed = True
+        if not changed:
+            return UpdateReport(reference=reference, moves=[], renames=[])
+
+        updated = replace(
+            reference,
+            type=new_type,
+            fields=new_fields,
+            provenance=new_provenance,
+        )
+        self._check_update_conflicts(reference, updated)
+
+        path_of = getattr(repository, "path_of", None)
+        layout = self._context.layout
+        old_record = path_of(reference) if path_of is not None else None
+        before_attachments: list[tuple[Path, bool]] | None = None
+        if path_of is not None and isinstance(layout, AttachmentLayout):
+            before_attachments = [
+                (layout.root / attachment.path, attachment.managed)
+                for attachment in reference.attachments
+            ]
+
+        repository.save(updated)
+        self._context.rebuild_lookups()
+        saved = repository.get(updated.id) or updated
+
+        moves: list[Move] = []
+        new_record = path_of(saved) if path_of is not None else None
+        if old_record is not None and new_record is not None and old_record != new_record:
+            moves.append(Move(old=old_record, new=new_record))
+        renames: list[Move] = []
+        if before_attachments is not None and isinstance(layout, AttachmentLayout):
+            for (old_path, managed), attachment in zip(
+                before_attachments, saved.attachments, strict=True
+            ):
+                if not managed:
+                    continue
+                new_path = layout.root / attachment.path
+                if old_path != new_path:
+                    renames.append(Move(old=old_path, new=new_path))
+        return UpdateReport(reference=saved, moves=moves, renames=renames)
+
+    def _check_update_conflicts(self, before: Reference, candidate: Reference) -> None:
+        """Refuse an update whose changed identifier or title names another record."""
+        original_identifiers = set(before.identifiers())
+        for identifier in candidate.identifiers():
+            if identifier in original_identifiers:
+                continue
+            other = self._context.by_identifier.get(identifier)
+            if other is not None and other != before.id:
+                raise ValueError(
+                    f"identifier {identifier[1]!r} ({identifier[0]}) already belongs to "
+                    "another reference"
+                )
+        old_title = normalise_title(before.title)
+        title = normalise_title(candidate.title)
+        if title and title != old_title:
+            other = self._context.by_title.get(title)
+            if other is not None and other != before.id:
+                raise ValueError(f"title {candidate.title!r} conflicts with another reference")
 
     def rename(self, current_key: str, new_key: str) -> Reference:
         """Give a reference a new citation key, keeping the old one as an alias.
