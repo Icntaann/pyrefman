@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from cli_support import add_reference, new_library
+from cli_support import add_reference, new_library, write_config
 from pyrefman_cli import cli as cli_module
 from pyrefman_cli import main
 
@@ -398,6 +398,69 @@ def test_update_new_key_sets_key_and_keeps_old_key_as_alias(
     assert [reference.id for reference in ReferenceManager(library).find("smith2020")] == [
         stored[0].id
     ]
+
+
+def test_update_refresh_key_derives_the_key_through_the_active_pattern(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    library = new_library(tmp_path)
+    manager = ReferenceManager(library)
+    add_reference(manager, "smith2020")
+
+    def factory(library_path: Path, **kwargs: Any) -> ReferenceManager:
+        return ReferenceManager(library_path, key_pattern="{family}{year}rev", **kwargs)
+
+    monkeypatch.setattr(cli_module, "ReferenceManager", factory)
+
+    code = main(["--library", str(library), "update", "smith2020", "--refresh-key"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    assert captured.out.startswith("key: smith2020rev\n")
+    stored = ReferenceManager(library).find("smith2020rev")
+    assert [reference.citation_key for reference in stored] == ["smith2020rev"]
+    assert stored[0].aliases == ["smith2020"]
+    assert ReferenceManager(library).find("smith2020")[0].id == stored[0].id
+
+
+def test_update_refresh_key_suffixes_a_collision(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    manager = ReferenceManager(library)
+    add_reference(manager, "smith2020")
+    add_reference(manager, "other", title="Widgets Revisited")
+
+    code = main(["--library", str(library), "--json", "update", "other", "--refresh-key"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    document = json.loads(captured.out)
+    assert document["reference"]["citation_key"] == "smith2020a"
+    assert document["reference"]["aliases"] == ["other"]
+
+
+def test_update_refresh_key_respects_configured_unique_keys_false(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    manager = ReferenceManager(library)
+    add_reference(manager, "smith2020")
+    add_reference(manager, "other", title="Widgets Revisited")
+    write_config(tmp_path / "xdg", f'library = "{library}"\nunique_keys = false\n')
+
+    code = main(["--json", "update", "other", "--refresh-key"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    document = json.loads(captured.out)
+    assert document["reference"]["citation_key"] == "smith2020"
+    assert document["reference"]["aliases"] == ["other"]
 
 
 def test_update_missing_key_exits_1_not_found(

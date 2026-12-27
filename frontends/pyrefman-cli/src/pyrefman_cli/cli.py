@@ -277,6 +277,11 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="NEW",
         help="the new citation key; the old key stays an alias",
     )
+    update.add_argument(
+        "--refresh-key",
+        action="store_true",
+        help="derive a new key through the active key pattern",
+    )
     subparsers.add_parser(
         "reconcile",
         parents=[_global_options(suppressed=True)],
@@ -665,11 +670,11 @@ def _run_update(
     args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics
 ) -> int:
     patch = _update_patch(args)
-    if not patch and args.type is None and args.new_key is None:
+    if not patch and args.type is None and args.new_key is None and not args.refresh_key:
         raise CliError(
             "usage",
             "update needs a change: give --field, --clear-field, --title, --author, --year, "
-            "--type or --new-key",
+            "--type, --new-key or --refresh-key",
         )
     try:
         report = manager.update(
@@ -677,6 +682,7 @@ def _run_update(
             patch or None,
             type=args.type,
             new_key=args.new_key,
+            refresh_key=bool(args.refresh_key),
             origin=str(args.origin),
         )
     except KeyError as error:
