@@ -11,8 +11,8 @@ A library is a directory
    manager = ReferenceManager("~/Library")
 
 Nothing is created until the first record. A record is one file, ``refman.csl.yaml``, inside a
-directory named after its identity, so the library survives a rename of anything a person can
-edit.
+directory named after its identity, first author and year (``{id}_{given}_{family}_{year}``),
+so the path stays readable while the identity keeps the record recognizable.
 
 Add a work
 ----------
@@ -45,7 +45,7 @@ Files belong to the record
 .. code:: python
 
    attachment = manager.attach(reference.citation_key, "/tmp/widgets.pdf", origin="download")
-   print(attachment.path)  # 2020-smith2020/widgets.pdf, copied into the library
+   print(attachment.path)  # <id>_Jane_Smith_2020/widgets.pdf, copied into the library
    print(attachment.managed)  # True: the library owns it now
    print(attachment.origin)  # download: what brought the file
 
@@ -84,7 +84,9 @@ Does the library still follow its own layout?
    manager.organize(dry_run=True)  # what would move
    manager.organize()  # do it
 
-A library named by identity cannot fail this check, which is why that is the default.
+The default layout includes the author and year, so correcting them or changing the layout
+can leave a record off its path. A key rename leaves the default directory where it is;
+``check()`` and ``organize()`` report and repair paths that drift.
 
 Cite and discover
 -----------------

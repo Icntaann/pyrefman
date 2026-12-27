@@ -47,8 +47,8 @@ class Organizing:
             raise NotImplementedError("this repository has no records to move")
 
         report = OrganizeReport()
+        layout = self._context.layout
         if dry_run:
-            layout = self._context.layout
             for reference in repository.all():
                 current = getattr(repository, "path_of", lambda _ref: None)(reference)
                 target = layout.record_for(reference)
@@ -66,6 +66,13 @@ class Organizing:
             return report
 
         for reference in repository.all():
+            before = None
+            if isinstance(layout, AttachmentLayout):
+                before = [
+                    (layout.root / attachment.path, attachment.managed)
+                    for attachment in reference.attachments
+                ]
+
             move = repository.organize(reference)
             if move is not None:
                 report.moves.append(Move(old=move[0], new=move[1]))
@@ -73,12 +80,22 @@ class Organizing:
             # Without moving the record, its attachments may still be named by an older
             # pattern; organize is the repair, so it renames them too.
             rename = getattr(repository, "rename_attachment", None)
-            if rename is None:
-                continue
             current = repository.find_by_key(reference.citation_key) or reference
-            renamed = [rename(current, attachment) for attachment in current.attachments]
-            if renamed != current.attachments:
-                repository.save(replace(current, attachments=renamed))
+            if rename is not None:
+                renamed = [rename(current, attachment) for attachment in current.attachments]
+                if renamed != current.attachments:
+                    current = replace(current, attachments=renamed)
+                    repository.save(current)
+
+            # Report every attachment whose path changed, including files carried along
+            # by a record move or renamed by the attachment pattern.
+            if before is not None:
+                for (old, managed), attachment in zip(before, current.attachments, strict=True):
+                    if not managed:
+                        continue
+                    new = layout.root / attachment.path
+                    if old != new:
+                        report.renames.append(Move(old=old, new=new))
         return report
 
     def reconcile(self) -> ReconcileReport:

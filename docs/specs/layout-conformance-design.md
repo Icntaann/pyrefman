@@ -27,11 +27,13 @@ likewise invisible.
 
 ## Why this matters now
 
-The default layout is `{id}`, so a default library cannot drift: nothing about the path
-depends on a field that changes. The problem exists only for the layouts a user chooses
-(`{key}`, `{year}-{key}`), and those are exactly the ones whose paths a person can read.
-Supporting them "at least as well as JabRef, Calibre and Papis" is the requirement that
-makes this a design question rather than a cleanup.
+The default layout is `{id}_{given}_{family}_{year}`: the identity keeps a record
+recognizable, while the first author's names and the year make the directory readable.
+Corrections to those fields can drift, so a default library also has a rule worth checking,
+and layouts a user chooses (`{key}`, `{year}-{key}`) add more fields that can change. Those
+are exactly the layouts whose paths a person can read. Supporting them "at least as well as
+JabRef, Calibre and Papis" is the requirement that makes this a design question rather than
+a cleanup.
 
 ## The design space
 
@@ -55,8 +57,8 @@ makes this a design question rather than a cleanup.
 5. **A user must discover it.** Whichever shape wins, `reconcile`'s docstring must point at
    it: the failure mode is a user who runs the familiar command and concludes the library
    is fine.
-6. **Cheap for the common case.** A default `{id}` library should not pay for conformance
-   checking it cannot fail.
+6. **Cheap for the common case.** A default `{id}_{given}_{family}_{year}` library should
+   not pay for more conformance checking than its records need.
 
 ## Investigations: what the three actually do
 
@@ -142,8 +144,8 @@ a repair.
 
 The design is right when all of these hold:
 
-- A library under `{id}` reports a clean check without touching the filesystem beyond a
-  `stat` per record.
+- A library under `{id}_{given}_{family}_{year}` reports a clean check without touching the
+  filesystem beyond a `stat` per record.
 - An attachment whose name no longer matches the pattern is reported, and `organize()` gives
   it the name the current pattern produces.
 - A foreign file inside a record directory is reported, and survives `organize()` untouched.

@@ -71,14 +71,16 @@ def test_renaming_back_to_an_alias_promotes_it(tmp_path: Path) -> None:
     assert renamed.aliases == ["smith-widgets-2020"]
 
 
-def test_a_rename_does_not_move_a_record_named_by_identity(tmp_path: Path) -> None:
+def test_a_rename_does_not_move_the_default_record(tmp_path: Path) -> None:
     manager = ReferenceManager(tmp_path)
     created = manager.add(WIDGETS, type="article-journal", key="smith2020")
     before = sorted(tmp_path.rglob(RECORD_NAME))
 
     manager.rename("smith2020", "smith-widgets-2020")
 
-    assert sorted(tmp_path.rglob(RECORD_NAME)) == before, "the path follows the identity"
+    assert sorted(tmp_path.rglob(RECORD_NAME)) == before, (
+        "the default path follows identity, author and year"
+    )
     reopened = ReferenceManager(tmp_path)
     found = reopened.find("smith-widgets-2020")
     assert [reference.id for reference in found] == [created.id]

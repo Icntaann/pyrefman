@@ -150,13 +150,14 @@ class DirectoryRepository:
         Parameters
         ----------
         reference : Reference
-            The record to write. Its key may have changed since it was read; managed
-            files follow it to the new directory before the old one is removed.
+            The record to write. A field the layout names may have changed since it was
+            read; managed files follow it to the new directory before the old one is
+            removed.
         """
         path = self.layout.record_for(reference)
         previous = self._paths.get(reference.id)
         if previous is not None and previous != path:
-            # A key change moves the directory; the library's own files move with it.
+            # A field the layout names changed; the library's own files move with it.
             reference = self._relocate(reference, previous.parent, path.parent)
 
         path.parent.mkdir(parents=True, exist_ok=True)
