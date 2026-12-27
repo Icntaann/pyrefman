@@ -270,6 +270,17 @@ separately, so one entry per package.
   `--identifier` (resolved through the facade; unresolved exits 1 `not_found` with
   `last_resolution`'s reason on stderr, while `--field DOI=…` stores the field without a
   lookup). The resulting reference is reported like `show`.
+- `update KEY` patches an existing reference through the field update API: `--title`,
+  repeatable `--author "Family, Given"`, `--year YYYY`, `--type` (no default, changes the
+  type only when supplied), repeatable `--field NAME=VALUE` (strings unless a value starts
+  with `{` or `[`, then JSON; malformed input is a usage error), repeatable
+  `--clear-field NAME` and `--origin` (default `manual`). Omitted fields stay untouched,
+  repeated `--field` entries use the last value, sugar flags override `--field` for the
+  same field, and setting and clearing the same field or giving no change exits 2 `usage`.
+  Protected model-owned names are refused by the facade, missing keys map to `not_found`
+  and other refusals to `failed` (exit 1). Plain text prints the updated reference like
+  `show` followed by the `organize` report format, and `--json` writes one document with
+  `reference`, `moves` and `renames`.
 - `import PATH` takes `--fmt` and `--enrich`/`--no-enrich`; `import --source NAME` takes
   `--collections store|ignore`. A path and `--source` are mutually exclusive and either
   being absent or both supplied is a usage error. Import reports render concisely in text
