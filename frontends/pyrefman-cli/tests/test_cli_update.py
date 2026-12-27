@@ -368,6 +368,38 @@ def test_update_resolves_an_alias_as_the_selector(
     assert reference.fields["title"] == "Via Alias"
 
 
+def test_update_new_key_sets_key_and_keeps_old_key_as_alias(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    manager = ReferenceManager(library)
+    add_reference(manager, "smith2020")
+
+    code = main(
+        [
+            "--library",
+            str(library),
+            "update",
+            "smith2020",
+            "--new-key",
+            "smith-widgets-2020",
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    assert captured.out.startswith("key: smith-widgets-2020\n")
+    assert "moved: 0\nmoves:\n  (none)\nrenames:\n  (none)\n" in captured.out
+    stored = ReferenceManager(library).find("smith-widgets-2020")
+    assert [reference.citation_key for reference in stored] == ["smith-widgets-2020"]
+    assert stored[0].aliases == ["smith2020"]
+    assert stored[0].fields["title"] == "On Widgets"
+    assert [reference.id for reference in ReferenceManager(library).find("smith2020")] == [
+        stored[0].id
+    ]
+
+
 def test_update_missing_key_exits_1_not_found(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

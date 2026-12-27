@@ -271,6 +271,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="a CSL field to remove; repeatable",
     )
     update.add_argument("--origin", default="manual", help="the provenance origin")
+    update.add_argument(
+        "--new-key",
+        default=None,
+        metavar="NEW",
+        help="the new citation key; the old key stays an alias",
+    )
     subparsers.add_parser(
         "reconcile",
         parents=[_global_options(suppressed=True)],
@@ -659,15 +665,19 @@ def _run_update(
     args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics
 ) -> int:
     patch = _update_patch(args)
-    if not patch and args.type is None:
+    if not patch and args.type is None and args.new_key is None:
         raise CliError(
             "usage",
-            "update needs a change: give --field, --clear-field, --title, --author, --year "
-            "or --type",
+            "update needs a change: give --field, --clear-field, --title, --author, --year, "
+            "--type or --new-key",
         )
     try:
         report = manager.update(
-            str(args.key), patch or None, type=args.type, origin=str(args.origin)
+            str(args.key),
+            patch or None,
+            type=args.type,
+            new_key=args.new_key,
+            origin=str(args.origin),
         )
     except KeyError as error:
         raise _key_error(error, args.key) from error
