@@ -88,13 +88,16 @@ saved reference and the actual record moves and attachment renames; a pathless s
 as SQLite returns empty lists. ``update()`` does not call ``reconcile()``, ``check()`` or
 ``organize()``: external edits still use ``reconcile()`` then ``organize()``.
 
-The terminal command ``pyrefman update KEY`` exposes the fields and type slice of the same
-patch: ``--title``, repeatable ``--author "Family, Given"``, ``--year YYYY``, ``--type``
-(no default), repeatable ``--field NAME=VALUE``, repeatable ``--clear-field NAME`` and
-``--origin`` (default ``manual``). Only supplied flags change anything; the plain-text
-output prints the updated reference in the ``show`` format followed by the ``moved``,
-``moves`` and ``renames`` sections of the report, and ``--json`` writes one document with
-``reference``, ``moves`` and ``renames``. See :doc:`cli`.
+The terminal command ``pyrefman update KEY`` exposes the same field, type and key changes:
+``--title``, repeatable ``--author "Family, Given"``, ``--year YYYY``, ``--type`` (no
+default), repeatable ``--field NAME=VALUE``, repeatable ``--clear-field NAME``,
+``--new-key NEW``, ``--refresh-key`` and ``--origin`` (default ``manual``). ``--new-key``
+sets an explicit key with the same rules as ``rename()``, and ``--refresh-key`` derives one
+through the active ``key_pattern`` using the configured ``unique_keys`` collision policy;
+giving both or giving no action is a usage error. Only supplied flags change anything; the
+plain-text output prints the updated reference in the ``show`` format followed by the
+``moved``, ``moves`` and ``renames`` sections of the report, and ``--json`` writes one
+document with ``reference``, ``moves`` and ``renames``. See :doc:`cli`.
 
 Files belong to the record
 --------------------------

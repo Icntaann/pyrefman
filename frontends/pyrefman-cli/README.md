@@ -64,7 +64,8 @@ unique_keys = false
 when the key is absent and is overridden by `--library` and `PYREFMAN_LIBRARY`. It follows
 the same rules as the flag (`~` is expanded, a relative path is resolved against the
 current directory, the path must already be a directory, and nothing is created).
-`unique_keys` is a boolean passed to the façade and defaults to `true`. An empty file is
+`unique_keys` is a boolean passed to the façade and defaults to `true`; it decides whether
+`add` and `update --refresh-key` suffix a colliding key. An empty file is
 valid; a missing key keeps its default. Unknown keys,
 wrong types and an unreadable or malformed file exit 2 with `usage`, naming the file and
 the key or parse error. An explicitly named (`--config` or `PYREFMAN_CONFIG`) missing file
@@ -245,10 +246,10 @@ paths as strings. Both formats are the same with or without `KEY`.
 
 ### `update KEY [OPTIONS]`
 
-Change the fields or type of the reference known by `KEY` (a citation key or alias). Only
-supplied options change anything: omitted fields keep their values and provenance, and
-`--type` has no default and changes the type only when supplied. The options map onto the
-facade's `update()`:
+Change the fields, type or citation key of the reference known by `KEY` (a citation key or
+alias). Only supplied options change anything: omitted fields keep their values and
+provenance, and `--type` has no default and changes the type only when supplied. The options
+map onto the facade's `update()`:
 
 - `--title TEXT` sets the title.
 - `--author "Family, Given"` sets the author list; repeat it to build the list in order. A
@@ -260,26 +261,36 @@ facade's `update()`:
   JSON or a missing `=` exits 2 with `usage`.
 - `--clear-field NAME` removes a CSL field and its provenance and is repeatable; any CSL
   field name such as `issued` or `author` is accepted.
+- `--new-key NEW` sets an explicit citation key. It follows the `rename` rules: the key is
+  validated, a key or alias held by another reference is refused, an alias is promoted when
+  named, and the previous key stays as an alias.
+- `--refresh-key` derives the key from the updated reference through the active key pattern,
+  excluding the reference's own key and aliases from the taken set. A collision is suffixed
+  when `unique_keys` is true and kept when it is false.
 - `--origin NAME` sets the provenance origin recorded for changed fields (default
   `manual`).
 
 Repeated `--field` entries for the same name use the last value, and the sugar flags
 `--title`, `--author` and `--year` override a `--field` for the same field. Setting and
-clearing the same field in one invocation, or giving no field, type or clear change, exits
-2 with `usage`. Protected model-owned names are not validated by the CLI: the facade
-refuses them and the command exits 1 with `failed` and the facade reason. A missing key
-exits 1 with `not_found`; other facade refusals exit 1 with `failed`. `--identifier` is not
-part of `update`; `--field DOI=…` stores a raw identifier value without a lookup.
+clearing the same field in one invocation, combining `--new-key` and `--refresh-key`, or
+giving no field, type, clear or key change exits 2 with `usage`. Protected model-owned names
+are not validated by the CLI: the facade refuses them and the command exits 1 with `failed`
+and the facade reason. A missing key exits 1 with `not_found`; a malformed or taken key and
+other facade refusals exit 1 with `failed`. `--identifier` is not part of `update`;
+`--field DOI=…` stores a raw identifier value without a lookup.
 
 Plain text prints the updated reference in the `show` format, followed by the `organize`
 report format for the actual moves and renames (`moved`, `moves` and `renames`, with
-`  (none)` for empty lists). `--json` writes one document with `reference` (the reference
-shape above), `moves` and `renames` (lists of `old` and `new` path strings).
+`  (none)` for empty lists), including Record moves and managed Attachment renames caused by
+a key, type, field or Pattern change. `--json` writes one document with `reference` (the
+reference shape above), `moves` and `renames` (lists of `old` and `new` path strings).
 
 ```sh
 pyrefman --library ~/Library update smith2020 --title "On Widgets, revised" \
   --author "Smith, Jane" --year 2020
 pyrefman --library ~/Library update smith2020 --clear-field note --origin xmp
+pyrefman --library ~/Library update smith2020 --new-key smith-widgets-2020
+pyrefman --library ~/Library update smith2020 --year 2021 --refresh-key
 ```
 
 ### `reconcile`
@@ -455,13 +466,14 @@ routed to stderr in that format rather than left as Python warning noise.
   findings, and `plugins` with warnings.
 - `1`: a check finding or refusal: `not_found` (a requested key does not exist, including
   `organize KEY` and `update KEY`, or an identifier did not resolve) or `failed` (a facade
-  refusal, including an ambiguous `show` key, an invalid citation key, a missing attachment
-  source, an `organize` on a store without paths, a protected model-owned name or a taken
-  identifier in `update` or an unknown Source name), or `check` with layout findings.
+  refusal, including an ambiguous `show` key, an invalid citation key, a taken key in
+  `update --new-key`, a missing attachment source, an `organize` on a store without paths, a
+  protected model-owned name or a taken identifier in `update` or an unknown Source name), or
+  `check` with layout findings.
 - `2`: `usage`, including an unknown option or command, a query syntax error, an unknown
   citation style or export format, malformed `--field` JSON or a missing `=`, an `update`
-  that sets and clears the same field or names no change, missing or conflicting `import`
-  arguments, and `merge` without `--yes`.
+  that sets and clears the same field, names no change or combines `--new-key` and
+  `--refresh-key`, missing or conflicting `import` arguments, and `merge` without `--yes`.
 - `3`: `library`, when the library is missing, unset, explicitly empty, not a directory or
   unusable.
 

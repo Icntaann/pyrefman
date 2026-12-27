@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from cli_support import add_reference, new_library
+from cli_support import add_reference, new_library, write_config
 from pyrefman_cli import cli as cli_module
 from pyrefman_cli import main
 
@@ -368,6 +368,213 @@ def test_update_resolves_an_alias_as_the_selector(
     assert reference.fields["title"] == "Via Alias"
 
 
+def test_update_new_key_sets_key_and_keeps_old_key_as_alias(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    manager = ReferenceManager(library)
+    add_reference(manager, "smith2020")
+
+    code = main(
+        [
+            "--library",
+            str(library),
+            "update",
+            "smith2020",
+            "--new-key",
+            "smith-widgets-2020",
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    assert captured.out.startswith("key: smith-widgets-2020\n")
+    assert "moved: 0\nmoves:\n  (none)\nrenames:\n  (none)\n" in captured.out
+    stored = ReferenceManager(library).find("smith-widgets-2020")
+    assert [reference.citation_key for reference in stored] == ["smith-widgets-2020"]
+    assert stored[0].aliases == ["smith2020"]
+    assert stored[0].fields["title"] == "On Widgets"
+    assert [reference.id for reference in ReferenceManager(library).find("smith2020")] == [
+        stored[0].id
+    ]
+
+
+def test_update_refresh_key_derives_the_key_through_the_active_pattern(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    library = new_library(tmp_path)
+    manager = ReferenceManager(library)
+    add_reference(manager, "smith2020")
+
+    def factory(library_path: Path, **kwargs: Any) -> ReferenceManager:
+        return ReferenceManager(library_path, key_pattern="{family}{year}rev", **kwargs)
+
+    monkeypatch.setattr(cli_module, "ReferenceManager", factory)
+
+    code = main(["--library", str(library), "update", "smith2020", "--refresh-key"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    assert captured.out.startswith("key: smith2020rev\n")
+    stored = ReferenceManager(library).find("smith2020rev")
+    assert [reference.citation_key for reference in stored] == ["smith2020rev"]
+    assert stored[0].aliases == ["smith2020"]
+    assert ReferenceManager(library).find("smith2020")[0].id == stored[0].id
+
+
+def test_update_refresh_key_suffixes_a_collision(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    manager = ReferenceManager(library)
+    add_reference(manager, "smith2020")
+    add_reference(manager, "other", title="Widgets Revisited")
+
+    code = main(["--library", str(library), "--json", "update", "other", "--refresh-key"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    document = json.loads(captured.out)
+    assert document["reference"]["citation_key"] == "smith2020a"
+    assert document["reference"]["aliases"] == ["other"]
+
+
+def test_update_refresh_key_respects_configured_unique_keys_false(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    manager = ReferenceManager(library)
+    add_reference(manager, "smith2020")
+    add_reference(manager, "other", title="Widgets Revisited")
+    write_config(tmp_path / "xdg", f'library = "{library}"\nunique_keys = false\n')
+
+    code = main(["--json", "update", "other", "--refresh-key"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    document = json.loads(captured.out)
+    assert document["reference"]["citation_key"] == "smith2020"
+    assert document["reference"]["aliases"] == ["other"]
+
+
+def test_update_new_key_and_refresh_key_together_exit_2_usage(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+
+    code = main(
+        [
+            "--library",
+            str(library),
+            "update",
+            "smith2020",
+            "--new-key",
+            "smith-widgets-2020",
+            "--refresh-key",
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert captured.err.startswith("error: ")
+    assert "--new-key" in captured.err
+    assert "--refresh-key" in captured.err
+    stored = ReferenceManager(library).find("smith2020")
+    assert [reference.citation_key for reference in stored] == ["smith2020"]
+    assert stored[0].aliases == []
+
+
+def test_update_new_key_and_refresh_key_together_under_json_is_a_usage_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+
+    code = main(
+        [
+            "--library",
+            str(library),
+            "--json",
+            "update",
+            "smith2020",
+            "--new-key",
+            "smith-widgets-2020",
+            "--refresh-key",
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    payload = json.loads(captured.err.splitlines()[0])
+    assert payload["error"]["code"] == "usage"
+    assert "--new-key" in payload["error"]["message"]
+
+
+def test_update_new_key_taken_by_another_reference_exits_1_failed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    manager = ReferenceManager(library)
+    add_reference(manager, "smith2020")
+    add_reference(manager, "doe2021", title="On Gears", family="Doe", year=2021)
+
+    code = main(["--library", str(library), "update", "smith2020", "--new-key", "doe2021"])
+
+    captured = capsys.readouterr()
+    assert code == 1
+    assert captured.out == ""
+    assert captured.err.startswith("error: ")
+    assert "already taken" in captured.err
+    unchanged = ReferenceManager(library).find("smith2020")
+    assert [reference.citation_key for reference in unchanged] == ["smith2020"]
+    assert unchanged[0].aliases == []
+
+
+def test_update_new_key_malformed_exits_1_failed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+
+    code = main(["--library", str(library), "update", "smith2020", "--new-key", "bad key"])
+
+    captured = capsys.readouterr()
+    assert code == 1
+    assert captured.out == ""
+    assert captured.err.startswith("error: ")
+    assert "invalid citation key" in captured.err
+    stored = ReferenceManager(library).find("smith2020")
+    assert [reference.citation_key for reference in stored] == ["smith2020"]
+    assert stored[0].aliases == []
+
+
+@pytest.mark.parametrize("arguments", [["--new-key", "smith-widgets-2020"], ["--refresh-key"]])
+def test_update_missing_key_with_a_key_action_exits_1_not_found(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    arguments: list[str],
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+
+    code = main(["--library", str(library), "update", "missing", *arguments])
+
+    captured = capsys.readouterr()
+    assert code == 1
+    assert captured.out == ""
+    assert captured.err.startswith("error: ")
+    assert "missing" in captured.err
+
+
 def test_update_missing_key_exits_1_not_found(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -635,6 +842,144 @@ def _attached_library(tmp_path: Path) -> tuple[Path, Path]:
     source.write_bytes(b"%PDF widgets")
     attachment = manager.attach("smith2020", source, origin="manual")
     return library, library / attachment.path
+
+
+def _use_key_layout(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    pattern: str = "{key}",
+    attachment_pattern: str = "{original}{ext}",
+) -> None:
+    def factory(library_path: Path, **kwargs: Any) -> ReferenceManager:
+        return ReferenceManager(
+            library_path,
+            layout=DefaultLayout(
+                library_path,
+                pattern=pattern,
+                attachment_pattern=attachment_pattern,
+            ),
+            **kwargs,
+        )
+
+    monkeypatch.setattr(cli_module, "ReferenceManager", factory)
+
+
+def test_update_new_key_moves_the_record_and_renames_attachment_in_text(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    library, old_attachment = _attached_library(tmp_path)
+    old_record = old_attachment.parent / "refman.csl.yaml"
+    _use_key_layout(monkeypatch)
+
+    code = main(
+        [
+            "--library",
+            str(library),
+            "update",
+            "smith2020",
+            "--new-key",
+            "smith-widgets-2020",
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    updated = ReferenceManager(library).find("smith-widgets-2020")[0]
+    new_attachment = library / updated.attachments[0].path
+    new_record = new_attachment.parent / "refman.csl.yaml"
+    assert updated.citation_key == "smith-widgets-2020"
+    assert updated.aliases == ["smith2020"]
+    assert (
+        f"moved: 1\nmoves:\n  {old_record} -> {new_record}\n"
+        f"renames:\n  {old_attachment} -> {new_attachment}\n"
+    ) in captured.out
+    assert new_record.is_file()
+    assert new_attachment.is_file()
+    assert not old_record.exists()
+    assert not old_attachment.exists()
+
+
+def test_update_new_key_moves_the_record_and_renames_attachment_in_json(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    library, old_attachment = _attached_library(tmp_path)
+    old_record = old_attachment.parent / "refman.csl.yaml"
+    _use_key_layout(monkeypatch)
+
+    code = main(
+        [
+            "--library",
+            str(library),
+            "--json",
+            "update",
+            "smith2020",
+            "--new-key",
+            "smith-widgets-2020",
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    updated = ReferenceManager(library).find("smith-widgets-2020")[0]
+    new_attachment = library / updated.attachments[0].path
+    new_record = new_attachment.parent / "refman.csl.yaml"
+    document = json.loads(captured.out)
+    assert document["reference"]["citation_key"] == "smith-widgets-2020"
+    assert document["reference"]["aliases"] == ["smith2020"]
+    assert document["moves"] == [{"old": str(old_record), "new": str(new_record)}]
+    assert document["renames"] == [{"old": str(old_attachment), "new": str(new_attachment)}]
+    assert new_record.is_file()
+    assert new_attachment.is_file()
+    assert not old_record.exists()
+    assert not old_attachment.exists()
+
+
+def test_update_refresh_key_moves_the_record_and_renames_attachment_in_text(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    library, old_attachment = _attached_library(tmp_path)
+    old_record = old_attachment.parent / "refman.csl.yaml"
+    _use_key_layout(
+        monkeypatch,
+        pattern="{year}-{key}",
+        attachment_pattern="{family}-{key}{ext}",
+    )
+
+    code = main(
+        [
+            "--library",
+            str(library),
+            "update",
+            "smith2020",
+            "--year",
+            "2021",
+            "--refresh-key",
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    updated = ReferenceManager(library).find("smith2021")[0]
+    assert updated.aliases == ["smith2020"]
+    new_record = library / "2021-smith2021" / "refman.csl.yaml"
+    new_attachment = library / "2021-smith2021" / "Smith-smith2021.pdf"
+    assert (
+        f"moved: 1\nmoves:\n  {old_record} -> {new_record}\n"
+        f"renames:\n  {old_attachment} -> {new_attachment}\n"
+    ) in captured.out
+    assert new_record.is_file()
+    assert new_attachment.is_file()
+    assert not old_record.exists()
+    assert not old_attachment.exists()
 
 
 def test_update_renames_a_managed_attachment_in_text(

@@ -164,6 +164,8 @@ def test_the_cli_readme_documents_the_whole_contract() -> None:
         "--key",
         "--field",
         "--clear-field",
+        "--new-key",
+        "--refresh-key",
         "--collection",
         "--origin",
         "--identifier",

@@ -271,6 +271,17 @@ def _build_parser() -> argparse.ArgumentParser:
         help="a CSL field to remove; repeatable",
     )
     update.add_argument("--origin", default="manual", help="the provenance origin")
+    update.add_argument(
+        "--new-key",
+        default=None,
+        metavar="NEW",
+        help="the new citation key; the old key stays an alias",
+    )
+    update.add_argument(
+        "--refresh-key",
+        action="store_true",
+        help="derive a new key through the active key pattern",
+    )
     subparsers.add_parser(
         "reconcile",
         parents=[_global_options(suppressed=True)],
@@ -659,15 +670,22 @@ def _run_update(
     args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics
 ) -> int:
     patch = _update_patch(args)
-    if not patch and args.type is None:
+    if args.new_key is not None and args.refresh_key:
+        raise CliError("usage", "update cannot combine --new-key and --refresh-key")
+    if not patch and args.type is None and args.new_key is None and not args.refresh_key:
         raise CliError(
             "usage",
-            "update needs a change: give --field, --clear-field, --title, --author, --year "
-            "or --type",
+            "update needs a change: give --field, --clear-field, --title, --author, --year, "
+            "--type, --new-key or --refresh-key",
         )
     try:
         report = manager.update(
-            str(args.key), patch or None, type=args.type, origin=str(args.origin)
+            str(args.key),
+            patch or None,
+            type=args.type,
+            new_key=args.new_key,
+            refresh_key=bool(args.refresh_key),
+            origin=str(args.origin),
         )
     except KeyError as error:
         raise _key_error(error, args.key) from error

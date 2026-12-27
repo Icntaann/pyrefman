@@ -274,13 +274,18 @@ separately, so one entry per package.
   repeatable `--author "Family, Given"`, `--year YYYY`, `--type` (no default, changes the
   type only when supplied), repeatable `--field NAME=VALUE` (strings unless a value starts
   with `{` or `[`, then JSON; malformed input is a usage error), repeatable
-  `--clear-field NAME` and `--origin` (default `manual`). Omitted fields stay untouched,
-  repeated `--field` entries use the last value, sugar flags override `--field` for the
-  same field, and setting and clearing the same field or giving no change exits 2 `usage`.
-  Protected model-owned names are refused by the facade, missing keys map to `not_found`
-  and other refusals to `failed` (exit 1). Plain text prints the updated reference like
-  `show` followed by the `organize` report format, and `--json` writes one document with
-  `reference`, `moves` and `renames`.
+  `--clear-field NAME`, `--new-key NEW`, `--refresh-key` and `--origin` (default `manual`).
+  Omitted fields stay untouched, repeated `--field` entries use the last value, sugar flags
+  override `--field` for the same field, and setting and clearing the same field, giving no
+  change or combining `--new-key` and `--refresh-key` exits 2 `usage`. `--new-key` follows
+  the facade's rename rules (validation, refusal of a taken key or alias, alias promotion
+  and keeping the old key as an alias), while `--refresh-key` derives the key through the
+  active key pattern and the configured `unique_keys` collision policy. Protected
+  model-owned names are refused by the facade; malformed or taken keys and other refusals
+  map to `failed` (exit 1), missing keys map to `not_found`. Plain text prints the updated
+  reference like `show` followed by the `organize` report format, and `--json` writes one
+  document with `reference`, `moves` and `renames`, reporting the actual Record moves and
+  managed Attachment renames caused by a field, type, key or Pattern change.
 - `import PATH` takes `--fmt` and `--enrich`/`--no-enrich`; `import --source NAME` takes
   `--collections store|ignore`. A path and `--source` are mutually exclusive and either
   being absent or both supplied is a usage error. Import reports render concisely in text
