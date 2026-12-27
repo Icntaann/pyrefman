@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 import yaml
-from support import paper, record_of
+from support import CountingRepository, paper, record_of
 
-from pyrefman import Attachment, Reference, ReferenceManager
-from pyrefman.adapters import RECORD_NAME, DefaultLayout, DirectoryRepository
+from pyrefman import Attachment, ReferenceManager
+from pyrefman.adapters import RECORD_NAME, DefaultLayout
 from pyrefman.adapters.sqlite import SqliteRepository
 from pyrefman.core.organize import UpdateReport
 from pyrefman.plugins import Registry
@@ -509,25 +509,3 @@ def test_update_does_not_call_reconcile_check_or_organize(
     assert report.reference.fields["title"] == "New title"
     assert repository.reconciles == 0
     assert repository.organizes == 0
-
-
-class CountingRepository(DirectoryRepository):
-    """A directory store that counts writes and scans, for the no-write assertions."""
-
-    def __init__(self, layout: DefaultLayout) -> None:
-        super().__init__(layout)
-        self.saves = 0
-        self.reconciles = 0
-        self.organizes = 0
-
-    def save(self, reference: Reference) -> None:
-        self.saves += 1
-        super().save(reference)
-
-    def reconcile(self):  # type: ignore[no-untyped-def]
-        self.reconciles += 1
-        return super().reconcile()
-
-    def organize(self, reference: Reference) -> tuple[Path, Path] | None:
-        self.organizes += 1
-        return super().organize(reference)

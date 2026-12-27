@@ -163,7 +163,10 @@ answers a query (the scan or the stored text) and whether what it reads is curre
 ``Pattern`` is a format string over shared raw fields or a callable: a layout or
 attachment callable takes the raw fields as keywords, while a ``key_pattern`` callable
 takes ``(reference, taken)``. ``render()`` resolves a pattern against keyword fields and
-``PatternError`` names what it could not.
+``PatternError`` names what it could not. ``UpdateReport`` carries the saved reference
+plus the actual record moves and managed attachment renames of a field, type or key
+update; ``last_collision`` records the requested and used key when ``add()`` or an update
+with ``refresh_key=True`` had to suffix a taken key.
 
 .. autosummary::
    :toctree: generated
