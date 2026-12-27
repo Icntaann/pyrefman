@@ -245,8 +245,13 @@ class CountingRepository(DirectoryRepository):
     def __init__(self, layout: DefaultLayout) -> None:
         super().__init__(layout)
         self.saves = 0
+        self.scans = 0
         self.reconciles = 0
         self.organizes = 0
+
+    def all(self) -> list[Reference]:
+        self.scans += 1
+        return super().all()
 
     def save(self, reference: Reference) -> None:
         self.saves += 1

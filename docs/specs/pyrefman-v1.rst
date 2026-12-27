@@ -351,7 +351,7 @@ Reference while keeping its Identity and Attachments. A missing selector raises
 ``KeyError``. ``fields`` is a patch: unnamed fields and their Provenance stay untouched, a
 ``None`` value removes the field and its Provenance, and a changed CSL value records
 ``origin`` and the current timestamp. Equal values keep their Provenance, and a type
-change has no field Provenance. The protected names ``id``, ``type``, ``citation-key``,
+change has no field Provenance. The model-owned names ``id``, ``type``, ``citation-key``,
 ``custom``, ``aliases``, ``attachments``, ``collections`` and ``provenance`` raise
 ``ValueError`` in ``fields``; a changed Identifier or normalised title that matches
 another Reference raises ``ValueError`` and leaves the Library unchanged.
@@ -365,15 +365,19 @@ set. With ``unique_keys=True`` a refreshed collision is suffixed with the same u
 helper as ``add()`` and recorded as ``(requested, used)`` in ``last_collision``; with
 ``unique_keys=False`` the derived key is kept after validation and no collision is
 recorded. ``new_key`` and ``refresh_key=True`` are mutually exclusive and raise
-``ValueError``. ``last_collision`` is reset to ``None`` at the start of every update, and
-``UpdateReport`` carries only ``reference``, ``moves`` and ``renames``. An empty or
+``ValueError``. ``last_collision`` is reset to ``None`` at the start of every update, set
+only after a successful key refresh changes the key, and stays ``None`` when the derived
+suffix matches the Reference's own current key. ``UpdateReport`` carries only
+``reference``, ``moves`` and ``renames``. An empty or
 unchanged call writes nothing and returns an empty ``UpdateReport``. A changed call saves
 once through the Repository: the save recomputes the Layout target and moves the Record
 and managed Attachments, applying the current Attachment Pattern even when the directory
-stays the same, while unmanaged Attachments stay put. ``UpdateReport`` carries the saved
+stays the same, resolving name collisions with a suffix instead of overwriting another
+file, while unmanaged Attachments stay put. ``UpdateReport`` carries the saved
 ``reference``, record ``moves`` and managed Attachment ``renames`` with the actual old and
-new paths; a pathless store returns empty lists and accepts the update. Lookup data for
-identifiers, normalised titles and keys is rebuilt after the save. ``rename()`` is a thin
+new paths; a pathless store returns empty lists and accepts the update. Identifier and
+normalised-title lookup data is refreshed after the save when either changed, without
+scanning the whole Library. ``rename()`` is a thin
 wrapper over the same key-changing logic and returns the saved Reference. ``update()``
 does not call ``reconcile()``, ``check()`` or ``organize()`` (ADR-0025).
 

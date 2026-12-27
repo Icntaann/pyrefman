@@ -222,6 +222,18 @@ class DirectoryRepository:
         """
         return self._items.get(reference_id)
 
+    def _attachment_layout(self) -> AttachmentLayout | None:
+        """The layout in force when it can place attachments."""
+        return self.layout if isinstance(self.layout, AttachmentLayout) else None
+
+    def _place_attachment(self, source: Path, proposed: Path, attachment: Attachment) -> Attachment:
+        """Move one managed file to its proposed path, resolving a collision."""
+        target = free_path(proposed, attachment.sha256)
+        if source.exists() and source != target:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(source), str(target))
+        return replace(attachment, path=self._store(target))
+
     def _relocate(self, reference: Reference, old_dir: Path | None, new_dir: Path) -> Reference:
         """Move a record's managed files with it and rewrite their paths.
 
@@ -230,7 +242,8 @@ class DirectoryRepository:
         overwriting another file. An unmanaged attachment points at a file the library
         does not own, so it stays where it is.
         """
-        if not isinstance(self.layout, AttachmentLayout):
+        layout = self._attachment_layout()
+        if layout is None:
             return reference
         directory_moved = old_dir is not None and old_dir != new_dir
         attachments = []
@@ -239,15 +252,11 @@ class DirectoryRepository:
                 attachments.append(attachment)
                 continue
             source = self.layout.root / Path(attachment.path)
-            proposed = self.layout.attachment_for(reference, source)
+            proposed = layout.attachment_for(reference, source)
             if proposed == source or (not source.exists() and not directory_moved):
                 attachments.append(attachment)
                 continue
-            target = free_path(proposed, attachment.sha256)
-            if source.exists() and source != target:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(source), str(target))
-            attachments.append(replace(attachment, path=self._store(target)))
+            attachments.append(self._place_attachment(source, proposed, attachment))
         return replace(reference, attachments=attachments)
 
     def rename_attachment(self, reference: Reference, attachment: Attachment) -> Attachment:
@@ -267,16 +276,14 @@ class DirectoryRepository:
             With the new stored path, or the same attachment when it already carries
             the wanted name or the file is gone.
         """
-        if not attachment.managed or not isinstance(self.layout, AttachmentLayout):
+        layout = self._attachment_layout()
+        if not attachment.managed or layout is None:
             return attachment
         current = self.layout.root / Path(attachment.path)
-        proposed = self.layout.attachment_for(reference, current)
+        proposed = layout.attachment_for(reference, current)
         if proposed == current or not current.exists():
             return attachment
-        target = free_path(proposed, attachment.sha256)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(current), str(target))
-        return replace(attachment, path=self._store(target))
+        return self._place_attachment(current, proposed, attachment)
 
     def adopt(self, reference: Reference, attachment: Attachment) -> Attachment:
         """Move one attachment's file into this reference's directory.
@@ -298,15 +305,12 @@ class DirectoryRepository:
             existing file is never overwritten.
         """
         source = self.layout.root / Path(attachment.path)
-        if isinstance(self.layout, AttachmentLayout):
-            proposed = self.layout.attachment_for(reference, source)
+        layout = self._attachment_layout()
+        if layout is not None:
+            proposed = layout.attachment_for(reference, source)
         else:  # pragma: no cover - a layout without attachments cannot have produced one
             proposed = self.layout.directory_for(reference) / source.name
-        target = free_path(proposed, attachment.sha256)
-        if source.exists() and source != target:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(source), str(target))
-        return replace(attachment, path=self._store(target))
+        return self._place_attachment(source, proposed, attachment)
 
     def organize(self, reference: Reference) -> tuple[Path, Path] | None:
         """Move a record onto its layout path.
