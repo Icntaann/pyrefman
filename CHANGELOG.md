@@ -33,6 +33,15 @@ separately, so one entry per package.
   only after a successful key refresh changes the key, not when the suffix matches the
   Reference's own current key), and `rename()` shares the same key-changing logic and
   returns the saved Reference.
+- `organize()` accepts an optional keyword selector `key`. Without it the whole Library is
+  planned and repaired as before; a current citation key or Alias selects one Record, and
+  only that Record and its managed Attachments are planned and repaired. A missing selector
+  raises `KeyError`, while a store without the `Organizer` capability raises
+  `NotImplementedError` before the selector is resolved. The selector accepts only a key or
+  Alias, not a query. The report is the same `OrganizeReport`, targeted dry run changes
+  nothing, targeted apply moves only the selected Record, repeated calls are idempotent, an
+  already conforming Record returns an empty report, and unmanaged Attachments stay where
+  they are; a targeted run does not scan the rest of the Library.
 - `Pattern` is the public type alias `str | Callable[..., str]` in `pyrefman.core.patterns`,
   beside `render()` and `PatternError`, and names the pattern parameter of the default layout
   and its attachment rule.
@@ -278,13 +287,15 @@ separately, so one entry per package.
   `--origin` (default `manual`) and reports the exact attachment object. Missing keys in
   mutations map to `not_found`; other facade or filesystem refusals map to `failed` with
   the reason on stderr.
-- `organize` plans by default (`dry_run=True`, exit 0, no file moved) and moves only with
-  `--apply`, rendering `moves`, `renames` and the text `moved` count; `reconcile` renders
-  `missing`, `changed`, `adopted` and `orphaned` findings and exits 0; `check` renders
-  `misplaced`, `unknown` and `search` status, exiting 0 when clean and 1 on layout findings
-  while still writing the report to stdout. Every report writes its public fields with
-  nested values intact and paths as strings, and a stale search status alone does not make
-  `check` fail.
+- `organize [KEY]` plans by default (`dry_run=True`, exit 0, no file moved) and moves only
+  with `--apply`, rendering `moves`, `renames` and the text `moved` count; `KEY` selects one
+  reference by citation key or alias while omitting it keeps whole-library behavior, missing
+  keys map to `not_found` and a store without the Organizer capability maps to `failed`, in
+  both text and JSON output. `reconcile` renders `missing`, `changed`, `adopted` and
+  `orphaned` findings and exits 0; `check` renders `misplaced`, `unknown` and `search`
+  status, exiting 0 when clean and 1 on layout findings while still writing the report to
+  stdout. Every report writes its public fields with nested values intact and paths as
+  strings, and a stale search status alone does not make `check` fail.
 - Facade refusals such as an invalid citation key or an unknown Source map to `failed`
   (exit 1) with the reason on stderr, while missing keys and unresolved identifiers map to
   `not_found`; diagnostics remain JSON Lines under `--json`.

@@ -228,9 +228,12 @@ the file arrived and defaults to `manual`. Plain text prints the attachment's `p
 exits 1 with `not_found`; other facade or filesystem refusals, such as a missing source file
 or a reserved destination name, exit 1 with `failed` and the reason on stderr.
 
-### `organize [--apply]`
+### `organize [KEY] [--apply]`
 
-Move records and managed attachments onto the layout in force. Without `--apply` it is a
+Move records and managed attachments onto the layout in force. Without `KEY` the whole
+library is planned and repaired. With `KEY`, a citation key or alias, only that reference
+and its managed attachments are planned and repaired; a missing key exits 1 with
+`not_found`, and a store without paths exits 1 with `failed`. Without `--apply` it is a
 dry run: the plan is printed, no file moves, and the exit code is 0. With `--apply` the
 planned moves and renames are carried out. The dry run is the default so a typo costs
 nothing.
@@ -238,7 +241,7 @@ nothing.
 Plain text prints the `moved` count followed by the `moves` and `renames` sections, each a
 `  old -> new` line or `  (none)`; `--json` writes `moved` (the count of moved records,
 not counting renames), `moves` and `renames`, each list entry holding `old` and `new`
-paths as strings.
+paths as strings. Both formats are the same with or without `KEY`.
 
 ### `reconcile`
 
@@ -375,7 +378,7 @@ JSON document:
   `name`, `outcome`, `origin`, `value` and `rejected`), `attachments_added`, `aliases_added`
   and `aliases_dropped`;
 - `organize` writes `moved`, plus `moves` and `renames`, each a list of `old` and `new`
-  paths as strings;
+  paths as strings, for the whole library or for the selected key;
 - `reconcile` writes `missing`, `changed`, `adopted` and `orphaned`, each a list of
   findings with `path` and `reference_id`;
 - `check` writes `misplaced` (each with `reference_id`, `expected`, `actual`, `reason`),
@@ -409,10 +412,11 @@ routed to stderr in that format rather than left as Python warning noise.
 
 - `0`: success, including `find` with no matches, `reconcile` or dry-run `organize` with
   findings, and `plugins` with warnings.
-- `1`: a check finding or refusal: `not_found` (a requested key does not exist or an
-  identifier did not resolve) or `failed` (a facade refusal, including an ambiguous `show`
-  key, an invalid citation key, a missing attachment source or an unknown Source name), or
-  `check` with layout findings.
+- `1`: a check finding or refusal: `not_found` (a requested key does not exist, including
+  `organize KEY`, or an identifier did not resolve) or `failed` (a facade refusal, including
+  an ambiguous `show` key, an invalid citation key, a missing attachment source, an
+  `organize` on a store without paths or an unknown Source name), or `check` with layout
+  findings.
 - `2`: `usage`, including an unknown option or command, a query syntax error, an unknown
   citation style or export format, malformed `--field` JSON, missing or conflicting
   `import` arguments, and `merge` without `--yes`.
