@@ -12,6 +12,25 @@ from .patterns import Pattern, _reference_fields, render
 _KEY_CHARACTERS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789._:-")
 
 
+def family_name(reference: Reference) -> str:
+    """The first author's family name, transliterated and stripped.
+
+    Parameters
+    ----------
+    reference : Reference
+        The work to name.
+
+    Returns
+    -------
+    str
+        Lowercase ASCII letters and digits only. A record without authors counts as
+        ``anon``, so a key can still be derived from it.
+    """
+    family = (reference.authors()[0] if reference.authors() else "anon").lower()
+    ascii_family = unicodedata.normalize("NFKD", family).encode("ascii", "ignore").decode()
+    return "".join(character for character in ascii_family if character.isalnum())
+
+
 def _key_fields(reference: Reference) -> dict[str, str]:
     """The shared raw fields a key pattern reads, without the citation key itself."""
     fields = _reference_fields(reference)

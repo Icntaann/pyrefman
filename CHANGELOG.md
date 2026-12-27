@@ -85,8 +85,8 @@ separately, so one entry per package.
 
 - The key setting is `key_pattern` (a format string or a callable, default
   `"{family}{year}"`), replacing `key_fn`; `default_key` and `KeyFn` are removed from the
-  public API without aliases, and `default_key` and `family_name` are gone from
-  `pyrefman.core.keys`. A key format string reads the shared raw fields `id`, `given`,
+  public API without aliases, `default_key` is gone from `pyrefman.core.keys` and
+  `family_name` remains there. A key format string reads the shared raw fields `id`, `given`,
   `family`, `year` and `type` but not `key`, renders missing values empty, and normalizes
   the result to lowercase ASCII key characters (`a-z0-9._:-`), becoming `anon` when empty
   and validated with the key rules. A callable keeps the signature `(reference, taken)`,
@@ -104,15 +104,17 @@ separately, so one entry per package.
   also `original` and `ext`) and the destination normalizes the result. Missing values are
   empty and an unknown field raises `PatternError` naming the available fields.
   `DefaultLayout.fields_for()` now returns raw names instead of sanitized ones. A directory
-  format string splits on `/`, keeps nested segments, allows dots in safe segments and
-  drops empty or dot-only ones, so `Müller` stays readable and spaces become underscores. An
-  attachment format string yields one safe file name with its extension kept, so
-  `my paper.pdf` becomes `my_paper.pdf`; attachment names are never nested. Layout and
-  attachment callables receive the raw fields as keywords and their results are checked at
-  the boundary without being normalized again: a directory callable must stay relative
-  inside the library root, and an attachment callable must return one file name inside the
-  record directory. Existing libraries whose attachment names no longer match the
-  normalized pattern are reported by `check()` and repaired by `organize()`.
+  format string splits on `/`, keeps nested segments, keeps dots inside a segment and trims
+  leading and trailing dots, hyphens and underscores before dropping empty or dot-only
+  segments, so `Müller` stays readable and spaces become underscores. An attachment format
+  string yields one safe file name with inner dots and its extension kept and edge dots
+  trimmed, so `my paper.pdf` becomes `my_paper.pdf`; attachment names are never nested.
+  Layout and attachment callables receive the raw fields as keywords and their results are
+  checked at the boundary without being normalized again: a directory callable must stay
+  relative inside the library root, and an attachment callable must return one file name
+  inside the record directory. Existing libraries whose attachment names, or whose callable
+  layout or attachment names, no longer match the normalized pattern are reported by
+  `check()` and repaired by `organize()`.
 - The label on provenance and on an attachment is `origin`, not `source` (ADR-0023).
   `FieldPayload.origin` and `field_origins`, `Reference.create(..., origin=...,
   field_origins=...)`, `ReferenceManager.add(..., origin=...)`, `attach(..., origin=...)`,

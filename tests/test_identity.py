@@ -174,7 +174,6 @@ def test_the_old_key_names_are_gone_from_the_public_api(tmp_path: Path) -> None:
     assert not hasattr(core, "default_key")
     assert not hasattr(keys, "KeyFn")
     assert not hasattr(keys, "default_key")
-    assert not hasattr(keys, "family_name")
     with pytest.raises(TypeError):
         ReferenceManager(tmp_path, key_fn=lambda reference, taken: "x")
 

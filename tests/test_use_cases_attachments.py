@@ -35,6 +35,22 @@ class RecordsOnlyLayout:
         return self.directory_for(reference) / "refman.csl.yaml"
 
 
+class SharedFilesLayout:
+    """A layout that keeps records and attachments in separate directories."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+
+    def directory_for(self, reference: object) -> Path:
+        return self.root / "records" / str(getattr(reference, "citation_key", "record"))
+
+    def record_for(self, reference: object) -> Path:
+        return self.directory_for(reference) / "refman.csl.yaml"
+
+    def attachment_for(self, reference: object, source: Path) -> Path:
+        return self.root / "files" / source.name
+
+
 def test_a_file_is_copied_into_the_records_directory_and_recorded(tmp_path: Path) -> None:
     context = context_at(tmp_path / "library")
     stored(context)
@@ -65,6 +81,33 @@ def test_an_unknown_key_is_refused(tmp_path: Path) -> None:
 
     with pytest.raises(KeyError, match="nobody"):
         Attachments(context).attach("nobody", paper(tmp_path))
+
+
+def test_a_custom_layout_may_place_attachments_outside_the_record_directory(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "library"
+    context = context_at(root, layout=SharedFilesLayout(root))
+    stored(context)
+
+    attachment = Attachments(context).attach("smith2020", paper(tmp_path))
+
+    assert attachment.path == "files/widgets.pdf"
+    assert (root / attachment.path).read_bytes() == b"%PDF widgets"
+
+
+def test_a_custom_layout_attachment_outside_the_library_is_refused(tmp_path: Path) -> None:
+    root = tmp_path / "library"
+
+    class EscapingLayout(SharedFilesLayout):
+        def attachment_for(self, reference: object, source: Path) -> Path:
+            return root.parent / "outside" / source.name
+
+    context = context_at(root, layout=EscapingLayout(root))
+    stored(context)
+
+    with pytest.raises(ValueError, match="escapes the library"):
+        Attachments(context).attach("smith2020", paper(tmp_path))
 
 
 def test_a_layout_that_places_no_attachments_is_refused(tmp_path: Path) -> None:

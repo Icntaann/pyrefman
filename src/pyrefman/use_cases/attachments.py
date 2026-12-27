@@ -238,13 +238,6 @@ class Attachments:
         resolved = target.resolve()
         if not resolved.is_relative_to(root):
             raise ValueError(f"attachment target {target} escapes the library at {root}")
-        directory_for = getattr(layout, "directory_for", None)
-        if directory_for is not None:
-            record_dir = directory_for(reference).resolve()
-            if resolved.parent != record_dir:
-                raise ValueError(
-                    f"attachment target {target} leaves the record directory {record_dir}"
-                )
         return free_path(target, digest)
 
     def _relative_to_library(self, path: Path) -> str:
