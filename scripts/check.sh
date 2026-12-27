@@ -4,11 +4,15 @@
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-WORKSPACE=$(dirname "$ROOT")
-if [ -f "$WORKSPACE/env.sh" ] && [ -f "$WORKSPACE/AGENTS.md" ]; then
-    cd "$WORKSPACE"
-    . ./env.sh
-fi
+WORKSPACE=$ROOT
+while [ "$WORKSPACE" != "/" ]; do
+    if [ -f "$WORKSPACE/env.sh" ] && [ -f "$WORKSPACE/AGENTS.md" ]; then
+        cd "$WORKSPACE"
+        . ./env.sh
+        break
+    fi
+    WORKSPACE=$(dirname "$WORKSPACE")
+done
 cd "$ROOT"
 
 case "${1:-}" in

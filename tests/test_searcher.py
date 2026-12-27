@@ -65,7 +65,7 @@ def test_find_asks_the_searcher_and_returns_the_scan_answer(tmp_path: Path) -> N
     scanned.add(GADGETS, type="article-journal", key="jones2021")
     expected = [reference.citation_key for reference in scanned.find("widgets")]
 
-    searcher = EverythingSearcher(scanned.repository.all())
+    searcher = EverythingSearcher(scanned.find(""))
     narrowed = ReferenceManager(tmp_path / "library", registry=Registry(), searcher=searcher)
 
     assert [reference.citation_key for reference in narrowed.find("widgets")] == expected
@@ -75,7 +75,7 @@ def test_find_asks_the_searcher_and_returns_the_scan_answer(tmp_path: Path) -> N
 def test_the_searcher_is_visible_and_replaceable(tmp_path: Path) -> None:
     manager = library(tmp_path)
     manager.add(WIDGETS, type="article-journal", key="smith2020")
-    searcher = EverythingSearcher(manager.repository.all())
+    searcher = EverythingSearcher(manager.find(""))
 
     manager.searcher = searcher
 

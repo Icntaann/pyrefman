@@ -49,6 +49,12 @@ Changeable. Several keys may point at the same Reference.
 A Citation key that used to be a Reference's primary key and still resolves to it after a
 merge or a rename.
 
+## Model-owned name
+
+A name on a Record that the model owns rather than a CSL Field: identity, type, Citation
+key, aliases, Attachments, Collections and Provenance. A Payload cannot forge one, and a
+caller may not change one through a Field patch; each changes only through its own operation.
+
 ## Attachment
 
 A file belonging to a Reference: PDF, supplementary material, note. The Attachment is not

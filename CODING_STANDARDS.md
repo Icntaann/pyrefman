@@ -13,6 +13,8 @@ tickets kept finding.
   or the state on disk. Reaching into `manager.repository`, a private attribute or the SQL
   schema couples the test to an implementation that is allowed to change. The exception is a
   test whose subject *is* the storage contract: say so in the test's name.
+  `tests/test_facade_contract.py` enforces this and lists the storage-contract and
+  collaborator modules allowed to read `repository`.
 - **One behaviour per test, named after the behaviour.** A test called `test_renaming_…`
   that also asserts persistence is two tests waiting to fail for each other's reasons.
 - **A failing test must fail for the reason it claims.** If you cannot make the test fail by
