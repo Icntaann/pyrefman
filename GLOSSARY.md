@@ -76,6 +76,12 @@ Resolver or `manual`. An Origin is not a Source.
 The act of folding two References that describe the same work into one. The result is a
 Reference with the older Identity, the better fields of both, and the attachments of both.
 
+## Field update
+
+The act of changing fields, type or Citation key of an existing Reference while keeping its
+Identity and Attachments. Changing the Citation key keeps the previous key as an Alias. A
+Field update is not a Merge and does not create a second Reference.
+
 ## Payload
 
 What a plugin brings back about fields: the CSL fields, the Origin of each, our own slots

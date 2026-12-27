@@ -33,4 +33,5 @@ rejected alternative.
    0022-frontends-are-distributions-not-plugins
    0023-provenance-records-an-origin-not-a-source
    0024-the-command-line-reads-one-configuration-file
+   0025-a-field-update-repairs-through-save
 
