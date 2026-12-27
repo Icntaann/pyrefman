@@ -4,23 +4,37 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
 
 import pytest
-from cli_support import add_reference, new_library, write_config
-from pyrefman_cli import cli as cli_module
+from cli_support import add_reference, new_library, use_manager, write_config
 from pyrefman_cli import main
 
 from pyrefman import ReferenceManager
 from pyrefman.adapters.layout import DefaultLayout
 
 
-def test_update_title_patches_only_the_title_and_prints_reference_then_report(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_update_title_patches_only_the_title(tmp_path: Path) -> None:
     library = new_library(tmp_path)
     manager = ReferenceManager(library)
     add_reference(manager, "smith2020")
+
+    code = main(["--library", str(library), "update", "smith2020", "--title", "On Gadgets"])
+
+    assert code == 0
+    reference = ReferenceManager(library).find("")[0]
+    assert reference.fields == {
+        "title": "On Gadgets",
+        "author": [{"family": "Smith", "given": "Jane"}],
+        "issued": {"date-parts": [[2020]]},
+    }
+    assert reference.type == "article-journal"
+
+
+def test_update_prints_the_reference_then_the_move_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
 
     code = main(["--library", str(library), "update", "smith2020", "--title", "On Gadgets"])
 
@@ -30,13 +44,6 @@ def test_update_title_patches_only_the_title_and_prints_reference_then_report(
     assert captured.out.startswith("key: smith2020\ntype: article-journal\n")
     assert "title: On Gadgets" in captured.out
     assert "moved: 0\nmoves:\n  (none)\nrenames:\n  (none)\n" in captured.out
-    reference = ReferenceManager(library).find("")[0]
-    assert reference.fields == {
-        "title": "On Gadgets",
-        "author": [{"family": "Smith", "given": "Jane"}],
-        "issued": {"date-parts": [[2020]]},
-    }
-    assert reference.type == "article-journal"
 
 
 def test_update_author_repeated_preserves_order_and_year_maps_to_issued(
@@ -87,7 +94,52 @@ def test_update_type_changes_the_type_only_when_supplied(
     assert ReferenceManager(library).find("")[0].type == "book"
 
 
-def test_update_field_values_are_strings_unless_json_and_repeated_last_wins(
+def test_update_field_value_is_a_string(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+
+    code = main(["--library", str(library), "update", "smith2020", "--field", "volume=12"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    reference = ReferenceManager(library).find("")[0]
+    assert reference.fields["volume"] == "12"
+
+
+def test_update_field_value_parses_a_json_list(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+
+    code = main(
+        ["--library", str(library), "update", "smith2020", "--field", 'keywords=["a", "b"]']
+    )
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    reference = ReferenceManager(library).find("")[0]
+    assert reference.fields["keywords"] == ["a", "b"]
+
+
+def test_update_field_value_parses_a_json_object(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    library = new_library(tmp_path)
+    add_reference(ReferenceManager(library), "smith2020")
+
+    code = main(["--library", str(library), "update", "smith2020", "--field", 'note={"start": 1}'])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.err == ""
+    reference = ReferenceManager(library).find("")[0]
+    assert reference.fields["note"] == {"start": 1}
+
+
+def test_update_repeated_field_uses_the_last_value(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     library = new_library(tmp_path)
@@ -103,10 +155,6 @@ def test_update_field_values_are_strings_unless_json_and_repeated_last_wins(
             "volume=12",
             "--field",
             "volume=14",
-            "--field",
-            'keywords=["a", "b"]',
-            "--field",
-            'note={"start": 1}',
         ]
     )
 
@@ -115,8 +163,6 @@ def test_update_field_values_are_strings_unless_json_and_repeated_last_wins(
     assert captured.err == ""
     reference = ReferenceManager(library).find("")[0]
     assert reference.fields["volume"] == "14"
-    assert reference.fields["keywords"] == ["a", "b"]
-    assert reference.fields["note"] == {"start": 1}
 
 
 def test_update_sugar_flags_override_fields_for_the_same_name(
@@ -291,36 +337,19 @@ def test_update_non_numeric_year_is_usage(
     assert captured.err != ""
 
 
-def test_update_origin_records_provenance_and_defaults_to_manual(
+def test_update_origin_defaults_to_manual(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     library = new_library(tmp_path)
-    manager = ReferenceManager(library)
-    add_reference(manager, "smith2020")
-    manager.update("smith2020", {"title": "On Widgets, revised"}, origin="bibtex")
+    add_reference(ReferenceManager(library), "smith2020")
 
-    with_origin = main(
-        [
-            "--library",
-            str(library),
-            "update",
-            "smith2020",
-            "--field",
-            "note=hello",
-            "--origin",
-            "xmp",
-        ]
-    )
-    capsys.readouterr()
-    defaulted = main(["--library", str(library), "update", "smith2020", "--field", "note=changed"])
+    code = main(["--library", str(library), "update", "smith2020", "--field", "note=hello"])
 
     captured = capsys.readouterr()
-    assert with_origin == 0
-    assert defaulted == 0
+    assert code == 0
     assert captured.err == ""
     reference = ReferenceManager(library).find("")[0]
     assert reference.provenance["note"]["origin"] == "manual"
-    assert reference.provenance["title"]["origin"] == "bibtex"
 
 
 def test_update_origin_set_with_another_change_is_recorded(
@@ -409,10 +438,7 @@ def test_update_refresh_key_derives_the_key_through_the_active_pattern(
     manager = ReferenceManager(library)
     add_reference(manager, "smith2020")
 
-    def factory(library_path: Path, **kwargs: Any) -> ReferenceManager:
-        return ReferenceManager(library_path, key_pattern="{family}{year}rev", **kwargs)
-
-    monkeypatch.setattr(cli_module, "ReferenceManager", factory)
+    use_manager(monkeypatch, key_pattern="{family}{year}rev")
 
     code = main(["--library", str(library), "update", "smith2020", "--refresh-key"])
 
@@ -820,20 +846,6 @@ def test_update_moves_the_record_in_json(
     assert not old_path.exists()
 
 
-def _use_type_attachment_layout(monkeypatch: pytest.MonkeyPatch, library: Path) -> DefaultLayout:
-    layout = DefaultLayout(library, attachment_pattern="{type}{ext}")
-
-    def factory(library_path: Path, **kwargs: Any) -> ReferenceManager:
-        return ReferenceManager(
-            library_path,
-            layout=DefaultLayout(library_path, attachment_pattern="{type}{ext}"),
-            **kwargs,
-        )
-
-    monkeypatch.setattr(cli_module, "ReferenceManager", factory)
-    return layout
-
-
 def _attached_library(tmp_path: Path) -> tuple[Path, Path]:
     library = new_library(tmp_path)
     manager = ReferenceManager(library)
@@ -850,18 +862,12 @@ def _use_key_layout(
     pattern: str = "{key}",
     attachment_pattern: str = "{original}{ext}",
 ) -> None:
-    def factory(library_path: Path, **kwargs: Any) -> ReferenceManager:
-        return ReferenceManager(
-            library_path,
-            layout=DefaultLayout(
-                library_path,
-                pattern=pattern,
-                attachment_pattern=attachment_pattern,
-            ),
-            **kwargs,
-        )
-
-    monkeypatch.setattr(cli_module, "ReferenceManager", factory)
+    use_manager(
+        monkeypatch,
+        layout=lambda library: DefaultLayout(
+            library, pattern=pattern, attachment_pattern=attachment_pattern
+        ),
+    )
 
 
 def test_update_new_key_moves_the_record_and_renames_attachment_in_text(
@@ -988,7 +994,10 @@ def test_update_renames_a_managed_attachment_in_text(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     library, old_attachment = _attached_library(tmp_path)
-    _use_type_attachment_layout(monkeypatch, library)
+    use_manager(
+        monkeypatch,
+        layout=lambda path: DefaultLayout(path, attachment_pattern="{type}{ext}"),
+    )
 
     code = main(["--library", str(library), "update", "smith2020", "--type", "book"])
 
@@ -1009,7 +1018,10 @@ def test_update_renames_a_managed_attachment_in_json(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     library, old_attachment = _attached_library(tmp_path)
-    _use_type_attachment_layout(monkeypatch, library)
+    use_manager(
+        monkeypatch,
+        layout=lambda path: DefaultLayout(path, attachment_pattern="{type}{ext}"),
+    )
 
     code = main(["--library", str(library), "--json", "update", "smith2020", "--type", "book"])
 

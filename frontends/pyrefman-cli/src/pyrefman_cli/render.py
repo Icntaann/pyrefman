@@ -97,30 +97,28 @@ class _MoveLike(Protocol):
     def new(self) -> Path: ...
 
 
-class _OrganizeReportLike(Protocol):
+class _MovePlanLike(Protocol):
+    """The move-plan attributes the organize and update renderers read."""
+
+    @property
+    def moves(self) -> Sequence[_MoveLike]: ...
+
+    @property
+    def renames(self) -> Sequence[_MoveLike]: ...
+
+
+class _OrganizeReportLike(_MovePlanLike, Protocol):
     """The organize-report attributes the text renderer reads."""
 
     @property
     def moved(self) -> int: ...
 
-    @property
-    def moves(self) -> Sequence[_MoveLike]: ...
 
-    @property
-    def renames(self) -> Sequence[_MoveLike]: ...
-
-
-class _UpdateReportLike(Protocol):
+class _UpdateReportLike(_MovePlanLike, Protocol):
     """The update-report attributes the text renderer reads."""
 
     @property
     def reference(self) -> Reference: ...
-
-    @property
-    def moves(self) -> Sequence[_MoveLike]: ...
-
-    @property
-    def renames(self) -> Sequence[_MoveLike]: ...
 
 
 class _FindingLike(Protocol):
