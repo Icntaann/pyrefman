@@ -13,7 +13,6 @@ from support import WIDGETS, context_at
 
 from pyrefman.adapters import DefaultLayout
 from pyrefman.core.conformance import SearchStatus
-from pyrefman.core.keys import default_key
 from pyrefman.plugins import Registry
 from pyrefman.ports import SearchStatusProvider
 from pyrefman.use_cases.context import LibraryContext
@@ -96,7 +95,7 @@ class StatusRepository:
 def test_a_repository_that_cannot_answer_reports_no_search_status(tmp_path: Path) -> None:
     context = LibraryContext(
         layout=DefaultLayout(tmp_path / "library"),
-        key_fn=default_key,
+        key_pattern="{family}{year}",
         unique_keys=True,
         registry=Registry(),
         importers=None,
@@ -118,7 +117,7 @@ def test_without_search_status_capability_reports_none(tmp_path: Path) -> None:
 def test_a_repository_that_declares_the_capability_is_asked(tmp_path: Path) -> None:
     context = LibraryContext(
         layout=DefaultLayout(tmp_path / "library"),
-        key_fn=default_key,
+        key_pattern="{family}{year}",
         unique_keys=True,
         registry=Registry(),
         importers=None,

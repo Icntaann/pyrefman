@@ -752,7 +752,7 @@ class ZoteroSource:
 
         ADR-0018: the record has the CSL type ``document``, the file name as its title and
         no other bibliographic field, and the file it names as its Attachment. The key is
-        left to the library, so the ordinary key function and ``ensure_unique`` decide it.
+        left to the library, so the ordinary key pattern and ``ensure_unique`` decide it.
 
         Parameters
         ----------

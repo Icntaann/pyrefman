@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
-from ..core.keys import ensure_unique
+from ..core.keys import _derive_key, ensure_unique
 from ..core.matching import normalise_title
 from ..core.merge import MergeReport
 from ..core.merge import merge as merge_references
@@ -52,7 +52,7 @@ class Records:
         type : str, optional
             CSL type, default ``"article"``. A resolver may override it.
         key : str, optional
-            Citation key. Derived from author and year when omitted.
+            Citation key. Derived from the key pattern when omitted.
         origin : str, optional
             Where the values came from. Default ``"manual"``.
         identifier : str, optional
@@ -136,7 +136,7 @@ class Records:
             return merged
 
         taken = frozenset(self._context.repository.keys())
-        requested = requested_key or self._context.key_fn(incoming, taken)
+        requested = requested_key or _derive_key(self._context.key_pattern, incoming, taken)
         if self._context.unique_keys:
             used, collided_with = ensure_unique(requested, taken)
             if collided_with is not None:

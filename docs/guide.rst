@@ -31,6 +31,12 @@ Add a work
 Every field records its provenance ``origin``, ``"manual"`` for a caller unless the call
 names another with ``origin="bibtex"``.
 
+The citation key comes from the key Pattern, ``"{family}{year}"`` by default: a format
+string over the raw fields ``id``, ``given``, ``family``, ``year`` and ``type`` (not
+``key``), normalized to lowercase ASCII key characters, or a callable taking the reference
+and the keys already taken. Configure it with ``ReferenceManager(..., key_pattern=...)``;
+an explicit ``key=`` in ``add()`` or ``rename()`` stays an override.
+
 An identifier is enough when an installed kind recognises it and a resolver claims its scheme
 (the DOI value below needs `pyrefman-doi` and `pyrefman-crossref`):
 
