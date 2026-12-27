@@ -5,9 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 
 from pyrefman import ReferenceManager
-from pyrefman.adapters import DefaultLayout
+from pyrefman.adapters import RECORD_NAME, DefaultLayout
 from pyrefman.core.conformance import SearchStatus
 from pyrefman.plugins import Registry
 
@@ -85,10 +86,52 @@ def test_organize_repairs_the_name(tmp_path: Path) -> None:
         tmp_path,
         layout=DefaultLayout(tmp_path, "{year}-{key}", attachment_pattern="{year}-{key}{ext}"),
     )
-    second.organize()
+    report = second.organize()
 
+    assert [(move.old.name, move.new.name) for move in report.renames] == [
+        ("smith2020.pdf", "2020-smith2020.pdf")
+    ]
     assert second.check().clean
     assert (tmp_path / "2020-smith2020" / "2020-smith2020.pdf").exists()
+
+
+def test_organize_repairs_a_pattern_with_id_after_metadata_changes(tmp_path: Path) -> None:
+    layout = DefaultLayout(tmp_path, attachment_pattern="{given}_{family}_{year}{ext}")
+    manager = ReferenceManager(tmp_path, layout=layout)
+    created = manager.add(WIDGETS, type="article-journal", key="smith2020")
+    manager.attach("smith2020", paper(tmp_path))
+    record = next(tmp_path.rglob(RECORD_NAME))
+    document = yaml.safe_load(record.read_text(encoding="utf-8"))
+    document["author"] = [{"family": "Jones", "given": "Janet"}]
+    document["issued"] = {"date-parts": [[2021]]}
+    record.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+
+    manager.reconcile()
+    plan = manager.organize(dry_run=True)
+    report = manager.organize()
+
+    assert created is not None
+    identity = created.id.replace("-", "")[:16]
+    old_dir = f"{identity}_Jane_Smith_2020"
+    new_dir = f"{identity}_Janet_Jones_2021"
+    assert [(move.old, move.new) for move in report.moves] == [
+        (tmp_path / old_dir / RECORD_NAME, tmp_path / new_dir / RECORD_NAME)
+    ]
+    assert [(move.old, move.new) for move in report.renames] == [
+        (
+            tmp_path / old_dir / "Jane_Smith_2020.pdf",
+            tmp_path / new_dir / "Janet_Jones_2021.pdf",
+        )
+    ]
+    assert [(move.old, move.new) for move in plan.moves] == [
+        (move.old, move.new) for move in report.moves
+    ]
+    assert [(move.old, move.new) for move in plan.renames] == [
+        (move.old, move.new) for move in report.renames
+    ]
+    assert not (tmp_path / old_dir).exists()
+    assert (tmp_path / new_dir / "Janet_Jones_2021.pdf").read_bytes() == b"%PDF widgets"
+    assert manager.check().clean
 
 
 def test_a_record_moved_by_hand_is_reported_and_put_back(tmp_path: Path) -> None:
