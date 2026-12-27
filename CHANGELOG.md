@@ -83,6 +83,18 @@ separately, so one entry per package.
 
 **Changed**
 
+- The key setting is `key_pattern` (a format string or a callable, default
+  `"{family}{year}"`), replacing `key_fn`; `default_key` and `KeyFn` are removed from the
+  public API without aliases, and `default_key` and `family_name` are gone from
+  `pyrefman.core.keys`. A key format string reads the shared raw fields `id`, `given`,
+  `family`, `year` and `type` but not `key`, renders missing values empty, and normalizes
+  the result to lowercase ASCII key characters (`a-z0-9._:-`), becoming `anon` when empty
+  and validated with the key rules. A callable keeps the signature `(reference, taken)`,
+  returns the finished key and is validated without a second normalization. Explicit keys
+  in `add()` and `rename()` remain overrides. A record with a year but no author now derives
+  the year under the default pattern (`anon2020` becomes `2020`), while a record with
+  neither still derives `anon`. This is a breaking change to the public API and to keys
+  derived for records without an author.
 - The default record directory is `{id}_{given}_{family}_{year}` instead of `{id}`: the
   identity without dashes keeps it unique, and the first author's given and family name and
   the year make it readable. `DefaultLayout.fields_for()` now exposes `given` and `family`.

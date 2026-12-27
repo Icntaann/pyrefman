@@ -328,7 +328,7 @@ def test_an_attachment_callable_naming_the_record_file_is_refused(tmp_path: Path
 
 
 def test_a_key_pattern_string_is_accepted(tmp_path: Path) -> None:
-    manager = ReferenceManager(tmp_path, key_fn="{family}{year}")
+    manager = ReferenceManager(tmp_path, key_pattern="{family}{year}")
 
     reference = manager.add(WIDGETS, type="article-journal")
 
@@ -337,9 +337,11 @@ def test_a_key_pattern_string_is_accepted(tmp_path: Path) -> None:
 
 
 def test_a_pattern_with_an_unknown_field_says_so(tmp_path: Path) -> None:
-    manager = ReferenceManager(tmp_path, key_fn="{surname}{year}")
+    manager = ReferenceManager(tmp_path, key_pattern="{surname}{year}")
 
-    with pytest.raises(ValueError, match="surname"):
+    with pytest.raises(
+        PatternError, match="uses 'surname'; available: family, given, id, type, year"
+    ):
         manager.add(WIDGETS, type="article-journal")
 
 

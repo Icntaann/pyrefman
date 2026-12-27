@@ -35,7 +35,7 @@ for a real rule); a class object for ``Pattern`` (more machinery than validation
 time needs).
 
 **Consequences:** a format string renders with a small documented field table and is
-normalized for its destination; a missing field raises instead of rendering empty, because
+normalized for its destination; an unknown field raises instead of rendering empty, because
 a silently empty name becomes a broken path. Callables own their result. Format strings are
 rendered with ``str.format_map`` over a plain dict, never ``format(**globals())``, so a
 template cannot reach attributes of enclosing objects.

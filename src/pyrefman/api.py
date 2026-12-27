@@ -10,11 +10,10 @@ from .adapters import DefaultLayout, DirectoryRepository
 from .core.citation import STYLES
 from .core.conformance import ConformanceReport
 from .core.importing import ImportReport
-from .core.keys import KeyFn, default_key, family_name
 from .core.merge import MergeReport
 from .core.model import Attachment, Reference
 from .core.organize import OrganizeReport
-from .core.patterns import render
+from .core.patterns import Pattern
 from .core.query import MATCH_ALL, Query
 from .core.reconcile import ReconcileReport
 from .core.resolution import ResolutionReport
@@ -27,17 +26,6 @@ from .use_cases.exporting import Exporting
 from .use_cases.importing import Importing
 from .use_cases.organizing import Organizing
 from .use_cases.records import Records
-
-
-def _as_key_fn(spec: KeyFn | str) -> KeyFn:
-    """A key rule may be a callable or a format string (ADR-0005)."""
-    if callable(spec):
-        return spec
-
-    def from_template(reference: Reference, taken: frozenset[str]) -> str:
-        return render(spec, family=family_name(reference), year=reference.year)
-
-    return from_template
 
 
 class ReferenceManager:
@@ -69,9 +57,12 @@ class ReferenceManager:
     layout : Layout, optional
         Where records and their files sit. Defaults to :class:`DefaultLayout`, one
         directory per record named after its identity, first author and year.
-    key_fn : callable, default: ``default_key``
-        Derives a citation key when the caller names none. Takes the reference and the
-        keys already taken.
+    key_pattern : Pattern, default: ``"{family}{year}"``
+        Derives a citation key when the caller names none. A format string reads the raw
+        fields ``id``, ``given``, ``family``, ``year`` and ``type`` (not ``key``), is
+        normalized to lowercase ASCII key characters and becomes ``anon`` when empty; a
+        callable takes the reference and the keys already taken, and its result is
+        validated without normalization.
     unique_keys : bool, default: True
         Whether to rename a colliding key automatically. ``False`` lets two references
         keep the same key, which only makes sense if the store can hold both.
@@ -153,7 +144,7 @@ class ReferenceManager:
         root: str | Path,
         *,
         layout: Layout | None = None,
-        key_fn: KeyFn = default_key,
+        key_pattern: Pattern = "{family}{year}",
         unique_keys: bool = True,
         importers: list[Importer] | None = None,
         registry: Registry | None = None,
@@ -164,7 +155,7 @@ class ReferenceManager:
         chosen_layout = layout or DefaultLayout(root)
         self._context = LibraryContext(
             layout=chosen_layout,
-            key_fn=_as_key_fn(key_fn),
+            key_pattern=key_pattern,
             unique_keys=unique_keys,
             registry=registry if registry is not None else default_registry(),
             #: An explicit list wins over discovery: the seam tests need that.
@@ -209,26 +200,28 @@ class ReferenceManager:
         self._context.layout = value
 
     @property
-    def key_fn(self) -> KeyFn:
-        """The rule that derives a missing citation key.
+    def key_pattern(self) -> Pattern:
+        """The Pattern that derives a missing citation key.
 
         Returns
         -------
-        callable
-            Takes the reference and the keys already taken.
+        Pattern
+            A format string over the raw key fields, or a callable taking the reference
+            and the keys already taken.
         """
-        return self._context.key_fn
+        return self._context.key_pattern
 
-    @key_fn.setter
-    def key_fn(self, value: KeyFn) -> None:
-        """Replace the rule that derives a missing citation key.
+    @key_pattern.setter
+    def key_pattern(self, value: Pattern) -> None:
+        """Replace the Pattern that derives a missing citation key.
 
         Parameters
         ----------
-        value : callable
-            Takes the reference and the keys already taken.
+        value : Pattern
+            A format string over the raw key fields, or a callable taking the reference
+            and the keys already taken.
         """
-        self._context.key_fn = value
+        self._context.key_pattern = value
 
     @property
     def unique_keys(self) -> bool:
