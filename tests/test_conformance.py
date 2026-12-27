@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from support import record_of
 
 from pyrefman import ReferenceManager
 from pyrefman.adapters import RECORD_NAME, DefaultLayout
@@ -235,6 +236,29 @@ def test_a_record_moved_by_hand_is_reported_and_put_back(tmp_path: Path) -> None
     assert any(item.reason == "record" for item in report.misplaced)
     reopened.organize()
     assert reopened.check().clean
+
+
+def test_targeted_organize_moves_only_the_selected_record(tmp_path: Path) -> None:
+    first = ReferenceManager(tmp_path)
+    first.add(WIDGETS, type="article-journal", key="smith2020")
+    first.add(
+        {"title": "Widgets at Scale", "author": [{"family": "Doe", "given": "John"}]},
+        type="article-journal",
+        key="doe2021",
+    )
+    smith_old = record_of(tmp_path, "smith2020")
+    doe_old = record_of(tmp_path, "doe2021")
+    reorganised = ReferenceManager(tmp_path, layout=DefaultLayout(tmp_path, pattern="{key}"))
+
+    report = reorganised.organize(key="smith2020")
+
+    smith_new = tmp_path / "smith2020" / RECORD_NAME
+    doe_new = tmp_path / "doe2021" / RECORD_NAME
+    assert [(move.old, move.new) for move in report.moves] == [(smith_old, smith_new)]
+    assert smith_new.is_file()
+    assert not smith_old.exists()
+    assert doe_old.is_file()
+    assert not doe_new.exists()
 
 
 def test_a_foreign_file_inside_a_record_directory_is_reported_not_removed(

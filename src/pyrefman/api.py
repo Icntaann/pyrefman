@@ -643,23 +643,35 @@ class ReferenceManager:
         """
         return self._attachments.attach(key, path, origin)
 
-    def organize(self, dry_run: bool = False) -> OrganizeReport:
+    def organize(self, dry_run: bool = False, *, key: str | None = None) -> OrganizeReport:
         """
-        Move every record onto the layout currently in force.
+        Move every record, or one selected record, onto the layout currently in force.
 
-        The repair half of ``reconcile()`` and ``check()``.
+        The repair half of ``reconcile()`` and ``check()``. Without a selector the whole
+        Library is planned and repaired; with a key or Alias, only that Record and its
+        managed Attachments are.
 
         Parameters
         ----------
         dry_run : bool, optional
             Plan only: report the moves and renames without performing them.
+        key : str, optional
+            Citation key or alias of the one Record to plan and repair. Defaults to
+            ``None``, which plans and repairs the whole Library.
 
         Returns
         -------
         OrganizeReport
             ``moves`` for records, ``renames`` for attachments.
+
+        Raises
+        ------
+        KeyError
+            If ``key`` is supplied and no Record carries it.
+        NotImplementedError
+            If the store cannot move files, checked before ``key`` is resolved.
         """
-        return self._organizing.organize(dry_run)
+        return self._organizing.organize(dry_run, key=key)
 
     def reconcile(self) -> ReconcileReport:
         """Report what happened while nobody looked: missing, changed, adopted, orphaned.

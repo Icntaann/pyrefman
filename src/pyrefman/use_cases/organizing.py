@@ -30,27 +30,46 @@ class Organizing:
     def __init__(self, context: LibraryContext) -> None:
         self._context = context
 
-    def organize(self, dry_run: bool = False) -> OrganizeReport:
-        """Move every record onto the layout currently in force.
+    def organize(self, dry_run: bool = False, *, key: str | None = None) -> OrganizeReport:
+        """Move every record, or one selected record, onto the layout currently in force.
 
         Parameters
         ----------
         dry_run : bool, optional
             Plan only: report the moves and renames without performing them.
+        key : str, optional
+            Citation key or alias of the one record to plan and repair. Defaults to
+            ``None``, which plans and repairs the whole library.
 
         Returns
         -------
         OrganizeReport
             ``moves`` for records, ``renames`` for attachments.
+
+        Raises
+        ------
+        KeyError
+            If a selector is supplied and no record carries it.
+        NotImplementedError
+            If the store has no ``Organizer`` capability, checked before the selector
+            is resolved.
         """
         repository = self._context.repository
         if not isinstance(repository, Organizer):
             raise NotImplementedError("this repository has no records to move")
 
+        if key is None:
+            references = repository.all()
+        else:
+            selected = repository.find_by_key(key)
+            if selected is None:
+                raise KeyError(key)
+            references = [selected]
+
         report = OrganizeReport()
         layout = self._context.layout
         if dry_run:
-            for reference in repository.all():
+            for reference in references:
                 current_path = record_path(repository, reference)
                 report.moves.extend(record_move(current_path, layout.record_for(reference)))
                 if not isinstance(layout, AttachmentLayout):
@@ -64,7 +83,7 @@ class Organizing:
                         report.renames.append(Move(old=actual, new=proposed))
             return report
 
-        for reference in repository.all():
+        for reference in references:
             before = attachment_paths(layout, reference)
 
             move = repository.organize(reference)
