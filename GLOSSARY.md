@@ -34,6 +34,13 @@ The rule for where a Record lives and what its files are called: which directory
 which file name, where attachments go. A Layout is replaceable; a Library survives a Layout
 change through `organize`.
 
+## Pattern
+
+A rule that derives a name from a Reference: a format string over raw Field values or a
+callable. A format string's destination normalizes the rendered name, for example into a
+Citation key or a safe path segment; a callable returns the finished name and is checked at
+the boundary.
+
 ## Identity
 
 What keeps a Reference the same across renames, key changes and re-exports. Not the key,
@@ -76,10 +83,10 @@ under `custom.refman` and other tools' custom keys. An Importer returns one Payl
 a Resolver exactly one. It is a value, not a contract: nothing inherits from a Port, and
 `reference_from()` is the single place that turns a Payload into a Reference.
 
-## Key function
+## Key pattern
 
-The rule that turns a Reference into a Citation key. Replaceable by the user, with a default
-built from family name and year.
+The Pattern that turns a Reference into a Citation key. Replaceable by the user, with a
+default built from family name and year. A callable remains the escape hatch.
 
 ## Reconcile
 

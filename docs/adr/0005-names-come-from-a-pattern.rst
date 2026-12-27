@@ -1,13 +1,41 @@
 Names come from a pattern: a format string or a callable
 ========================================================
 
-Every place the library derives a name (the citation key, the record’s directory, an attachment’s file name) accepts the same two shapes: a format string (``{family}{year}``, ``{year}-{key}``, ``{key}{ext}``) or a function. One rule in three places beats three rules that differ in ways nobody remembers.
+Every place the library derives a name (the citation key, the record’s directory, an
+attachment’s file name) uses one Pattern concept: a format string over raw fields, or a
+callable when a template cannot express the rule. One concept in three places beats three
+rules that differ in ways nobody remembers.
 
-The format string is the common case and reads like the thing it produces; the callable is the escape hatch for a rule that cannot be spelled as a template. Both are resolved by the same helper, so a new pattern site cannot quietly invent a third
-convention. The callable’s *signature* still differs by site (a key rule takes
-``(reference, taken)``, a layout rule takes the fields as keywords) because a key must be able
-to see which keys are already taken and a path has no such need.
+All sites read the same raw fields: ``id``, ``given``, ``family``, ``year``, ``key`` and
+``type``. Attachment patterns add ``original`` and ``ext``. The key pattern does not expose
+``key``, because the name it derives cannot depend on itself. Missing values are empty; a
+key that remains empty after normalization becomes ``anon``. The destination normalizes the
+rendered name: a key is transliterated to lowercase ASCII, reduced to the key character set
+and validated; a directory is split on ``/`` and each segment is reduced to a safe path
+segment; an attachment file name is reduced the same way. Shared raw fields make
+``{family}`` mean the same thing everywhere; normalization belongs to the destination, not
+to the field.
 
-**Considered options:** callables only (uniform, but every trivial case becomes a lambda and the common case stops being visible in a config); format strings only (no place for the year-parsing or surname-normalising that a real rule needs).
+The format string is the common case and reads like the thing it produces; the callable is
+the escape hatch for a rule that cannot be spelled as a template. A key callable keeps the
+signature ``(reference, taken)``; layout and attachment callables receive the raw fields as
+keywords. A callable returns the finished name and is checked only at the boundary, not
+normalized a second time.
 
-**Consequences:** a format string is rendered with a small, documented field set (``family``, ``year``, ``key``, ``original``, ``ext``, whichever the site has); a field that does not exist raises instead of rendering empty, because a silently empty name becomes a broken path. Security note: format strings are rendered with ``str.format_map`` over a plain dict, never ``format(**globals())``, so a template cannot reach attributes of enclosing objects.
+The public setting is ``key_pattern`` with the default ``"{family}{year}"``. ``Pattern`` is
+the type alias ``str | Callable[..., str]`` in ``pyrefman.core.patterns``, beside
+``render()`` and ``PatternError``. Explicit citation keys remain deliberate overrides in
+``add``, ``rename`` and ``update``.
+
+**Considered options:** site-specific field values (the old model made ``{family}`` mean
+``muller`` in a key and ``Müller`` in a path, rejected because one name had two meanings);
+normalizing field values before rendering (the same conflict moved earlier); callables only
+(uniform, but every trivial case becomes a lambda); format strings only (no escape hatch
+for a real rule); a class object for ``Pattern`` (more machinery than validation at render
+time needs).
+
+**Consequences:** a format string renders with a small documented field table and is
+normalized for its destination; a missing field raises instead of rendering empty, because
+a silently empty name becomes a broken path. Callables own their result. Format strings are
+rendered with ``str.format_map`` over a plain dict, never ``format(**globals())``, so a
+template cannot reach attributes of enclosing objects.
