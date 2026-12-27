@@ -232,10 +232,11 @@ the type alias ``str | Callable[..., str]`` beside ``render()`` and ``PatternErr
 ``PatternError`` naming the available fields. The destination normalizes a rendered name,
 never the fields: a directory format string splits on ``/``, keeps nested segments and
 reduces each segment to safe path characters (letters, digits, hyphens, underscores and
-dots, with other runs replaced by one underscore), so ``Müller`` stays readable and spaces
-become underscores. A directory callable returns the finished relative path inside the
-library root, with no absolute path or ``..`` component, and is checked at the boundary
-without being normalized again.
+dots, with other runs replaced by one underscore) and trims leading and trailing hyphens,
+underscores and dots, so ``Müller`` stays readable, spaces become underscores and a
+dot-only segment is dropped. A directory callable returns the finished relative path
+inside the library root, with no absolute path or ``..`` component, and is checked at the
+boundary without being normalized again.
 
 The default pattern is ``{id}_{given}_{family}_{year}``: the identity without its dashes
 keeps the directory unique, and the first author's given and family name and the year make
@@ -271,9 +272,10 @@ misplaced file.
 **Attachments belong to the record.** A Layout decides where an attachment file lives, using
 the same Pattern rule as every other name (ADR-0005): inside the record’s directory, default
 ``{original}{ext}``. Attachment patterns also read ``{original}`` and ``{ext}``. A format
-string yields one safe file name with dots in its extension kept, so ``my paper.pdf``
-becomes ``my_paper.pdf``; a callable receives the raw fields as keywords and must return one
-file name inside the record directory, checked at the boundary and never normalized again.
+string yields one safe file name with inner dots and its extension kept and edge dots
+trimmed, so ``my paper.pdf`` becomes ``my_paper.pdf``; a callable receives the raw fields
+as keywords and must return one file name inside the record directory, checked at the
+boundary and never normalized again.
 ``attach()`` copies the file into the library, so a record owns what it points at; an
 ``Attachment`` remembers whether the library manages the file or merely references one
 outside it, and only managed files are moved by ``organize()`` and removed by ``delete()``.

@@ -160,8 +160,10 @@ indexes those lines by that key so a caller can answer for a single record witho
 the whole list; the flat ``warnings`` stays complete and ordered. A conformance report
 carries the layout findings and, when the store can answer, a ``SearchStatus``: what
 answers a query (the scan or the stored text) and whether what it reads is current. A
-``Pattern`` is a format string over shared raw fields or a callable taking them as
-keywords; ``render()`` resolves one and ``PatternError`` names what it could not.
+``Pattern`` is a format string over shared raw fields or a callable: a layout or
+attachment callable takes the raw fields as keywords, while a ``key_pattern`` callable
+takes ``(reference, taken)``. ``render()`` resolves a pattern against keyword fields and
+``PatternError`` names what it could not.
 
 .. autosummary::
    :toctree: generated

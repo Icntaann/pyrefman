@@ -7,7 +7,8 @@ from typing import Any
 
 from .model import Reference
 
-#: A format string over shared raw fields, or a callable taking them as keywords.
+#: A format string over shared raw fields, or a callable: layout and attachment callables
+#: take the fields as keywords, while a key_pattern callable takes (reference, taken).
 Pattern = str | Callable[..., str]
 
 

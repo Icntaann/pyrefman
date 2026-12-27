@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import unicodedata
 from pathlib import Path
+from typing import NamedTuple
 
 from ..core.model import Reference
 from ..core.patterns import Pattern, PatternError, _reference_fields, render
@@ -12,8 +13,15 @@ from ..core.patterns import Pattern, PatternError, _reference_fields, render
 RECORD_NAME = "refman.csl.yaml"
 
 
+class _Rendered(NamedTuple):
+    """A rendered pattern together with the pattern that produced it."""
+
+    pattern: Pattern
+    text: str
+
+
 def _normalize_segment(value: str) -> str:
-    """Reduce one name to a safe path segment, keeping readable letters and dots."""
+    """Reduce one name to a safe path segment, keeping readable letters and inner dots."""
     text = unicodedata.normalize("NFC", value)
     cleaned: list[str] = []
     for character in text:
@@ -21,42 +29,57 @@ def _normalize_segment(value: str) -> str:
             cleaned.append(character)
         elif cleaned and cleaned[-1] != "_":
             cleaned.append("_")
-    return "".join(cleaned).strip("_-")
+    return "".join(cleaned).strip("_-.")
 
 
-def _directory_name(rendered: str, pattern: Pattern) -> str:
-    """Turn a rendered directory pattern into nested safe segments."""
-    segments: list[str] = []
-    for part in rendered.split("/"):
-        segment = _normalize_segment(part)
-        if segment and set(segment) != {"."}:
-            segments.append(segment)
+def _normalized_name(rendered: _Rendered, *, nested: bool, kind: str) -> str:
+    """Normalize a format string's result into safe path segments."""
+    parts = rendered.text.split("/") if nested else [rendered.text]
+    segments = [segment for segment in map(_normalize_segment, parts) if segment]
     if not segments:
-        raise PatternError(f"pattern {pattern!r} produced no usable directory name: {rendered!r}")
+        raise PatternError(
+            f"pattern {rendered.pattern!r} produced no usable {kind} name: {rendered.text!r}"
+        )
     return "/".join(segments)
 
 
-def _attachment_name(rendered: str, pattern: Pattern) -> str:
-    """Turn a rendered attachment pattern into one safe file name."""
-    name = _normalize_segment(rendered)
-    if not name or set(name) == {"."}:
-        raise PatternError(f"pattern {pattern!r} produced no usable attachment name: {rendered!r}")
-    return name
-
-
-def _checked_directory(root: Path, rendered: str, pattern: Pattern) -> Path:
-    """Accept a callable's finished relative path only inside the library root."""
-    relative = Path(rendered)
-    if not relative.parts or relative.is_absolute() or ".." in relative.parts or "\\" in rendered:
+def _checked_path(
+    rendered: _Rendered,
+    *,
+    base: Path,
+    kind: str,
+    one_name: bool,
+    container: str,
+) -> Path:
+    """Accept a callable's finished path only inside the directory that owns it."""
+    relative = Path(rendered.text)
+    is_single_name = (
+        len(relative.parts) == 1
+        and relative.parts[0] not in {".", ".."}
+        and "/" not in rendered.text
+    )
+    if (
+        not relative.parts
+        or relative.is_absolute()
+        or ".." in relative.parts
+        or (one_name and not is_single_name)
+    ):
+        wanted = "one file name" if one_name else "a relative path"
         raise PatternError(
-            f"layout pattern {pattern!r} must return a relative path inside {root}: {rendered!r}"
+            f"{kind} pattern {rendered.pattern!r} must return {wanted} inside {base}: "
+            f"{rendered.text!r}"
         )
-    candidate = root / relative
-    if not candidate.resolve().is_relative_to(root.resolve()):
+    target = base / relative
+    resolved = target.resolve()
+    resolved_base = base.resolve()
+    contained = (
+        resolved.parent == resolved_base if one_name else resolved.is_relative_to(resolved_base)
+    )
+    if not contained:
         raise PatternError(
-            f"layout pattern {pattern!r} escapes the library at {root}: {rendered!r}"
+            f"{kind} pattern {rendered.pattern!r} escapes {container}: {rendered.text!r}"
         )
-    return candidate
+    return target
 
 
 class DefaultLayout:
@@ -76,17 +99,19 @@ class DefaultLayout:
         ``{given}`` and ``{family}`` (the first author's raw names), ``{year}``,
         ``{key}`` and ``{type}``; a missing field is empty. A format string renders raw
         values, splits on ``/`` into nested segments and normalizes each segment to safe
-        path characters (letters, digits, hyphens, underscores and dots), so ``Müller``
-        stays readable and spaces become underscores. A callable receives the same
-        fields as keywords and returns a relative path inside the root; its result is
-        checked, not normalized. The default joins them so the directory is readable
-        while the identity keeps it unique; a layout that includes ``{key}`` moves on
-        rename, while any layout needs ``organize()`` after a change to a field it names.
+        path characters (letters, digits, hyphens, underscores and inner dots, trimming
+        edge dots, hyphens and underscores), so ``Müller`` stays readable and spaces
+        become underscores. A callable receives the same fields as keywords and returns a
+        relative path inside the root; its result is checked, not normalized. The default
+        joins them so the directory is readable while the identity keeps it unique; a
+        layout that includes ``{key}`` moves on rename, while any layout needs
+        ``organize()`` after a change to a field it names.
     attachment_pattern : Pattern, default: ``"{original}{ext}"``
         Names an attached file. Reads ``{original}`` and ``{ext}`` in addition to the
-        record's fields. A format string yields one safe file name with its extension
-        kept, so ``my paper.pdf`` becomes ``my_paper.pdf``; a callable receives the same
-        keywords and must return one file name inside the record directory.
+        record's fields. A format string yields one safe file name with inner dots and
+        its extension kept (edge dots are trimmed), so ``my paper.pdf`` becomes
+        ``my_paper.pdf``; a callable receives the same keywords and must return one file
+        name inside the record directory.
     rename_attachments : bool, default: True
         Whether the pattern is applied at all. ``False`` keeps the name a file arrived
         with.
@@ -155,10 +180,16 @@ class DefaultLayout:
             If a format string produces no usable segment or a callable returns a path
             that is absolute or leaves the root.
         """
-        rendered = render(self.pattern, **self.fields_for(reference))
+        rendered = _Rendered(self.pattern, render(self.pattern, **self.fields_for(reference)))
         if callable(self.pattern):
-            return _checked_directory(self.root, rendered, self.pattern)
-        return self.root / _directory_name(rendered, self.pattern)
+            return _checked_path(
+                rendered,
+                base=self.root,
+                kind="layout",
+                one_name=False,
+                container=f"the library at {self.root}",
+            )
+        return self.root / _normalized_name(rendered, nested=True, kind="directory")
 
     def attachment_for(self, reference: Reference, source: Path) -> Path:
         """Where an attachment's file goes, before collision handling.
@@ -192,12 +223,16 @@ class DefaultLayout:
         if not self.rename_attachments:
             return record_dir / source.name
         fields = self.fields_for(reference) | {"original": source.stem, "ext": source.suffix}
-        rendered = render(self.attachment_pattern, **fields)
+        rendered = _Rendered(self.attachment_pattern, render(self.attachment_pattern, **fields))
         if callable(self.attachment_pattern):
-            name = _checked_attachment_name(record_dir, rendered, self.attachment_pattern)
-        else:
-            name = _attachment_name(rendered, self.attachment_pattern)
-        return record_dir / name
+            return _checked_path(
+                rendered,
+                base=record_dir,
+                kind="attachment",
+                one_name=True,
+                container=f"the record directory {record_dir}",
+            )
+        return record_dir / _normalized_name(rendered, nested=False, kind="attachment")
 
     def record_for(self, reference: Reference) -> Path:
         """Return the file that holds one record.
@@ -213,26 +248,3 @@ class DefaultLayout:
             ``refman.csl.yaml`` inside :meth:`directory_for`.
         """
         return self.directory_for(reference) / RECORD_NAME
-
-
-def _checked_attachment_name(record_dir: Path, rendered: str, pattern: Pattern) -> str:
-    """Accept a callable's finished file name only inside the record directory."""
-    relative = Path(rendered)
-    if (
-        len(relative.parts) != 1
-        or relative.is_absolute()
-        or relative.parts[0] in {".", ".."}
-        or "/" in rendered
-        or "\\" in rendered
-    ):
-        raise PatternError(
-            f"attachment pattern {pattern!r} must return one file name inside {record_dir}: "
-            f"{rendered!r}"
-        )
-    target = record_dir / rendered
-    resolved = target.resolve()
-    if resolved.parent != record_dir.resolve():
-        raise PatternError(
-            f"attachment pattern {pattern!r} escapes the record directory {record_dir}: {rendered!r}"
-        )
-    return rendered
