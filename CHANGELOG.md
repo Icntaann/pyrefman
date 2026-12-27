@@ -7,6 +7,9 @@ separately, so one entry per package.
 
 **Added**
 
+- `Pattern` is the public type alias `str | Callable[..., str]` in `pyrefman.core.patterns`,
+  beside `render()` and `PatternError`, and names the pattern parameter of the default layout
+  and its attachment rule.
 - `ReferenceManager` expands a leading `~` in its root, so `ReferenceManager("~/Library")`
   names the home library instead of a directory called `~`.
 - `check()` learns what answers a query through a port of its own:
@@ -80,12 +83,38 @@ separately, so one entry per package.
 
 **Changed**
 
+- The key setting is `key_pattern` (a format string or a callable, default
+  `"{family}{year}"`), replacing `key_fn`; `default_key` and `KeyFn` are removed from the
+  public API without aliases, `default_key` is gone from `pyrefman.core.keys` and
+  `family_name` remains there. A key format string reads the shared raw fields `id`, `given`,
+  `family`, `year` and `type` but not `key`, renders missing values empty, and normalizes
+  the result to lowercase ASCII key characters (`a-z0-9._:-`), becoming `anon` when empty
+  and validated with the key rules. A callable keeps the signature `(reference, taken)`,
+  returns the finished key and is validated without a second normalization. Explicit keys
+  in `add()` and `rename()` remain overrides. A record with a year but no author now derives
+  the year under the default pattern (`anon2020` becomes `2020`), while a record with
+  neither still derives `anon`. This is a breaking change to the public API and to keys
+  derived for records without an author.
 - The default record directory is `{id}_{given}_{family}_{year}` instead of `{id}`: the
   identity without dashes keeps it unique, and the first author's given and family name and
   the year make it readable. `DefaultLayout.fields_for()` now exposes `given` and `family`.
-  Names are reduced to safe path segments, with anything outside letters, digits, hyphens
-  and underscores replaced by underscores. A layout change or an external move still needs
-  `organize()`.
+  A layout change or an external move still needs `organize()`.
+- Directory and attachment patterns follow one Pattern rule (ADR-0005): format strings
+  render the shared raw fields (`id`, `given`, `family`, `year`, `key`, `type`; attachments
+  also `original` and `ext`) and the destination normalizes the result. Missing values are
+  empty and an unknown field raises `PatternError` naming the available fields.
+  `DefaultLayout.fields_for()` now returns raw names instead of sanitized ones. A directory
+  format string splits on `/`, keeps nested segments, keeps dots inside a segment and trims
+  leading and trailing dots, hyphens and underscores before dropping empty or dot-only
+  segments, so `Müller` stays readable and spaces become underscores. An attachment format
+  string yields one safe file name with inner dots and its extension kept and edge dots
+  trimmed, so `my paper.pdf` becomes `my_paper.pdf`; attachment names are never nested.
+  Layout and attachment callables receive the raw fields as keywords and their results are
+  checked at the boundary without being normalized again: a directory callable must stay
+  relative inside the library root, and an attachment callable must return one file name
+  inside the record directory. Existing libraries whose attachment names, or whose callable
+  layout or attachment names, no longer match the normalized pattern are reported by
+  `check()` and repaired by `organize()`.
 - The label on provenance and on an attachment is `origin`, not `source` (ADR-0023).
   `FieldPayload.origin` and `field_origins`, `Reference.create(..., origin=...,
   field_origins=...)`, `ReferenceManager.add(..., origin=...)`, `attach(..., origin=...)`,

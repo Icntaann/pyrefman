@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..core.keys import KeyFn
 from ..core.matching import normalise_title
+from ..core.patterns import Pattern
 from ..plugins import Registry
 from ..ports import Importer, Layout, Repository, Searcher
 
@@ -32,8 +32,9 @@ class LibraryContext:
     ----------
     layout : Layout
         Where records and their files sit.
-    key_fn : callable
-        Derives a citation key when the caller names none.
+    key_pattern : Pattern
+        Derives a citation key when the caller names none. A format string over raw
+        fields or a callable taking the reference and the keys already taken.
     unique_keys : bool
         Whether a colliding key is renamed automatically.
     registry : Registry
@@ -49,8 +50,8 @@ class LibraryContext:
     ----------
     layout : Layout
         The layout in force.
-    key_fn : callable
-        The key rule in force.
+    key_pattern : Pattern
+        The key pattern in force.
     unique_keys : bool
         Whether keys are kept unique.
     registry : Registry
@@ -75,7 +76,7 @@ class LibraryContext:
         self,
         *,
         layout: Layout,
-        key_fn: KeyFn,
+        key_pattern: Pattern,
         unique_keys: bool,
         registry: Registry,
         importers: list[Importer] | None,
@@ -83,7 +84,7 @@ class LibraryContext:
         searcher: Searcher | None = None,
     ) -> None:
         self.layout = layout
-        self.key_fn = key_fn
+        self.key_pattern = key_pattern
         self.unique_keys = unique_keys
         self.registry = registry
         self._importers = importers

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import unicodedata
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 
-from .model import Reference
+from .model import Reference, validate_key
+from .patterns import Pattern, _reference_fields, render
 
-KeyFn = Callable[[Reference, frozenset[str]], str]
+#: Characters a derived citation key may keep after normalization.
+_KEY_CHARACTERS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789._:-")
 
 
 def family_name(reference: Reference) -> str:
@@ -29,27 +31,33 @@ def family_name(reference: Reference) -> str:
     return "".join(character for character in ascii_family if character.isalnum())
 
 
-def default_key(reference: Reference, taken: frozenset[str]) -> str:
-    """Derive the key a record gets when the caller names none.
+def _key_fields(reference: Reference) -> dict[str, str]:
+    """The shared raw fields a key pattern reads, without the citation key itself."""
+    fields = _reference_fields(reference)
+    fields.pop("key")
+    return fields
 
-    Family name plus year, lowercased and stripped to ASCII letters and digits.
-    Transliterates first, so ``Müller`` becomes ``muller`` rather than ``müller``: a
-    citation key ends up in filenames and shell commands.
 
-    Parameters
-    ----------
-    reference : Reference
-        The work to name.
-    taken : frozenset of str
-        Keys already in use. Accepted because every key function has the same shape;
-        uniqueness is applied afterwards by :func:`ensure_unique`.
+def _normalise_key(rendered: str) -> str:
+    """Transliterate a rendered key to lowercase ASCII and validate it."""
+    ascii_text = unicodedata.normalize("NFKD", rendered).encode("ascii", "ignore").decode("ascii")
+    filtered = "".join(
+        character for character in ascii_text.lower() if character in _KEY_CHARACTERS
+    )
+    return validate_key(filtered or "anon")
 
-    Returns
-    -------
-    str
-        The wanted key, which may still collide.
+
+def _derive_key(pattern: Pattern, reference: Reference, taken: frozenset[str]) -> str:
+    """Derive a citation key from a key Pattern.
+
+    A format string renders the shared raw fields except ``key``, then normalizes
+    the result to lowercase ASCII key characters, falling back to ``anon`` when
+    it is empty. A callable receives the reference and the keys already taken,
+    returns the finished key, and is validated without further normalization.
     """
-    return f"{family_name(reference)}{reference.year}"
+    if callable(pattern):
+        return validate_key(pattern(reference, taken))
+    return _normalise_key(render(pattern, **_key_fields(reference)))
 
 
 def ensure_unique(key: str, taken: Iterable[str]) -> tuple[str, str | None]:

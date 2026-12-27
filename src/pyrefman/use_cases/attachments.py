@@ -235,7 +235,8 @@ class Attachments:
                 f"{target.name!r} is the library's own file and cannot be used for an attachment"
             )
         root = layout.root.resolve()
-        if not target.resolve().is_relative_to(root):
+        resolved = target.resolve()
+        if not resolved.is_relative_to(root):
             raise ValueError(f"attachment target {target} escapes the library at {root}")
         return free_path(target, digest)
 

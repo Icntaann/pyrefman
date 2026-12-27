@@ -12,7 +12,6 @@ import yaml
 from pyrefman import Reference, ReferenceManager
 from pyrefman.adapters import RECORD_NAME, DefaultLayout, DirectoryRepository
 from pyrefman.core.importing import ImportedEntry
-from pyrefman.core.keys import default_key
 from pyrefman.core.resolution import IdentifierKind
 from pyrefman.core.selection import Signature
 from pyrefman.plugins import Registry
@@ -128,7 +127,7 @@ def context_at(
     A collaborator's own contract is the subject of its test module, so the test
     constructs the collaborator with this context rather than through
     ``ReferenceManager``. Everything a manager would set up is here: the default key
-    rule, a directory store over the same root and the lookups.
+    pattern, a directory store over the same root and the lookups.
 
     Parameters
     ----------
@@ -149,7 +148,7 @@ def context_at(
     chosen = layout if layout is not None else DefaultLayout(root)
     context = LibraryContext(
         layout=chosen,
-        key_fn=default_key,
+        key_pattern="{family}{year}",
         unique_keys=True,
         registry=registry if registry is not None else Registry(),
         importers=None,

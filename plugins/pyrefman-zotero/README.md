@@ -163,9 +163,9 @@ renames it, `organize()` moves it with its file, and an exporter writes it.
 | A note | `<item key>-note.md`, the Markdown file it is attached as |
 
 The attachment's `title` field is a description such as `Full Text PDF`, not its file name,
-so the name always comes from the path. The record has no author and no year, so its key is
-the ordinary key function's `anon` made unique by `ensure_unique`: the first File record is
-`anon`, the next `anona`, then `anonb`. Two stand-alone files that carry the same name share
+so the name always comes from the path. The record has no author and no year, so under the
+default key pattern `{family}{year}` its empty normalized key becomes `anon`, made unique by
+`ensure_unique`: the first File record is `anon`, the next `anona`, then `anonb`. Two stand-alone files that carry the same name share
 a title, and deduplication matches titles, so the second folds into the first as a second
 attachment instead of becoming a record of its own; its bytes are never lost, and
 `organize()` keeps both. A stand-alone item that yields no file never becomes a file-less

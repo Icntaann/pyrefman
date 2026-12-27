@@ -269,9 +269,11 @@ def test_a_collection_of_marcxml_records_imports_one_entry_per_record(tmp_path: 
     report = manager.import_from(write(tmp_path / "in.xml", COLLECTION))
 
     assert len(report.added) == 2, report.warnings
+    # The first record has a year and derives 2023; the second has neither author nor
+    # year, derives anon, and 2023 sorts before anon.
     assert [reference.fields["title"] for reference in manager.find("record")] == [
-        "The second record",
         "The first record",
+        "The second record",
     ]
 
 

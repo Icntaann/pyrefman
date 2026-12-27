@@ -159,7 +159,11 @@ one record follows the citation key the record was accepted under, and ``record_
 indexes those lines by that key so a caller can answer for a single record without reading
 the whole list; the flat ``warnings`` stays complete and ordered. A conformance report
 carries the layout findings and, when the store can answer, a ``SearchStatus``: what
-answers a query (the scan or the stored text) and whether what it reads is current.
+answers a query (the scan or the stored text) and whether what it reads is current. A
+``Pattern`` is a format string over shared raw fields or a callable: a layout or
+attachment callable takes the raw fields as keywords, while a ``key_pattern`` callable
+takes ``(reference, taken)``. ``render()`` resolves a pattern against keyword fields and
+``PatternError`` names what it could not.
 
 .. autosummary::
    :toctree: generated
@@ -178,7 +182,9 @@ answers a query (the scan or the stored text) and whether what it reads is curre
    pyrefman.core.conformance.Misplaced
    pyrefman.core.organize.OrganizeReport
    pyrefman.core.resolution.ResolutionReport
+   pyrefman.core.patterns.Pattern
    pyrefman.core.patterns.PatternError
+   pyrefman.core.patterns.render
 
 Adapters
 --------

@@ -11,6 +11,7 @@ from support import StubImporter, manager_with
 from pyrefman import Reference, ReferenceManager
 from pyrefman.adapters import RECORD_NAME, DefaultLayout
 from pyrefman.core.importing import ImportedEntry
+from pyrefman.core.patterns import PatternError
 
 WIDGETS = {
     "title": "On Widgets",
@@ -19,10 +20,10 @@ WIDGETS = {
 }
 
 
-def test_a_custom_key_function_replaces_the_default(tmp_path: Path) -> None:
+def test_a_custom_key_pattern_replaces_the_default(tmp_path: Path) -> None:
     manager = ReferenceManager(
         tmp_path,
-        key_fn=lambda reference, taken: f"{reference.authors()[0]}-{reference.year}-x",
+        key_pattern=lambda reference, taken: f"{reference.authors()[0]}-{reference.year}-x",
     )
 
     reference = manager.add(WIDGETS, type="article-journal")
@@ -30,15 +31,151 @@ def test_a_custom_key_function_replaces_the_default(tmp_path: Path) -> None:
     assert reference.citation_key == "Smith-2020-x"
 
 
-def test_a_custom_key_function_sees_the_keys_already_taken(tmp_path: Path) -> None:
+def test_a_callable_key_pattern_is_validated_but_not_normalized(tmp_path: Path) -> None:
+    manager = ReferenceManager(
+        tmp_path,
+        key_pattern=lambda reference, taken: f"{reference.authors()[0]}-{reference.year}-x",
+    )
+    first = manager.add(WIDGETS, type="article-journal")
+    second = manager.add(WIDGETS | {"title": "Widgets Revisited"}, type="article-journal")
+
+    assert (first.citation_key, second.citation_key) == ("Smith-2020-x", "Smith-2020-xa")
+
+
+@pytest.mark.parametrize("result", ["", "../escaped", "bad key"])
+def test_a_callable_key_pattern_result_is_validated(tmp_path: Path, result: str) -> None:
+    manager = ReferenceManager(tmp_path, key_pattern=lambda reference, taken: result)
+
+    with pytest.raises(ValueError, match="invalid citation key"):
+        manager.add(WIDGETS, type="article-journal")
+
+
+def test_a_custom_key_pattern_sees_the_keys_already_taken(tmp_path: Path) -> None:
     def numbered(reference: Reference, taken: frozenset[str]) -> str:
         return f"widget{len(taken) + 1}"
 
-    manager = ReferenceManager(tmp_path, key_fn=numbered, unique_keys=False)
+    manager = ReferenceManager(tmp_path, key_pattern=numbered, unique_keys=False)
     first = manager.add(WIDGETS, type="article-journal")
     second = manager.add(WIDGETS | {"title": "Other"}, type="article-journal")
 
     assert (first.citation_key, second.citation_key) == ("widget1", "widget2")
+
+
+def test_the_default_key_pattern_is_family_and_year(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+
+    assert manager.key_pattern == "{family}{year}"
+
+
+def test_a_key_pattern_format_string_uses_the_raw_fields(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path, key_pattern="{given}.{family}-{year}-{type}")
+
+    reference = manager.add(WIDGETS, type="article-journal")
+
+    assert reference.citation_key == "jane.smith-2020-article-journal"
+
+
+def test_a_key_pattern_reads_the_identity_field(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path, key_pattern="{id}")
+
+    reference = manager.add(WIDGETS, type="article-journal")
+
+    assert reference.citation_key == reference.id.replace("-", "")[:16]
+
+
+def test_a_key_pattern_normalizes_to_ascii_lowercase_key_characters(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path, key_pattern="{family} ({year})")
+
+    reference = manager.add(
+        {
+            "title": "On Widgets",
+            "author": [{"family": "Müller", "given": "Anna"}],
+            "issued": {"date-parts": [[2020]]},
+        },
+        type="article-journal",
+    )
+
+    assert reference.citation_key == "muller2020"
+
+
+def test_a_key_pattern_keeps_allowed_key_punctuation(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path, key_pattern="{family}-{year}")
+
+    reference = manager.add(WIDGETS, type="article-journal")
+
+    assert reference.citation_key == "smith-2020"
+
+
+def test_a_key_pattern_that_starts_with_punctuation_is_refused(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path, key_pattern="-{family}{year}")
+
+    with pytest.raises(ValueError, match="invalid citation key"):
+        manager.add(WIDGETS, type="article-journal")
+
+
+def test_a_year_without_an_author_becomes_the_year(tmp_path: Path) -> None:
+    reference = ReferenceManager(tmp_path).add(
+        {"title": "Annual report", "issued": {"date-parts": [[2020]]}}, type="document"
+    )
+
+    assert reference.citation_key == "2020"
+
+
+def test_an_empty_normalized_key_becomes_anon(tmp_path: Path) -> None:
+    reference = ReferenceManager(tmp_path).add({"title": "Anonymous"}, type="document")
+
+    assert reference.citation_key == "anon"
+
+
+def test_a_key_pattern_cannot_use_the_key_field(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path, key_pattern="{key}{year}")
+
+    with pytest.raises(PatternError, match="available: family, given, id, type, year"):
+        manager.add(WIDGETS, type="article-journal")
+
+
+def test_the_key_pattern_setter_changes_the_next_derived_key(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+    manager.key_pattern = "{given}_{family}{year}"
+
+    reference = manager.add(WIDGETS, type="article-journal")
+
+    assert reference.citation_key == "jane_smith2020"
+    assert manager.key_pattern == "{given}_{family}{year}"
+
+
+def test_the_key_pattern_setter_accepts_a_callable(tmp_path: Path) -> None:
+    def custom(reference: Reference, taken: frozenset[str]) -> str:
+        return "fixed"
+
+    manager = ReferenceManager(tmp_path)
+    manager.key_pattern = custom
+
+    assert manager.key_pattern is custom
+    assert manager.add(WIDGETS, type="article-journal").citation_key == "fixed"
+
+
+def test_an_explicit_key_overrides_the_key_pattern(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path, key_pattern="{surname}{year}")
+    reference = manager.add(WIDGETS, type="article-journal", key="smith2020")
+
+    renamed = manager.rename("smith2020", "Smith-2020-x")
+
+    assert reference.citation_key == "smith2020"
+    assert renamed.citation_key == "Smith-2020-x"
+
+
+def test_the_old_key_names_are_gone_from_the_public_api(tmp_path: Path) -> None:
+    from pyrefman import core
+    from pyrefman.core import keys
+
+    assert not hasattr(ReferenceManager, "key_fn")
+    assert not hasattr(core, "KeyFn")
+    assert not hasattr(core, "default_key")
+    assert not hasattr(keys, "KeyFn")
+    assert not hasattr(keys, "default_key")
+    with pytest.raises(TypeError):
+        ReferenceManager(tmp_path, key_fn=lambda reference, taken: "x")
 
 
 def test_renaming_keeps_the_identity_and_keeps_the_old_key_as_alias(tmp_path: Path) -> None:
@@ -154,7 +291,7 @@ def test_the_alias_is_stored_in_the_record(tmp_path: Path) -> None:
     assert document["custom"]["refman"]["aliases"] == ["smith2020"]
 
 
-def test_the_default_key_transliterates_umlauts(tmp_path: Path) -> None:
+def test_the_default_key_pattern_transliterates_umlauts(tmp_path: Path) -> None:
     manager = ReferenceManager(tmp_path)
 
     reference = manager.add(
@@ -162,7 +299,7 @@ def test_the_default_key_transliterates_umlauts(tmp_path: Path) -> None:
         type="article-journal",
     )
 
-    assert reference.citation_key.startswith("muller")
+    assert reference.citation_key == "muller"
 
 
 def test_two_dblp_keys_differing_only_in_case_are_two_works(tmp_path: Path) -> None:

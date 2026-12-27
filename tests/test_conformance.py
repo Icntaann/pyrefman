@@ -134,6 +134,92 @@ def test_organize_repairs_a_pattern_with_id_after_metadata_changes(tmp_path: Pat
     assert manager.check().clean
 
 
+def test_organize_repairs_an_old_spaced_attachment_name(tmp_path: Path) -> None:
+    first = ReferenceManager(
+        tmp_path, layout=DefaultLayout(tmp_path, "{year}-{key}", rename_attachments=False)
+    )
+    first.add(WIDGETS, type="article-journal", key="smith2020")
+    first.attach("smith2020", paper(tmp_path, "my paper.pdf"))
+
+    second = ReferenceManager(
+        tmp_path,
+        layout=DefaultLayout(tmp_path, "{year}-{key}", attachment_pattern="{original}{ext}"),
+    )
+    report = second.check()
+    assert [(item.reason, item.actual.name, item.expected.name) for item in report.misplaced] == [
+        ("attachment-name", "my paper.pdf", "my_paper.pdf")
+    ]
+
+    second.organize()
+
+    assert second.check().clean
+    assert (tmp_path / "2020-smith2020" / "my_paper.pdf").exists()
+
+
+def test_a_changed_callable_layout_pattern_is_reported_and_repaired(tmp_path: Path) -> None:
+    first = ReferenceManager(
+        tmp_path, layout=DefaultLayout(tmp_path, pattern=lambda **_: "old/smith2020")
+    )
+    first.add(WIDGETS, type="article-journal", key="smith2020")
+    first.attach("smith2020", paper(tmp_path))
+
+    second = ReferenceManager(
+        tmp_path, layout=DefaultLayout(tmp_path, pattern=lambda **_: "new/smith2020")
+    )
+    report = second.check()
+
+    old_record = tmp_path / "old" / "smith2020" / RECORD_NAME
+    new_record = tmp_path / "new" / "smith2020" / RECORD_NAME
+    old_attachment = old_record.with_name("widgets.pdf")
+    new_attachment = new_record.with_name("widgets.pdf")
+    assert [(item.reason, item.actual, item.expected) for item in report.misplaced] == [
+        ("record", old_record, new_record),
+        ("attachment-name", old_attachment, new_attachment),
+    ]
+
+    repaired = second.organize()
+
+    assert [(move.old, move.new) for move in repaired.moves] == [(old_record, new_record)]
+    assert [(move.old, move.new) for move in repaired.renames] == [(old_attachment, new_attachment)]
+    assert (new_record.exists(), new_attachment.exists()) == (True, True)
+    assert (old_record.exists(), old_attachment.exists()) == (False, False)
+    assert second.check().clean
+
+
+def test_a_changed_callable_attachment_pattern_is_reported_and_repaired(
+    tmp_path: Path,
+) -> None:
+    first = ReferenceManager(
+        tmp_path,
+        layout=DefaultLayout(tmp_path, "{year}-{key}", attachment_pattern=lambda **_: "old.pdf"),
+    )
+    first.add(WIDGETS, type="article-journal", key="smith2020")
+    first.attach("smith2020", paper(tmp_path))
+
+    second = ReferenceManager(
+        tmp_path,
+        layout=DefaultLayout(
+            tmp_path,
+            "{year}-{key}",
+            attachment_pattern=lambda key, **_: f"{key}-new.pdf",
+        ),
+    )
+    report = second.check()
+
+    assert [(item.reason, item.actual.name, item.expected.name) for item in report.misplaced] == [
+        ("attachment-name", "old.pdf", "smith2020-new.pdf")
+    ]
+
+    repaired = second.organize()
+
+    assert [(move.old.name, move.new.name) for move in repaired.renames] == [
+        ("old.pdf", "smith2020-new.pdf")
+    ]
+    assert (tmp_path / "2020-smith2020" / "smith2020-new.pdf").exists()
+    assert not (tmp_path / "2020-smith2020" / "old.pdf").exists()
+    assert second.check().clean
+
+
 def test_a_record_moved_by_hand_is_reported_and_put_back(tmp_path: Path) -> None:
     manager = ReferenceManager(tmp_path, layout=DefaultLayout(tmp_path, "{year}-{key}"))
     manager.add(WIDGETS, type="article-journal", key="smith2020")
