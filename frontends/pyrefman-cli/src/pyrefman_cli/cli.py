@@ -670,6 +670,8 @@ def _run_update(
     args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics
 ) -> int:
     patch = _update_patch(args)
+    if args.new_key is not None and args.refresh_key:
+        raise CliError("usage", "update cannot combine --new-key and --refresh-key")
     if not patch and args.type is None and args.new_key is None and not args.refresh_key:
         raise CliError(
             "usage",
