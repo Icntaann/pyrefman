@@ -45,6 +45,30 @@ def test_an_attachment_is_copied_into_the_record_directory(tmp_path: Path) -> No
     assert paper.exists(), "the source file is copied, not moved"
 
 
+def test_an_attachment_name_is_normalized_to_one_safe_file_name(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path, layout=DefaultLayout(tmp_path, "{year}-{key}"))
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+    paper = tmp_path / "my paper.pdf"
+    paper.write_bytes(b"%PDF-1.4 widgets")
+
+    attachment = manager.attach("smith2020", paper)
+
+    assert attachment.path == "2020-smith2020/my_paper.pdf"
+    assert (tmp_path / attachment.path).read_bytes() == paper.read_bytes()
+    assert paper.exists(), "the source file keeps its own name"
+
+
+def test_dots_in_an_attachment_name_survive_normalization(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path, layout=DefaultLayout(tmp_path, "{year}-{key}"))
+    manager.add(WIDGETS, type="article-journal", key="smith2020")
+    paper = tmp_path / "widgets.review.v2.pdf"
+    paper.write_bytes(b"%PDF-1.4 widgets")
+
+    attachment = manager.attach("smith2020", paper)
+
+    assert attachment.path == "2020-smith2020/widgets.review.v2.pdf"
+
+
 def test_the_same_file_is_attached_only_once(tmp_path: Path) -> None:
     manager = ReferenceManager(tmp_path)
     manager.add(WIDGETS, type="article-journal", key="smith2020")

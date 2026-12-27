@@ -215,11 +215,23 @@ refusal is reported in ``last_resolution.notes``.
 between leaves the index stale, never the data. A key change moves the record; the old file
 is removed, not left behind.
 
-**Layouts and the paths they derive.** The default pattern is
-``{id}_{given}_{family}_{year}``: the identity without its dashes keeps the directory unique,
-and the first author's given and family name and the year make it readable. A key rename
-leaves the default directory alone; a layout change, a correction to author or year, or a
-move outside the library needs ``organize()``.
+**Layouts and the paths they derive.** A Pattern is one rule for every derived name
+(ADR-0005): a format string over the shared raw fields ``id``, ``given``, ``family``,
+``year``, ``key`` and ``type``, or a callable taking them as keywords. ``Pattern`` names
+the type alias ``str | Callable[..., str]`` beside ``render()`` and ``PatternError`` in
+``pyrefman.core.patterns``. Missing field values are empty, and an unknown field raises
+``PatternError`` naming the available fields. The destination normalizes a rendered name,
+never the fields: a directory format string splits on ``/``, keeps nested segments and
+reduces each segment to safe path characters (letters, digits, hyphens, underscores and
+dots, with other runs replaced by one underscore), so ``Müller`` stays readable and spaces
+become underscores. A directory callable returns the finished relative path inside the
+library root, with no absolute path or ``..`` component, and is checked at the boundary
+without being normalized again.
+
+The default pattern is ``{id}_{given}_{family}_{year}``: the identity without its dashes
+keeps the directory unique, and the first author's given and family name and the year make
+it readable. A key rename leaves the default directory alone; a layout change, a correction
+to author or year, or a move outside the library needs ``organize()``.
 
 A layout may derive from ``key``, ``year`` or anything else (ADR-0005), because readable paths
 are worth something. The cost is drift: a change to a field the path is built from either
@@ -248,9 +260,13 @@ and ``clean`` stay about layout findings: knowing that the trigram index is miss
 misplaced file.
 
 **Attachments belong to the record.** A Layout decides where an attachment file lives, using
-the same pattern rule as every other name (ADR-0005): inside the record’s directory, default
-``{key}{ext}``. ``attach()`` copies the file into the library, so a record owns what it points
-at; an ``Attachment`` remembers whether the library manages the file or merely references one
+the same Pattern rule as every other name (ADR-0005): inside the record’s directory, default
+``{original}{ext}``. Attachment patterns also read ``{original}`` and ``{ext}``. A format
+string yields one safe file name with dots in its extension kept, so ``my paper.pdf``
+becomes ``my_paper.pdf``; a callable receives the raw fields as keywords and must return one
+file name inside the record directory, checked at the boundary and never normalized again.
+``attach()`` copies the file into the library, so a record owns what it points at; an
+``Attachment`` remembers whether the library manages the file or merely references one
 outside it, and only managed files are moved by ``organize()`` and removed by ``delete()``.
 
 **Detection is a signature.** A suffix can be claimed by several importers, so the file

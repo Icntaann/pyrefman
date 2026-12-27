@@ -7,6 +7,9 @@ separately, so one entry per package.
 
 **Added**
 
+- `Pattern` is the public type alias `str | Callable[..., str]` in `pyrefman.core.patterns`,
+  beside `render()` and `PatternError`, and names the pattern parameter of the default layout
+  and its attachment rule.
 - `ReferenceManager` expands a leading `~` in its root, so `ReferenceManager("~/Library")`
   names the home library instead of a directory called `~`.
 - `check()` learns what answers a query through a port of its own:
@@ -83,9 +86,21 @@ separately, so one entry per package.
 - The default record directory is `{id}_{given}_{family}_{year}` instead of `{id}`: the
   identity without dashes keeps it unique, and the first author's given and family name and
   the year make it readable. `DefaultLayout.fields_for()` now exposes `given` and `family`.
-  Names are reduced to safe path segments, with anything outside letters, digits, hyphens
-  and underscores replaced by underscores. A layout change or an external move still needs
-  `organize()`.
+  A layout change or an external move still needs `organize()`.
+- Directory and attachment patterns follow one Pattern rule (ADR-0005): format strings
+  render the shared raw fields (`id`, `given`, `family`, `year`, `key`, `type`; attachments
+  also `original` and `ext`) and the destination normalizes the result. Missing values are
+  empty and an unknown field raises `PatternError` naming the available fields.
+  `DefaultLayout.fields_for()` now returns raw names instead of sanitized ones. A directory
+  format string splits on `/`, keeps nested segments, allows dots in safe segments and
+  drops empty or dot-only ones, so `Müller` stays readable and spaces become underscores. An
+  attachment format string yields one safe file name with its extension kept, so
+  `my paper.pdf` becomes `my_paper.pdf`; attachment names are never nested. Layout and
+  attachment callables receive the raw fields as keywords and their results are checked at
+  the boundary without being normalized again: a directory callable must stay relative
+  inside the library root, and an attachment callable must return one file name inside the
+  record directory. Existing libraries whose attachment names no longer match the
+  normalized pattern are reported by `check()` and repaired by `organize()`.
 - The label on provenance and on an attachment is `origin`, not `source` (ADR-0023).
   `FieldPayload.origin` and `field_origins`, `Reference.create(..., origin=...,
   field_origins=...)`, `ReferenceManager.add(..., origin=...)`, `attach(..., origin=...)`,

@@ -69,6 +69,23 @@ def test_the_default_path_uses_the_first_authors_names(tmp_path: Path) -> None:
     assert written.parent.name == expected
 
 
+def test_the_default_path_keeps_unicode_family_names_readable(tmp_path: Path) -> None:
+    manager = ReferenceManager(tmp_path)
+    reference = manager.add(
+        {
+            "title": "On Widgets",
+            "author": [{"family": "Müller", "given": "Anna"}],
+            "issued": {"date-parts": [[2020]]},
+        },
+        type="article-journal",
+        key="muller2020",
+    )
+
+    [written] = records(tmp_path)
+    expected = f"{reference.id.replace('-', '')[:16]}_Anna_Müller_2020"
+    assert written.parent.name == expected
+
+
 def test_the_root_expands_a_leading_tilde(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     home = tmp_path / "home"
     home.mkdir()

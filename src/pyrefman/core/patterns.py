@@ -5,6 +5,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from .model import Reference
+
+#: A format string over shared raw fields, or a callable taking them as keywords.
+Pattern = str | Callable[..., str]
+
 
 class PatternError(ValueError):
     """A pattern that cannot produce a name.
@@ -20,7 +25,7 @@ class PatternError(ValueError):
     """
 
 
-def render(pattern: str | Callable[..., str], /, **fields: Any) -> str:
+def render(pattern: Pattern, /, **fields: Any) -> str:
     """Resolve a pattern with the fields a site has to offer.
 
     A format string is rendered against exactly those fields, never against the
@@ -29,7 +34,7 @@ def render(pattern: str | Callable[..., str], /, **fields: Any) -> str:
 
     Parameters
     ----------
-    pattern : str or callable
+    pattern : Pattern
         A format string such as ``"{key}/{year}"``, or a callable taking the same
         fields as keyword arguments. Positional-only: the field names are the keyword
         arguments, so one of them may legitimately be called ``pattern``.
@@ -61,6 +66,26 @@ def render(pattern: str | Callable[..., str], /, **fields: Any) -> str:
         ) from error
     except (ValueError, IndexError) as error:
         raise PatternError(f"pattern {pattern!r} is malformed: {error}") from error
+
+
+def _reference_fields(reference: Reference) -> dict[str, str]:
+    """The raw fields every pattern site shares, with missing values empty."""
+    authors = reference.fields.get("author")
+    first = authors[0] if isinstance(authors, (list, tuple)) and authors else None
+    if isinstance(first, dict):
+        given = str(first.get("given") or "")
+        family = str(first.get("family") or first.get("literal") or "")
+    else:
+        given = ""
+        family = ""
+    return {
+        "id": reference.id.replace("-", "")[:16],
+        "given": given,
+        "family": family,
+        "year": reference.year,
+        "key": reference.citation_key,
+        "type": reference.type,
+    }
 
 
 class _Fields(dict[str, Any]):
