@@ -152,8 +152,8 @@ Reports
 -------
 
 What every call returns instead of raising: the shape of an import, a merge, a reconcile, a
-conformance check, an organize run. An import from a Source counts the File records it
-created apart from the items it imported: ``added`` holds every record created, and
+conformance check, an organize run or a field update. An import from a Source counts the
+File records it created apart from the items it imported: ``added`` holds every record created, and
 ``file_records`` names the stand-alone attachments and notes among them. A warning about
 one record follows the citation key the record was accepted under, and ``record_warnings``
 indexes those lines by that key so a caller can answer for a single record without reading
@@ -163,7 +163,10 @@ answers a query (the scan or the stored text) and whether what it reads is curre
 ``Pattern`` is a format string over shared raw fields or a callable: a layout or
 attachment callable takes the raw fields as keywords, while a ``key_pattern`` callable
 takes ``(reference, taken)``. ``render()`` resolves a pattern against keyword fields and
-``PatternError`` names what it could not.
+``PatternError`` names what it could not. ``UpdateReport`` carries the saved reference
+plus the actual record moves and managed attachment renames of a field, type or key
+update; ``last_collision`` records the requested and used key when ``add()`` or an update
+with ``refresh_key=True`` had to suffix a taken key.
 
 .. autosummary::
    :toctree: generated
@@ -181,6 +184,7 @@ takes ``(reference, taken)``. ``render()`` resolves a pattern against keyword fi
    pyrefman.core.conformance.SearchStatus
    pyrefman.core.conformance.Misplaced
    pyrefman.core.organize.OrganizeReport
+   pyrefman.core.organize.UpdateReport
    pyrefman.core.resolution.ResolutionReport
    pyrefman.core.patterns.Pattern
    pyrefman.core.patterns.PatternError

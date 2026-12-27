@@ -36,8 +36,9 @@ every connection to the outside world (importer, resolver, file layout) is a rep
 plugin.
 
 Callers get domain objects instead of field dictionaries: ``manager.add(...)`` returns a
-Reference, ``manager.find("widgets")`` a list of them. Eleven methods cover the lifecycle:
-create, import, export, find, merge, cite, attach, rename, organise, reconcile, check.
+Reference, ``manager.find("widgets")`` a list of them. Twelve methods cover the lifecycle:
+create, import, export, find, update, merge, cite, attach, rename, organise, reconcile,
+check.
 
 User Stories
 ------------
@@ -184,16 +185,18 @@ the available fields. The rendered key is normalized at the destination: transli
 to lowercase ASCII, reduced to ``a-z0-9._:-``, turned into ``anon`` when empty and validated
 with the key rules. A callable keeps the signature ``(reference, taken) -> str``, where
 ``taken`` is a read-only view of the keys already in use, returns the finished key and is
-validated without a second normalization. Explicit keys in ``add()`` and ``rename()``
-remain deliberate overrides and are validated, never normalized. The core enforces
-uniqueness as a safety net (suffix ``a``, ``b``, … plus a report), switchable off via
-``unique_keys=False``. The old ``key_fn``, ``default_key`` and ``KeyFn`` names are gone
+validated without a second normalization. Explicit keys in ``add()``, ``rename()`` and
+``update()`` remain deliberate overrides and are validated, never normalized. The core
+enforces uniqueness as a safety net (suffix ``a``, ``b``, … plus a report), switchable off
+via ``unique_keys=False``. The old ``key_fn``, ``default_key`` and ``KeyFn`` names are gone
 without aliases.
 
-Two deliberate asymmetries: ``add()`` suffixes a colliding key because it may be generating it,
-while ``rename()`` refuses one, because renaming is an explicit instruction and silently
-changing it would hide that it could not be honoured. And ``unique_keys=False`` means the
-caller owns the consequence: two references with the same key share a record path.
+Three deliberate asymmetries: ``add()`` suffixes a colliding derived key because it may be
+generating it; ``rename()`` and an explicit ``new_key`` in ``update()`` refuse one, because
+an explicit instruction must not change silently; and ``refresh_key=True`` in ``update()``
+suffixes a colliding derived key with the same uniqueness helper as ``add()`` and records
+the collision in ``last_collision``. And ``unique_keys=False`` means the caller owns the
+consequence: two references with the same key share a record path.
 
 A citation key becomes a directory name, so it is validated: letters, digits and ``.:-_``
 only. A key containing a separator or ``..`` is rejected rather than written outside the library.
@@ -240,8 +243,9 @@ boundary without being normalized again.
 
 The default pattern is ``{id}_{given}_{family}_{year}``: the identity without its dashes
 keeps the directory unique, and the first author's given and family name and the year make
-it readable. A key rename leaves the default directory alone; a layout change, a correction
-to author or year, or a move outside the library needs ``organize()``.
+it readable. A key change leaves the default directory alone while a layout whose pattern
+names ``{key}`` moves the record with it; a layout change or a move outside the library
+needs ``organize()``.
 
 A layout may derive from ``key``, ``year`` or anything else (ADR-0005), because readable paths
 are worth something. The cost is drift: a change to a field the path is built from either
@@ -331,15 +335,51 @@ too (``missing`` or ``changed``), reported on the next run. The cache is a memo,
 truth: deleting it costs one round of ``adopted`` reports and nothing else, and a library
 copied without it reports its records once rather than losing them.
 
-**API contract.** Twelve methods on ``ReferenceManager``, all returning domain objects or
+**API contract.** Thirteen methods on ``ReferenceManager``, all returning domain objects or
 reports, never raw data:
 
 ``add(fields=None, *, type, key, origin, identifier, collections)`` · ``import_from(path, fmt=None)`` · ``import_source(source, collections="store")`` · ``export_to(path, fmt)`` ·
-``find(query=MatchAll())`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path, origin)`` ·
+``find(query=MatchAll())`` · ``update(key, fields=None, *, type, new_key, refresh_key, origin)`` · ``merge(keep_key, other_key)`` · ``cite(key, style)`` · ``attach(key, path, origin)`` ·
 ``rename(current_key, new_key)`` · ``organize(dry_run=False)`` · ``reconcile()`` · ``check()``
 
 ``rename`` was added when the identity work showed that user stories 14–15 (rename without
 losing identity, old key still findable) had no entry point in the API.
+
+**Field update.** ``update(key, fields=None, *, type=None, new_key=None,
+refresh_key=False, origin="manual")`` changes fields, type and Citation key of an existing
+Reference while keeping its Identity and Attachments. A missing selector raises
+``KeyError``. ``fields`` is a patch: unnamed fields and their Provenance stay untouched, a
+``None`` value removes the field and its Provenance, and a changed CSL value records
+``origin`` and the current timestamp. Equal values keep their Provenance, and a type
+change has no field Provenance. The model-owned names ``id``, ``type``, ``citation-key``,
+``custom``, ``aliases``, ``attachments``, ``collections`` and ``provenance`` raise
+``ValueError`` in ``fields``; a changed Identifier or normalised title that matches
+another Reference raises ``ValueError`` and leaves the Library unchanged.
+
+``new_key`` follows the same rules as ``rename()``: it is validated, refused with
+``ValueError`` when another Reference holds that key or Alias, promotes an Alias when it
+names one, and keeps the previous primary key as an Alias. ``refresh_key=True`` derives
+the key from the updated Reference (after the field and type changes) through the active
+``key_pattern``; the Reference's own current key and Alias are excluded from the taken
+set. With ``unique_keys=True`` a refreshed collision is suffixed with the same uniqueness
+helper as ``add()`` and recorded as ``(requested, used)`` in ``last_collision``; with
+``unique_keys=False`` the derived key is kept after validation and no collision is
+recorded. ``new_key`` and ``refresh_key=True`` are mutually exclusive and raise
+``ValueError``. ``last_collision`` is reset to ``None`` at the start of every update, set
+only after a successful key refresh changes the key, and stays ``None`` when the derived
+suffix matches the Reference's own current key. ``UpdateReport`` carries only
+``reference``, ``moves`` and ``renames``. An empty or
+unchanged call writes nothing and returns an empty ``UpdateReport``. A changed call saves
+once through the Repository: the save recomputes the Layout target and moves the Record
+and managed Attachments, applying the current Attachment Pattern even when the directory
+stays the same, resolving name collisions with a suffix instead of overwriting another
+file, while unmanaged Attachments stay put. ``UpdateReport`` carries the saved
+``reference``, record ``moves`` and managed Attachment ``renames`` with the actual old and
+new paths; a pathless store returns empty lists and accepts the update. Identifier and
+normalised-title lookup data is refreshed after the save when either changed, without
+scanning the whole Library. ``rename()`` is a thin
+wrapper over the same key-changing logic and returns the saved Reference. ``update()``
+does not call ``reconcile()``, ``check()`` or ``organize()`` (ADR-0025).
 
 ``ReferenceManager`` also takes ``searcher=`` as an optional constructor argument: a
 ``Searcher`` that narrows what ``find`` evaluates. The default is ``None``, the scan over

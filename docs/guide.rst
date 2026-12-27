@@ -35,7 +35,8 @@ The citation key comes from the key Pattern, ``"{family}{year}"`` by default: a 
 string over the raw fields ``id``, ``given``, ``family``, ``year`` and ``type`` (not
 ``key``), normalized to lowercase ASCII key characters, or a callable taking the reference
 and the keys already taken. Configure it with ``ReferenceManager(..., key_pattern=...)``;
-an explicit ``key=`` in ``add()`` or ``rename()`` stays an override.
+an explicit ``key=`` in ``add()``, ``new_key=`` in ``update()`` or ``rename()`` stays an
+override.
 
 An identifier is enough when an installed kind recognises it and a resolver claims its scheme
 (the DOI value below needs `pyrefman-doi` and `pyrefman-crossref`):
@@ -46,6 +47,46 @@ An identifier is enough when an installed kind recognises it and a resolver clai
    manager.add(identifier="arXiv:2101.00001")  # arXiv
 
 Two records of the same work fold into one: by identifier first, by normalised title second.
+
+Change a work
+-------------
+
+.. code:: python
+
+   report = manager.update("smith2020", {"title": "On Widgets, revised"}, origin="manual")
+   print(report.reference.fields["title"])  # On Widgets, revised
+   print(report.moves, report.renames)  # record and managed attachment path changes
+   manager.update("smith2020", {"note": None})  # remove a field and its provenance
+   manager.update("smith2020", type="book")  # type belongs in its own parameter
+   manager.update("smith2020", new_key="smith-widgets-2020")  # explicit key change
+   manager.update("smith2020", refresh_key=True)  # derive through key_pattern
+
+``update()`` patches only the fields it names. A changed value receives the requested
+``origin`` and the current timestamp, an equal value keeps its existing provenance, and a
+``None`` value removes the field and its provenance. Model-owned names such as ``id``,
+``type``, ``citation-key``, ``custom``, ``aliases``, ``attachments``, ``collections`` and
+``provenance`` are refused with ``ValueError``; a changed identifier or normalised title
+that belongs to another reference is refused the same way and leaves the library
+unchanged. A call with no actual change writes nothing and returns an empty
+``UpdateReport``.
+
+``new_key`` follows the same rules as ``rename()``: it is validated, a key or alias held
+by another reference raises ``ValueError``, an alias is promoted when named, and the
+previous key stays as an alias. ``refresh_key=True`` derives the key from the updated
+reference through the active ``key_pattern``, excluding the reference's own key and
+aliases from the taken set. A refreshed collision is suffixed like in ``add()`` and
+reported as ``(requested, used)`` in ``last_collision``; with ``unique_keys=False`` the
+derived key is kept after validation. ``new_key`` and ``refresh_key=True`` cannot be
+combined. ``last_collision`` resets to ``None`` at the start of every update and is set
+only after a successful key refresh changes the key.
+
+The save recomputes the layout target and moves the record and managed attachments,
+including an attachment name changed by the attachment pattern while the record
+directory stays the same, resolving a name collision with a suffix rather than
+overwriting another file. Unmanaged attachments stay where they are. The report lists the
+saved reference and the actual record moves and attachment renames; a pathless store such
+as SQLite returns empty lists. ``update()`` does not call ``reconcile()``, ``check()`` or
+``organize()``: external edits still use ``reconcile()`` then ``organize()``.
 
 Files belong to the record
 --------------------------
@@ -95,11 +136,12 @@ Does the library still follow its own layout?
    manager.organize()  # do it
 
 The default layout includes the author and year, so correcting them or changing the layout
-can leave a record off its path. A key rename leaves the default directory where it is;
-``check()`` and ``organize()`` report and repair paths that drift. A layout or attachment
-pattern is a format string over the record's raw fields, or a callable taking them as
-keywords; format strings are normalized for their destination, while a callable returns the
-finished name and is checked at the boundary.
+can leave a record off its path. ``update()`` repairs the changed record and its managed
+attachments through the save, while ``check()`` and ``organize()`` report and repair drift
+from a layout change or an external edit. A key rename leaves the default directory where
+it is; a layout or attachment pattern is a format string over the record's raw fields, or
+a callable taking them as keywords; format strings are normalized for their destination,
+while a callable returns the finished name and is checked at the boundary.
 
 Cite and discover
 -----------------

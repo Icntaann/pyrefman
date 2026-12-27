@@ -12,7 +12,7 @@ from .core.conformance import ConformanceReport
 from .core.importing import ImportReport
 from .core.merge import MergeReport
 from .core.model import Attachment, Reference
-from .core.organize import OrganizeReport
+from .core.organize import OrganizeReport, UpdateReport
 from .core.patterns import Pattern
 from .core.query import MATCH_ALL, Query
 from .core.reconcile import ReconcileReport
@@ -91,7 +91,8 @@ class ReferenceManager:
     searcher : Searcher or None
         Narrows the candidates ``find()`` evaluates, or ``None`` to scan every record.
     last_collision : tuple of (str, str) or None
-        ``(requested, used)`` when the last ``add()`` had to change a key.
+        ``(requested, used)`` when the last ``add()`` or ``update(refresh_key=True)``
+        had to change a key.
     last_merge : MergeReport or None
         What the last fold into an existing record decided.
     last_resolution : ResolutionReport or None
@@ -313,18 +314,19 @@ class ReferenceManager:
 
     @property
     def last_collision(self) -> tuple[str, str] | None:
-        """``(requested, used)`` when the last ``add()`` had to change a key.
+        """``(requested, used)`` when the last call had to change a derived key.
 
         Returns
         -------
         tuple of (str, str) or None
-            ``None`` when the last call could keep the key it asked for.
+            ``None`` when the last call could keep the key it asked for, including
+            every update that did not refresh a colliding key.
         """
         return self._context.last_collision
 
     @last_collision.setter
     def last_collision(self, value: tuple[str, str] | None) -> None:
-        """Record what the last ``add()`` decided about the key.
+        """Record what the last call decided about a derived key.
 
         Parameters
         ----------
@@ -482,6 +484,77 @@ class ReferenceManager:
             If the text does not form a query.
         """
         return self._records.find(query)
+
+    def update(
+        self,
+        key: str,
+        fields: dict[str, Any] | None = None,
+        *,
+        type: str | None = None,
+        new_key: str | None = None,
+        refresh_key: bool = False,
+        origin: str = "manual",
+    ) -> UpdateReport:
+        """
+        Change fields, type or key of an existing reference, repairing its paths.
+
+        The patch touches only the fields it names: an absent name keeps its value and
+        provenance, and a value of ``None`` removes the field and its provenance. A
+        changed value records ``origin`` and the current time; an equal value keeps the
+        old provenance. ``type`` is changed through its own parameter and records no
+        field provenance. ``new_key`` follows the same rules as ``rename()`` and keeps
+        the previous key as an alias; ``refresh_key=True`` derives the key from the
+        updated reference through the active ``key_pattern``, excluding the
+        reference's own keys and aliases and suffixing a collision when ``unique_keys``
+        is on. The two key instructions are mutually exclusive. The save recomputes
+        the layout target and moves the record and its managed attachments; the report
+        lists the actual moves and renames. ``update()`` does not call ``reconcile()``,
+        ``check()`` or ``organize()``.
+
+        Parameters
+        ----------
+        key : str
+            Key or alias the reference is known by.
+        fields : dict, optional
+            CSL fields to change. Missing names are untouched, and ``None`` removes a
+            field and its provenance. Defaults to no field change.
+        type : str, optional
+            New CSL type. ``None`` leaves the type unchanged.
+        new_key : str, optional
+            Explicit new citation key. Refused with ``ValueError`` when another
+            reference owns it or it is malformed; cannot be combined with
+            ``refresh_key=True``.
+        refresh_key : bool, optional
+            Derive a new key from the updated reference through the active
+            ``key_pattern``. Defaults to ``False``.
+        origin : str, optional
+            Provenance origin recorded for every field whose value changed. Default
+            ``"manual"``.
+
+        Returns
+        -------
+        UpdateReport
+            The saved reference, record moves and managed attachment renames. A call
+            with no actual change writes nothing and reports empty lists.
+
+        Raises
+        ------
+        KeyError
+            If no reference carries ``key``.
+        ValueError
+            If ``fields`` names a model-owned field, ``new_key`` and ``refresh_key`` are
+            both given, the key is malformed or taken by another reference, or a
+            changed identifier or normalised title already belongs to another
+            reference.
+        """
+        return self._records.update(
+            key,
+            fields,
+            type=type,
+            new_key=new_key,
+            refresh_key=refresh_key,
+            origin=origin,
+        )
 
     def rename(self, current_key: str, new_key: str) -> Reference:
         """

@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .model import Reference
+
 
 @dataclass(frozen=True)
 class Move:
@@ -49,3 +51,24 @@ class OrganizeReport:
             The number of entries in :attr:`moves`, not counting renames.
         """
         return len(self.moves)
+
+
+@dataclass(kw_only=True)
+class UpdateReport:
+    """What ``update()`` returned: the saved reference and the paths it moved.
+
+    Attributes
+    ----------
+    reference : Reference
+        The saved reference, carrying the updated fields, type, key and attachment
+        paths.
+    moves : list of Move
+        Records whose path changed through the save.
+    renames : list of Move
+        Managed attachments whose path changed through the save. Unmanaged files
+        stay where they are and are not listed.
+    """
+
+    reference: Reference
+    moves: list[Move] = field(default_factory=list)
+    renames: list[Move] = field(default_factory=list)

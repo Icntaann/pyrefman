@@ -237,3 +237,30 @@ class LegacyImporter:
 
     def load(self, path: Path) -> tuple[list[ImportedEntry], list[str]]:
         return [ImportedEntry(key="plain", type="article", fields={"title": "Plain"})], []
+
+
+class CountingRepository(DirectoryRepository):
+    """A directory store that counts writes and scans, for the no-write assertions."""
+
+    def __init__(self, layout: DefaultLayout) -> None:
+        super().__init__(layout)
+        self.saves = 0
+        self.scans = 0
+        self.reconciles = 0
+        self.organizes = 0
+
+    def all(self) -> list[Reference]:
+        self.scans += 1
+        return super().all()
+
+    def save(self, reference: Reference) -> None:
+        self.saves += 1
+        super().save(reference)
+
+    def reconcile(self):  # type: ignore[no-untyped-def]
+        self.reconciles += 1
+        return super().reconcile()
+
+    def organize(self, reference: Reference) -> tuple[Path, Path] | None:
+        self.organizes += 1
+        return super().organize(reference)

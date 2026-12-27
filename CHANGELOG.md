@@ -7,6 +7,32 @@ separately, so one entry per package.
 
 **Added**
 
+- `ReferenceManager.update()` changes fields and the CSL type of an existing Reference
+  in one save. `fields` is a patch: a missing name is untouched, `None` removes the field
+  and its Provenance, a changed value records the requested `origin` and the current
+  timestamp, equal values keep their Provenance, and a `type` change records no field
+  Provenance. Model-owned names in `fields` (including `type`) and duplicate changed
+  identifiers or normalised titles raise `ValueError` and leave the Library unchanged;
+  a missing selector raises `KeyError`, and an unchanged call writes nothing. Every save
+  recomputes the Layout target and moves the Record and managed Attachments, applying the
+  current Attachment Pattern even when the directory stays the same and resolving name
+  collisions with a suffix instead of overwriting another file, while unmanaged
+  Attachments stay put. `UpdateReport` carries the saved `reference`, record `moves` and
+  managed Attachment `renames` with actual old and new paths; pathless stores return empty
+  lists. Identifier and normalised-title lookup data is refreshed after the save when
+  either changed, without scanning the whole Library, and `update()` does not call
+  `reconcile()`, `check()` or `organize()`. `update()` also
+  takes an explicit `new_key`, following `rename()` rules (validation, refusal of a key
+  or alias held by another Reference, alias promotion and keeping the previous key as
+  an alias), or `refresh_key=True`, which derives the key from the updated Reference
+  through the active `key_pattern`, excludes the Reference's own key and aliases, and
+  suffixes a collision through the same uniqueness helper as `add()` while recording
+  `(requested, used)` in `last_collision`. `unique_keys=False` keeps the validated
+  derived key. `new_key` and `refresh_key=True` are mutually exclusive and raise
+  `ValueError`; `last_collision` resets to `None` at the start of every update (and is set
+  only after a successful key refresh changes the key, not when the suffix matches the
+  Reference's own current key), and `rename()` shares the same key-changing logic and
+  returns the saved Reference.
 - `Pattern` is the public type alias `str | Callable[..., str]` in `pyrefman.core.patterns`,
   beside `render()` and `PatternError`, and names the pattern parameter of the default layout
   and its attachment rule.
