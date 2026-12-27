@@ -26,6 +26,7 @@ from .render import (
     format_plugins,
     format_reconcile_report,
     format_reference,
+    format_update_report,
 )
 from .serialize import attachment_document, jsonable, reference_document
 from .version import __version__
@@ -238,6 +239,38 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="perform the planned moves instead of only printing them",
     )
+    update = subparsers.add_parser(
+        "update",
+        parents=[_global_options(suppressed=True)],
+        help="change fields or type of a reference",
+        allow_abbrev=False,
+    )
+    update.add_argument("key", metavar="KEY", help="citation key or alias")
+    update.add_argument("--title", default=None, help="the title")
+    update.add_argument(
+        "--author",
+        action="append",
+        default=None,
+        metavar='"Family, Given"',
+        help="an author name; repeatable",
+    )
+    update.add_argument("--year", type=int, default=None, metavar="YYYY", help="the issued year")
+    update.add_argument("--type", default=None, metavar="TYPE", help="the CSL item type")
+    update.add_argument(
+        "--field",
+        action="append",
+        default=None,
+        metavar="NAME=VALUE",
+        help="a CSL field; a value starting with { or [ is JSON; repeatable",
+    )
+    update.add_argument(
+        "--clear-field",
+        action="append",
+        default=None,
+        metavar="NAME",
+        help="a CSL field to remove; repeatable",
+    )
+    update.add_argument("--origin", default="manual", help="the provenance origin")
     subparsers.add_parser(
         "reconcile",
         parents=[_global_options(suppressed=True)],
@@ -584,6 +617,73 @@ def _run_organize(
     )
 
 
+def _update_patch(args: argparse.Namespace) -> dict[str, Any]:
+    """Build the field patch for ``update`` from the supplied flags.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        The parsed ``update`` arguments.
+
+    Returns
+    -------
+    dict
+        Only the supplied fields, with ``None`` for each cleared field.
+
+    Raises
+    ------
+    CliError
+        With code ``usage`` when a field is both set and cleared.
+    """
+    fields: dict[str, Any] = {}
+    for spec in args.field or []:
+        name, value = _parse_field(spec)
+        fields[name] = value
+    if args.title is not None:
+        fields["title"] = args.title
+    if args.author:
+        fields["author"] = [_parse_author(author) for author in args.author]
+    if args.year is not None:
+        fields["issued"] = {"date-parts": [[args.year]]}
+    cleared = list(args.clear_field or [])
+    conflicts = sorted(set(fields) & set(cleared))
+    if conflicts:
+        raise CliError("usage", f"cannot both set and clear field {conflicts[0]!r}")
+    patch = dict(fields)
+    for name in cleared:
+        patch[name] = None
+    return patch
+
+
+def _run_update(
+    args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics
+) -> int:
+    patch = _update_patch(args)
+    if not patch and args.type is None:
+        raise CliError(
+            "usage",
+            "update needs a change: give --field, --clear-field, --title, --author, --year "
+            "or --type",
+        )
+    try:
+        report = manager.update(
+            str(args.key), patch or None, type=args.type, origin=str(args.origin)
+        )
+    except KeyError as error:
+        raise _key_error(error, args.key) from error
+    except (ValueError, NotImplementedError, OSError) as error:
+        raise CliError("failed", str(error)) from error
+    return _emit(
+        args,
+        document={
+            "reference": reference_document(report.reference),
+            "moves": report.moves,
+            "renames": report.renames,
+        },
+        text=format_update_report(report),
+    )
+
+
 def _run_reconcile(
     args: argparse.Namespace, manager: ReferenceManager, _diagnostics: Diagnostics
 ) -> int:
@@ -635,6 +735,7 @@ _HANDLERS: dict[str, Callable[[argparse.Namespace, ReferenceManager, Diagnostics
     "merge": _run_merge,
     "attach": _run_attach,
     "organize": _run_organize,
+    "update": _run_update,
     "reconcile": _run_reconcile,
     "check": _run_check,
     "plugins": _run_plugins,

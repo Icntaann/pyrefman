@@ -110,6 +110,19 @@ class _OrganizeReportLike(Protocol):
     def renames(self) -> Sequence[_MoveLike]: ...
 
 
+class _UpdateReportLike(Protocol):
+    """The update-report attributes the text renderer reads."""
+
+    @property
+    def reference(self) -> Reference: ...
+
+    @property
+    def moves(self) -> Sequence[_MoveLike]: ...
+
+    @property
+    def renames(self) -> Sequence[_MoveLike]: ...
+
+
 class _FindingLike(Protocol):
     """One reconcile finding read by the text renderer."""
 
@@ -361,6 +374,23 @@ def format_merge_report(report: _MergeReportLike) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _format_move_sections(
+    moved: int, moves: Sequence[_MoveLike], renames: Sequence[_MoveLike]
+) -> str:
+    """Render the moved count and the move and rename sections."""
+    lines = [f"moved: {moved}", "moves:"]
+    if moves:
+        lines.extend(f"  {move.old} -> {move.new}" for move in moves)
+    else:
+        lines.append("  (none)")
+    lines.append("renames:")
+    if renames:
+        lines.extend(f"  {move.old} -> {move.new}" for move in renames)
+    else:
+        lines.append("  (none)")
+    return "\n".join(lines) + "\n"
+
+
 def format_organize_report(report: _OrganizeReportLike) -> str:
     """Render an organize report: moved count and the move and rename plan.
 
@@ -375,17 +405,26 @@ def format_organize_report(report: _OrganizeReportLike) -> str:
         The moved count, then one ``old -> new`` line per move and rename, ending
         in a newline.
     """
-    lines = [f"moved: {report.moved}", "moves:"]
-    if report.moves:
-        lines.extend(f"  {move.old} -> {move.new}" for move in report.moves)
-    else:
-        lines.append("  (none)")
-    lines.append("renames:")
-    if report.renames:
-        lines.extend(f"  {move.old} -> {move.new}" for move in report.renames)
-    else:
-        lines.append("  (none)")
-    return "\n".join(lines) + "\n"
+    return _format_move_sections(report.moved, report.moves, report.renames)
+
+
+def format_update_report(report: _UpdateReportLike) -> str:
+    """Render an update report: the saved reference, then the actual path changes.
+
+    Parameters
+    ----------
+    report : UpdateReport
+        The report returned by the facade's ``update``.
+
+    Returns
+    -------
+    str
+        The saved reference in the ``show`` format, followed by the moved count
+        and the move and rename sections, ending in a newline.
+    """
+    return format_reference(report.reference) + _format_move_sections(
+        len(report.moves), report.moves, report.renames
+    )
 
 
 def format_reconcile_report(report: _ReconcileReportLike) -> str:
